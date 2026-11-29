@@ -31,7 +31,7 @@
  * `CHANNEL_DRIVERS` (a plain array the picker is built from).** That one-way gap is documented at the
  * label record and is why both must be edited together.
  */
-export type ChannelDriver = 'index' | 'velocity' | 'depth' | 'colourPhase' | 'escape';
+export type ChannelDriver = 'index' | 'velocity' | 'depth' | 'colourPhase' | 'escape' | 'trap' | 'basin' | 'scale' | 'flameColour';
 
 export interface GeneratorState {
   positions: Float32Array;
@@ -62,6 +62,14 @@ export interface GeneratorState {
    * and a short one makes ANGLE drop the entire draw.
    */
   channels?: Float32Array;
+  /**
+   * Phase 47 (`47.6`) — **the escape-time FIELD channel the palette's field mappings sample** (`escape`, `trapPoint`,
+   * `trapAxis`, `basin`, `branch` — all palette mapping 6), one float per WAVE particle in `[0, 1]`. ⚠️ **Absent unless
+   * the mapping asks for it AND the figure has that data** (an escape-type attractor with a live blend; `basin` on
+   * Newton; `branch` on the On-the-set layout) — the renderer then degrades the mapping to Depth. ⚠️ **Only
+   * `waveCount` long**: the tail blocks carry no field, so the renderer pads them with zeros (invariant 7).
+   */
+  fields?: Float32Array;
   /**
    * v8 Phase 28 re-test (2026-11-18) — **this state is a SUBSET that consists of the spark block and nothing else**
    * (`drawSparkSubset()` in `main.ts`, the Neon Lines / Ribbon path). A subset carries no `waveCount` — that absence is
@@ -297,6 +305,9 @@ export interface GeneratorConfig {
   attractor?: AttractorParams;
   /** v8 `36.2` — the self-similar curve block. Optional: a preset carries only what it uses. */
   lsystem?: LSystemConfig;
+  /** Phase 48 — the limit-set and flame blocks (dormant blocks are adopted too, the `36.2` rule). */
+  limitset?: LimitSetConfig;
+  flame?: FlameConfig;
   /** Wave phase advance per unit time. Default 0.05 when absent. */
   waveSpeed?: number;
   /** Rotation SPEED per axis, degrees/second — accumulated every frame. */
@@ -374,7 +385,7 @@ export interface WaveConfig {
  * ⚠️ `RENDER_MODE_LABELS`' lesson applies verbatim: a union buys type safety, **not enumeration
  * coverage.** `FIGURE_TYPE_BY_KEY` is the total `Record` that supplies the coverage.
  */
-export type FigureType = 'lissajous' | 'attractor' | 'lsystem';
+export type FigureType = 'lissajous' | 'attractor' | 'lsystem' | 'limitset' | 'flame';
 
 /**
  * Does the figure move on its own, with no modulation and no rotation?
@@ -431,6 +442,112 @@ export interface AxisWave {
   phase: number;
   am: ModulatedValue;
   fm: ModulatedValue;
+}
+
+/**
+ * Phase 48 (`48.4`) — **the limit-set figure** (`generators.limitset`): a Kleinian *Necklace* (the Maskit slice's `μ`), the
+ * Apollonian *Gasket*, or 3-D *Sphere dust* (inversions in `k` spheres at a polyhedron's vertices). Every particle is
+ * the image of one seed point under one WORD of the group, the words in order, so the figure is one continuous stroke.
+ * Clamped by `generators/limitset/config.ts` (the one owner of the ranges).
+ */
+export interface LimitSetConfig {
+  kind: 'necklace' | 'gasket' | 'spheres';
+  /** The Necklace's `μ` (Maskit slice), `[re, im]`; held above the slice's boundary by the guard. */
+  mu: [number, number];
+  /** Word length (the nesting depth). */
+  depth: number;
+  spheres: 'tetrahedron' | 'octahedron' | 'cube';
+  /** Sphere radius (unit circumradius); at most half the nearest-neighbour distance (touching). */
+  radius: number;
+  motion: 'off' | 'loop' | 'breathe' | 'flow' | 'route';
+  loopTime: number;
+  loopRadius: number;
+  breatheDepth: number;
+  breatheRate: number;
+  flowTime: number;
+  route: string;
+  routeTime: number;
+}
+
+/** Phase 48 — the 16 flame variations (flam3's names; `generators/flame/variations.ts` holds the maps). */
+export type FlameVariationName =
+  | 'linear' | 'sinusoidal' | 'spherical' | 'swirl' | 'horseshoe' | 'polar' | 'handkerchief' | 'heart'
+  | 'disc' | 'spiral' | 'hyperbolic' | 'diamond' | 'ex' | 'julia' | 'bubble' | 'fisheye'
+  // Phase 52 (`52.D6`) — by the greedy unlock order over the artist packs; the 3-D ones write z.
+  | 'linear3D' | 'flatten' | 'splits' | 'spherical3D' | 'radial_blur' | 'mobius' | 'blur' | 'waves' | 'blur3D'
+  | 'curl3D' | 'julian' | 'waves2' | 'hemisphere' | 'popcorn' | 'rectangles' | 'gaussian_blur' | 'julia3D' | 'pdj'
+  | 'fan2' | 'sineblur' | 'curl'
+  // Phase 52 follow-up — thirty more, ported from flam3's variations.c
+  | 'foci' | 'cylinder' | 'eyefish' | 'bipolar' | 'loonie' | 'log' | 'elliptic' | 'noise' | 'cross' | 'square'
+  | 'wedge' | 'butterfly' | 'scry' | 'lazysusan' | 'ngon' | 'juliascope' | 'auger' | 'polar2' | 'stripes' | 'whorl'
+  | 'modulus' | 'cosh' | 'perspective' | 'csch' | 'bent' | 'power' | 'curve' | 'flux' | 'rings2' | 'edisc';
+
+/**
+ * Phase 52 (`52.D5`) — one variation term of a flame transform: `weight · V(p)`, summed with the transform's other
+ * `main` terms (flam3's model). `pre` terms act on the affine's output before the sum, `post` terms on the sum (each
+ * REPLACES the point, except the blurs, which ADD — Fractorium's rule). `params` are the variation's own (julian's
+ * `power`, `dist`, …), absent = the variation's default.
+ */
+export interface FlameVariationTerm {
+  name: FlameVariationName;
+  weight: number;
+  params?: Record<string, number>;
+  stage?: 'pre' | 'main' | 'post';
+}
+
+/** Phase 48 — one flame transform: `p ↦ (1 − weight)·A(p) + weight·V(A(p))`, `A` the affine `x' = a x + b y + c`, `y' = d x + e y + f`. */
+export interface FlameTransformConfig {
+  /**
+   * Phase 48's single variation: `(1 − weight)·A(p) + weight·V(A(p))` — exactly flam3's `{linear: 1 − weight, V: weight}`,
+   * and read that way (`52.D5`, invariant 14). ⚠️ Ignored when `variations` is present.
+   */
+  variation: FlameVariationName;
+  weight: number;
+  chance: number;
+  colour: number;
+  a: number; b: number; c: number; d: number; e: number; f: number;
+  /** Phase 52 — the transform's terms (flam3's model); when present, `variation`/`weight` are not read. */
+  variations?: FlameVariationTerm[];
+  /** Phase 52 — the post-affine `[a, b, c, d, e, f]` (`x' = a x + b y + c`, `y' = d x + e y + f`), after the terms. */
+  post?: [number, number, number, number, number, number];
+  /** Phase 52 — colour speed `s`: `c' = s·colour + (1 − s)·c`; absent = 0.5 (Phase 48's rule). */
+  colorSpeed?: number;
+  /** Phase 52 — how visible a point is when this transform was the last applied (0–1); absent = 1. */
+  opacity?: number;
+  /** Phase 52 — xaos: per NEXT transform, the factor on its chance after this one; absent = all 1. */
+  xaos?: number[];
+}
+
+/**
+ * Phase 48 (`48.4`) — **the flame figure** (`generators.flame`): the fractal-flame chaos game over 2–6 transforms, run
+ * as a discrete map. `genome` names the prepared genome it was taken from (or `'custom'`); `transforms` IS the live genome.
+ */
+export interface FlameConfig {
+  genome: string;
+  transforms: FlameTransformConfig[];
+  /** 0 = flat; lifts each particle by its flame colour, a relief. */
+  depthFromColour: number;
+  motion: 'off' | 'rotate' | 'morph' | 'route';
+  rotateTransform: number;
+  turnTime: number;
+  morphTo: string;
+  morphTime: number;
+  route: string;
+  routeTime: number;
+  /** Phase 52 — the final transform: applied to every point for DRAWING only, never fed back. */
+  finalTransform?: FlameTransformConfig;
+  /**
+   * Phase 52 (`52.D3`) — the flame's own camera (an imported flame): `centre` and `scale` (pixels per unit of a
+   * `height`-pixel image, `scale · 2^zoom` folded in), `rotate` in degrees; absent = Phase 48's automatic frame.
+   */
+  camera?: { centre: [number, number]; scale: number; rotate: number; height: number };
+  /** Phase 52 — who designed it and where it came from (an imported or shipped artist flame). */
+  credit?: string;
+  /**
+   * Phase 52 — REFILL, in renewals per second: a STILL flame gives this share of its points a new address each
+   * second (each at its own hashed phase), so the trail fills in more of the figure. Absent or 0: the fixed points.
+   */
+  refill?: number;
 }
 
 /**
@@ -595,7 +712,10 @@ export interface AttractorParams {
    * defect class, and `33.D6` closed the worst of it by making flatness a TOTAL `Record`.
    */
   type: 'clifford' | 'dejong' | 'lorenz' | 'rossler' | 'thomas' |
-        'halvorsen' | 'aizawa' | 'nose-hoover' | 'julia' | 'mandelbrot';
+        'halvorsen' | 'aizawa' | 'nose-hoover' | 'julia' | 'mandelbrot' |
+        // Phase 47 (`47.5`) — Newton basins: an escape-TYPE figure (a convergence field, contour flow, basin colour).
+        // params `[n, re1, im1, …, ren, imn]`, n = 3…6. Added to `ATTRACTOR_FLATNESS`, `hasEscapeField` and every Record.
+        'newton';
   params: number[];
   blend: number;
   bounds: [number, number, number, number];

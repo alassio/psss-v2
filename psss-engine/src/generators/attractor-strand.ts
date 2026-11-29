@@ -39,7 +39,7 @@ import {
 } from './attractors.ts';
 
 /** The two layouts. Stored words; the labels (`Cloud`, `Strand`) live in the UI (`37.D8`). */
-export type AttractorLayout = 'cloud' | 'strand';
+export type AttractorLayout = 'cloud' | 'strand' | 'onset';
 
 /**
  * `37.D16` — **which attractor types CAN draw a strand: a TOTAL `Record`, so a new type is a compile error here.**
@@ -59,6 +59,7 @@ export const STRAND_CAPABLE: Record<AttractorParams['type'], boolean> = {
   dejong: false,
   julia: false,
   mandelbrot: false,
+  newton: false,
 };
 
 /**
@@ -78,6 +79,7 @@ export const STRAND_FINE: Record<AttractorParams['type'], number> = {
   dejong: 1,
   julia: 1,
   mandelbrot: 1,
+  newton: 1,
 };
 
 /**

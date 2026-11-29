@@ -2,7 +2,11 @@ import type { UnifiedPreset, FluidFeedbackConfig, LiquidTintSource } from '../..
 import { resolveFigureType } from '../../generators/figure-types.ts';
 import { compileProgram } from '../../core/gl-program.ts';
 import type { MaterialConfig } from '../../presets/types.ts';
-import { LissajousGenerator } from '../../generators/lissajous.ts';
+import { LissajousGenerator, juliaSettingsFromOverlay } from '../../generators/lissajous.ts';
+import { resolveLimitSet } from '../../generators/limitset/config.ts';
+import { sphereCount } from '../../generators/limitset/groups.ts';
+import { mobiusWordCount, sphereWordCount } from '../../generators/limitset/words.ts';
+import type { LimitSetConfig } from '../../core/interfaces.ts';
 import { ATTRACTOR_PRESETS, createAttractorState, initAttractorState, type AttractorState } from '../../generators/attractors.ts';
 import { STRAND_SPAN_DEFAULT, STRAND_ADVANCE_DEFAULT } from '../../generators/attractor-strand.ts';
 import type { AttractorParams } from '../../core/interfaces.ts';
@@ -744,6 +748,19 @@ function trailBrightnessFor(decay: number, stepFrames: number): number {
  *    one call and no GL state, and withholding it would make the tile draw the preset's own quadruple while
  *    the main view drew the palette's — a colour SOURCE divergence, which C7 does not cover.
  */
+/**
+ * Phase 48 (`48.8`) — a limit set at the TILE tier: the depth lowered while its word count exceeds the tile's particle
+ * ceiling by more than 4× (a tile cannot show the extra words, and enumerating them costs the tile budget).
+ */
+function tileLimitSet(c: LimitSetConfig): LimitSetConfig {
+  const { cfg } = resolveLimitSet(c);
+  let depth = cfg.depth;
+  const words = (L: number): number => (cfg.kind === 'spheres'
+    ? sphereWordCount(sphereCount(cfg.spheres), L) : mobiusWordCount(L));
+  while (depth > 3 && words(depth) > 4 * MAX_TILE_PARTICLES) depth--;
+  return { ...cfg, depth };
+}
+
 function tilePaletteFor(preset: UnifiedPreset): {
   lut: Uint8Array | null;
   mapping: number;
@@ -785,6 +802,9 @@ function tilePaletteFor(preset: UnifiedPreset): {
   let mapping = sel.shaderMappingInt;
   const hasMaterial = !!(preset.overlay?.material?.preset && preset.overlay.material.preset !== 'None');
   if (mapping === 5) mapping = 3;
+  // Phase 47 — the field mappings (6): the tile shader has no field branch (a C7 trade), so they take Depth (0), the
+  // main renderer's own fallback when no field is published.
+  if (mapping === 6) mapping = 0;
   if (mapping === 3 && !hasMaterial) mapping = 2;
   return { lut, mapping, indexPalette: null };
 }
@@ -1210,6 +1230,9 @@ export class GridTileRenderer {
         // `33.21`'s exact failure mode: the renderer forwarded only `setViewScale` and `setSymmetry`
         // until Phase 33, so NINE operators were invisible in tiles for four phases.
         ...(preset.generators.lsystem !== undefined ? { lsystem: preset.generators.lsystem } : {}),
+        // Phase 48 (`48.8`) — the iterated-map blocks too: a limit set or flame not forwarded draws as WAVES in its tile.
+        ...(preset.generators.limitset !== undefined ? { limitset: tileLimitSet(preset.generators.limitset) } : {}),
+        ...(preset.generators.flame !== undefined ? { flame: preset.generators.flame } : {}),
         particleCount: Math.min(MAX_TILE_PARTICLES, Math.max(10, Math.round(preset.generators.particleCount / divisor))),
         waves: preset.generators.waves ?? [],
         waveSpeed: preset.generators.waveSpeed ?? 0.05,
@@ -1283,6 +1306,13 @@ export class GridTileRenderer {
       generator.setTwist(ax, [ov?.twistX, ov?.twistY, ov?.twistZ][ax] ?? 0);
       generator.setTaper(ax, [ov?.taperX, ov?.taperY, ov?.taperZ][ax] ?? 0);
       generator.setBend(ax, [ov?.bendX, ov?.bendY, ov?.bendZ][ax] ?? 0);
+      // Phase 53 (`53.1`) — the Barr breathing, forwarded in the SAME edit that added it (this block's lesson)
+      generator.setTwistDepth(ax, [ov?.twistDepthX, ov?.twistDepthY, ov?.twistDepthZ][ax] ?? 0);
+      generator.setTwistRate(ax, [ov?.twistRateX, ov?.twistRateY, ov?.twistRateZ][ax] ?? 0);
+      generator.setTaperDepth(ax, [ov?.taperDepthX, ov?.taperDepthY, ov?.taperDepthZ][ax] ?? 0);
+      generator.setTaperRate(ax, [ov?.taperRateX, ov?.taperRateY, ov?.taperRateZ][ax] ?? 0);
+      generator.setBendDepth(ax, [ov?.bendDepthX, ov?.bendDepthY, ov?.bendDepthZ][ax] ?? 0);
+      generator.setBendRate(ax, [ov?.bendRateX, ov?.bendRateY, ov?.bendRateZ][ax] ?? 0);
       generator.setTravel(ax, [ov?.travelX, ov?.travelY, ov?.travelZ][ax] ?? 0);
       /*
        * v8 `34.2`/`34.3`/`34.4` — **the four new figure operators, forwarded in the SAME edit that added
@@ -1359,6 +1389,9 @@ export class GridTileRenderer {
         advance: ov?.attractorAdvance ?? STRAND_ADVANCE_DEFAULT,
         advanceDepth: ov?.attractorAdvanceDepth ?? 0, advanceRate: ov?.attractorAdvanceRate ?? 0,
       });
+      // Phase 47 (`47.D7`) — the tile runs the motion too, on its small grid (the moving grid's budget covers a 64²
+      // grid in about a frame); through the one reader, so a tile and the main view cannot read the keys differently.
+      generator.setJuliaMotion(juliaSettingsFromOverlay(ov));
     }
 
     // Configure material simulation if preset has material overlay

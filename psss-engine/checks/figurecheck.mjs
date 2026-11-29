@@ -87,9 +87,22 @@ console.log('\n=== A. v8 36.1 — the registry is ONE owner, and it is total ===
   // `36.D9`: every type declaring `motion: 'static'` must declare at least one modulatable parameter.
   // Satisfied by construction here and asserted anyway, BECAUSE THE NEXT TYPE WILL NOT BE.
   const statics = FIGURE_TYPES.filter((e) => e.motion === 'static').map((e) => e.key);
+  /*
+   * Phase 48 — the limit set is `static` too, and its movers are its MOTION modes, not `ModulatedValue` fields.
+   * MEASURED rather than listed: the pose under each mode must differ between two instants, so a mode wired to
+   * nothing (the turntable this clause exists for) fails here.
+   */
+  const LSC = await import('../src/generators/limitset/config.ts');
+  const LSF = await import('../src/generators/limitset/figure.ts');
+  const moves = (raw) => { const c = LSC.resolveLimitSet(raw).cfg; return JSON.stringify(LSF.poseAt(c, 0)) !== JSON.stringify(LSF.poseAt(c, 7.3)); };
+  const lsModes = [['necklace', 'loop'], ['necklace', 'breathe'], ['necklace', 'route'], ['gasket', 'breathe'], ['gasket', 'flow'], ['spheres', 'breathe']];
+  const still = lsModes.filter(([kind, motion]) => !moves({ kind, motion }));
   chk('no type ships as a turntable: every `motion: static` type has modulatable parameters (36.D9)',
-    statics.every((k) => k === 'lsystem'),
-    `static: [${statics}] — lsystem carries five ModulatedValue fields (36.D3)`);
+    statics.every((k) => k === 'lsystem' || k === 'limitset') && still.length === 0,
+    `static: [${statics}] — lsystem carries five ModulatedValue fields (36.D3); limitset: ${lsModes.length} motion modes, `
+    + `still: [${still.map((m) => m.join('/'))}]`);
+  seed('§A the limit-set motion scan sees a mode that moves nothing', moves({ kind: 'gasket', motion: 'loop' }) ? 0 : 1,
+    'loop is necklace-only, so on a gasket it resolves to Off and must read as still');
 }
 
 // ════════════════════════════════════════════════════════════════════════════════════════════════
@@ -234,6 +247,9 @@ console.log('\n=== C. v8 36.2 — non-destructive switching, and resolution of a
   // owed, because a whitelist added later would be invisible.
   const all = structuredClone(base);
   all.generators.attractor = { type: 'clifford', params: [1, 2, 3, 4] };
+  // Phase 48 — the iterated-map blocks (a fixture that omits them reports them lost, which is not the defect).
+  all.generators.limitset = { kind: 'necklace', mu: [0.3, 2.0], depth: 9 };
+  all.generators.flame = { genome: 'spiralBloom', transforms: [] };
   const survived = JSON.parse(JSON.stringify(all));
   const lost = FIGURE_TYPES.map((e) => e.configKey).filter((k) => survived.generators[k] === undefined);
   chk('a preset carrying a block for EVERY registered type survives a round-trip with none lost',
@@ -412,7 +428,10 @@ console.log('\n=== E. v8 36.15 — the facet catalogue covers the registry, in B
   // The other direction: a chip naming a type the registry does not hold.
   const orphan = chipKeys.filter((k) => k.startsWith('figure:')
     // v8 Phase 41 — `figure:grows` names no figure TYPE: it is a property of the curve type (its Growth), so it is listed here.
-    && !['figure:attractor', 'figure:open', 'figure:curve', 'figure:grows'].includes(k));
+    // Phase 47 — `figure:fractalMotion` likewise: a property of an escape-time ATTRACTOR (its motion), not a figure type.
+    && !['figure:attractor', 'figure:open', 'figure:curve', 'figure:grows', 'figure:fractalMotion'].includes(k)
+    // Phase 48 — a chip named after a registered selectable type is the direct case, derived from the registry.
+    && !FIGURE_TYPES.some((e) => e.selectable && k === `figure:${e.key}`));
   chk('...and no `figure:` chip names something the registry does not hold', orphan.length === 0, `[${orphan}]`);
 
   // And it must actually MATCH. A predicate over a shorter list reads exactly like a correct one.

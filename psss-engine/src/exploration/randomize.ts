@@ -1,3 +1,4 @@
+import { jitterFlame, jitterLimitSet } from './iterated-laws.ts';
 import type { MaterialConfig, MaterialPresetName, UnifiedPreset } from '../presets/types.ts';
 // ⚠️ `RenderMode` lives in `core/interfaces.ts`, NOT in `presets/types.ts` which only re-declares it
 // locally — the mode is a RENDERER concept the preset format happens to persist.
@@ -319,6 +320,25 @@ const CONTINUOUS: Record<KeysWithMutate<'continuous'>, Extract<MutateLaw, { kind
   bendX: OVERLAY_RULES.bendX.mutate,
   bendY: OVERLAY_RULES.bendY.mutate,
   bendZ: OVERLAY_RULES.bendZ.mutate,
+  // Phase 53 — the Barr breathing, varied by the owner's ruling (2026-11-27)
+  twistDepthX: OVERLAY_RULES.twistDepthX.mutate,
+  twistDepthY: OVERLAY_RULES.twistDepthY.mutate,
+  twistDepthZ: OVERLAY_RULES.twistDepthZ.mutate,
+  twistRateX: OVERLAY_RULES.twistRateX.mutate,
+  twistRateY: OVERLAY_RULES.twistRateY.mutate,
+  twistRateZ: OVERLAY_RULES.twistRateZ.mutate,
+  taperDepthX: OVERLAY_RULES.taperDepthX.mutate,
+  taperDepthY: OVERLAY_RULES.taperDepthY.mutate,
+  taperDepthZ: OVERLAY_RULES.taperDepthZ.mutate,
+  taperRateX: OVERLAY_RULES.taperRateX.mutate,
+  taperRateY: OVERLAY_RULES.taperRateY.mutate,
+  taperRateZ: OVERLAY_RULES.taperRateZ.mutate,
+  bendDepthX: OVERLAY_RULES.bendDepthX.mutate,
+  bendDepthY: OVERLAY_RULES.bendDepthY.mutate,
+  bendDepthZ: OVERLAY_RULES.bendDepthZ.mutate,
+  bendRateX: OVERLAY_RULES.bendRateX.mutate,
+  bendRateY: OVERLAY_RULES.bendRateY.mutate,
+  bendRateZ: OVERLAY_RULES.bendRateZ.mutate,
   invertAmount: OVERLAY_RULES.invertAmount.mutate,
   invertRadius: OVERLAY_RULES.invertRadius.mutate,
   twistX: OVERLAY_RULES.twistX.mutate,
@@ -398,6 +418,16 @@ const CONTINUOUS: Record<KeysWithMutate<'continuous'>, Extract<MutateLaw, { kind
   attractorArcSpanRate: OVERLAY_RULES.attractorArcSpanRate.mutate,
   attractorAdvance: OVERLAY_RULES.attractorAdvance.mutate,
   attractorAdvanceDepth: OVERLAY_RULES.attractorAdvanceDepth.mutate,
+  // Phase 47 — the motion's scalars, jittered ONLY while that motion runs (the attractor block in `jitterParameters`).
+  attractorLoopTime: OVERLAY_RULES.attractorLoopTime.mutate,
+  attractorEdge: OVERLAY_RULES.attractorEdge.mutate,
+  attractorEdgeDepth: OVERLAY_RULES.attractorEdgeDepth.mutate,
+  attractorEdgeRate: OVERLAY_RULES.attractorEdgeRate.mutate,
+  attractorCircleRadius: OVERLAY_RULES.attractorCircleRadius.mutate,
+  attractorTourTime: OVERLAY_RULES.attractorTourTime.mutate,
+  attractorRootSpeed: OVERLAY_RULES.attractorRootSpeed.mutate,
+  // Phase 51 — jittered only on a preset whose colour already travels.
+  paletteTravelRate: OVERLAY_RULES.paletteTravelRate.mutate,
   attractorAdvanceRate: OVERLAY_RULES.attractorAdvanceRate.mutate,
 };
 
@@ -463,6 +493,9 @@ function applyGaussianJitter(preset: UnifiedPreset, sigma: number, locks: Set<Ca
         ls.taper = Math.max(0.3, Math.min(0.9, ls.taper + gaussianRandom() * sigma * 0.6));
       }
     }
+    // Phase 48 (`48.7`) — the iterated-map blocks jitter as VARIANTS (nothing categorical rolls; `iterated-laws.ts`).
+    if (preset.generators.limitset !== undefined) jitterLimitSet(preset.generators.limitset, sigma, gaussianRandom);
+    if (preset.generators.flame !== undefined) jitterFlame(preset.generators.flame, sigma, gaussianRandom);
     preset.generators.particleCount = Math.max(10, Math.round(jitter(preset.generators.particleCount, 'generators.particleCount', sigma, stats)));
     for (let w = 0; w < preset.generators.waves.length; w++) {
       const wave = preset.generators.waves[w]!;
@@ -560,6 +593,31 @@ function applyGaussianJitter(preset: UnifiedPreset, sigma: number, locks: Set<Ca
           if (ov.attractorAdvanceRate !== undefined) next.attractorAdvanceRate = jitterRuled(ov.attractorAdvanceRate, 'attractorAdvanceRate', sigma);
         }
         preset.overlay = next;
+      }
+      /*
+       * Phase 47 (`47.8`) — the motion's scalars, ⚠️ **GATED ON THE MOTION THEY SHAPE RUNNING** (the strand's rule one
+       * level up): Loop Time on Loop and Circle, Edge on Loop, the radius on Circle, Tour Time on a Tour, Root Speed on
+       * a moving root set. Only keys the preset AUTHORS are nudged, so the export gate still omits an untouched one.
+       */
+      const jv = preset.overlay;
+      const mo = jv.attractorMotion ?? 'off';
+      if (ap && ap.type === 'julia' && mo !== 'off') {
+        const next = { ...jv };
+        if ((mo === 'loop' || mo === 'circle') && jv.attractorLoopTime !== undefined) next.attractorLoopTime = jitterRuled(jv.attractorLoopTime, 'attractorLoopTime', sigma);
+        if (mo === 'loop' && jv.attractorEdge !== undefined) next.attractorEdge = jitterRuled(jv.attractorEdge, 'attractorEdge', sigma);
+        if (mo === 'loop' && (jv.attractorEdgeDepth ?? 0) > 0) {
+          next.attractorEdgeDepth = jitterRuled(jv.attractorEdgeDepth!, 'attractorEdgeDepth', sigma);
+          if (jv.attractorEdgeRate !== undefined) next.attractorEdgeRate = jitterRuled(jv.attractorEdgeRate, 'attractorEdgeRate', sigma);
+        }
+        if (mo === 'circle' && jv.attractorCircleRadius !== undefined) next.attractorCircleRadius = jitterRuled(jv.attractorCircleRadius, 'attractorCircleRadius', sigma);
+        if (mo === 'tour' && jv.attractorTourTime !== undefined) next.attractorTourTime = jitterRuled(jv.attractorTourTime, 'attractorTourTime', sigma);
+        preset.overlay = next;
+      }
+      if (jv.paletteTravel === true && jv.paletteTravelRate !== undefined) {
+        preset.overlay = { ...preset.overlay, paletteTravelRate: jitterRuled(jv.paletteTravelRate, 'paletteTravelRate', sigma) };
+      }
+      if (ap && ap.type === 'newton' && (jv.attractorRootMotion ?? 'off') !== 'off' && jv.attractorRootSpeed !== undefined) {
+        preset.overlay = { ...preset.overlay, attractorRootSpeed: jitterRuled(jv.attractorRootSpeed, 'attractorRootSpeed', sigma) };
       }
     }
   }

@@ -246,9 +246,23 @@ export const PALETTE_MAPPING_LABELS: Record<PaletteMapping, string> = {
   age: 'Age',
   temperature: 'Temperature (needs a material)',
   index: 'Particle index',
+  // Phase 47 — the escape-time field mappings; each is listed only where its data exists (the Lab's filter).
+  escape: 'Escape time',
+  escapeAngle: 'Escape angle',
+  // Phase 48 — listed only on a limit set (Word, Scale) or a flame (Flame colour).
+  word: 'Word (first map)',
+  scale: 'Scale (nesting depth)',
+  flameColour: 'Flame colour',
+  trapPoint: 'Orbit trap (point)',
+  trapAxis: 'Orbit trap (axis)',
+  basin: 'Basin (which root)',
+  branch: 'Branch',
 };
 
 /** Dropdown order: the six LUT mappings as they were, then `index` last — it is the odd one out. */
 export const PALETTE_MAPPING_ORDER: PaletteMapping[] = [
   'depth', 'phase', 'velocity', 'position', 'age', 'temperature', 'index',
+  // Phase 47 — the escape-time field mappings, after the seven (the order of the rows they need).
+  'escape', 'escapeAngle', 'trapPoint', 'trapAxis', 'basin', 'branch',
+  'word', 'scale', 'flameColour',
 ];

@@ -143,6 +143,7 @@ export class MaterialsTab implements TabModule {
   private unsubscribeExternal: (() => void) | null = null;
   private presetSelect: HTMLSelectElement | null = null;
   private heatModeSelect: HTMLSelectElement | null = null;
+  private heatFigureOption: HTMLOptionElement | null = null;
   private blendModeSelect: HTMLSelectElement | null = null;
   private sliders: Map<string, HTMLInputElement> = new Map();
   private labels: Map<string, HTMLElement> = new Map();
@@ -285,7 +286,13 @@ export class MaterialsTab implements TabModule {
       o.textContent = mode.charAt(0).toUpperCase() + mode.slice(1);
       heatSel.appendChild(o);
     });
-    heatSel.addEventListener('change', () => this.patchConfig({ heatMode: heatSel.value as 'velocity' | 'position' | 'age' }));
+    // Phase 48 — heat from the figure's own channel; listed only where the figure has one (or it is the stored value).
+    const figOpt = document.createElement('option');
+    figOpt.value = 'figure';
+    figOpt.textContent = 'From the figure';
+    heatSel.appendChild(figOpt);
+    this.heatFigureOption = figOpt;
+    heatSel.addEventListener('change', () => this.patchConfig({ heatMode: heatSel.value as MaterialConfig['heatMode'] }));
     heatRow.appendChild(heatSel);
     gMaterial.body.appendChild(heatRow);
     this.heatModeSelect = heatSel;
@@ -494,6 +501,10 @@ export class MaterialsTab implements TabModule {
         const lbl = this.labels.get(key);
         if (lbl) lbl.textContent = val.toFixed(2);
       }
+    }
+    if (this.heatFigureOption) {
+      const has = this.controls.figureFieldAvailable('flameColour') || this.controls.figureFieldAvailable('scale');
+      this.heatFigureOption.hidden = !has && cfg.heatMode !== 'figure';
     }
     if (this.heatModeSelect) this.heatModeSelect.value = cfg.heatMode;
     if (this.blendModeSelect) this.blendModeSelect.value = cfg.blendMode;

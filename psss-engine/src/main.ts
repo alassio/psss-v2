@@ -8,7 +8,10 @@ import { compileProgram, TRAIL_SANITISE_GLSL, DIAG_SENTINEL, DIAG_SENTINEL_THRES
 import { PresetManager } from './presets/manager.ts';
 // The version-suffix rule, shared with the import path rather than reimplemented — see `renamePreset`.
 import { nextVersionedName } from './ui/synthesis-lab/export.ts';
-import { LissajousGenerator, type AttractorStrandSettings } from './generators/lissajous.ts';
+import {
+  LissajousGenerator, type AttractorStrandSettings, type JuliaFrameSettings, JULIA_FRAME_DEFAULTS,
+  juliaSettingsFromOverlay, juliaSettingsExport,
+} from './generators/lissajous.ts';
 import { STRAND_SPAN_DEFAULT, STRAND_ADVANCE_DEFAULT, STRAND_CAPABLE } from './generators/attractor-strand.ts';
 import type { GeneratorState, RenderMode, ChannelDriver } from './core/interfaces.ts';
 import { ATTRACTOR_PRESETS } from './generators/attractors.ts';
@@ -1178,6 +1181,9 @@ async function init() {
    * owning object is rebuilt or merely re-initialised.
    */
   const twist: [number, number, number] = [0, 0, 0];
+  // Phase 53 (`53.1`) — the twist's breathing, adopted with it (the same four paths), read back from the generator
+  const twistDepth: [number, number, number] = [0, 0, 0];
+  const twistRate: [number, number, number] = [0, 0, 0];
   function adoptTwist(ov: OverlayState | undefined): void {
     twist[0] = ov?.twistX ?? 0;
     twist[1] = ov?.twistY ?? 0;
@@ -1185,6 +1191,13 @@ async function init() {
     generator.setTwist(0, twist[0]!);
     generator.setTwist(1, twist[1]!);
     generator.setTwist(2, twist[2]!);
+    const TD = ['twistDepthX', 'twistDepthY', 'twistDepthZ'] as const, TR = ['twistRateX', 'twistRateY', 'twistRateZ'] as const;
+    for (const ax of [0, 1, 2] as const) {
+      generator.setTwistDepth(ax, ov?.[TD[ax]] ?? 0);
+      generator.setTwistRate(ax, ov?.[TR[ax]] ?? 0);
+      twistDepth[ax] = generator.getTwistDepth()[ax]!;
+      twistRate[ax] = generator.getTwistRate()[ax]!;
+    }
   }
   adoptTwist(preset?.overlay);
 
@@ -1195,6 +1208,11 @@ async function init() {
    */
   const taper: [number, number, number] = [0, 0, 0];
   const bend: [number, number, number] = [0, 0, 0];
+  // Phase 53 (`53.1`) — their breathing, adopted with them
+  const taperDepth: [number, number, number] = [0, 0, 0];
+  const taperRate: [number, number, number] = [0, 0, 0];
+  const bendDepth: [number, number, number] = [0, 0, 0];
+  const bendRate: [number, number, number] = [0, 0, 0];
   function adoptTaperBend(ov: OverlayState | undefined): void {
     taper[0] = ov?.taperX ?? 0;
     taper[1] = ov?.taperY ?? 0;
@@ -1202,9 +1220,19 @@ async function init() {
     bend[0] = ov?.bendX ?? 0;
     bend[1] = ov?.bendY ?? 0;
     bend[2] = ov?.bendZ ?? 0;
+    const PD = ['taperDepthX', 'taperDepthY', 'taperDepthZ'] as const, PR = ['taperRateX', 'taperRateY', 'taperRateZ'] as const;
+    const BD = ['bendDepthX', 'bendDepthY', 'bendDepthZ'] as const, BR = ['bendRateX', 'bendRateY', 'bendRateZ'] as const;
     for (const ax of [0, 1, 2] as const) {
       generator.setTaper(ax, taper[ax]!);
       generator.setBend(ax, bend[ax]!);
+      generator.setTaperDepth(ax, ov?.[PD[ax]] ?? 0);
+      generator.setTaperRate(ax, ov?.[PR[ax]] ?? 0);
+      generator.setBendDepth(ax, ov?.[BD[ax]] ?? 0);
+      generator.setBendRate(ax, ov?.[BR[ax]] ?? 0);
+      taperDepth[ax] = generator.getTaperDepth()[ax]!;
+      taperRate[ax] = generator.getTaperRate()[ax]!;
+      bendDepth[ax] = generator.getBendDepth()[ax]!;
+      bendRate[ax] = generator.getBendRate()[ax]!;
     }
   }
   adoptTaperBend(preset?.overlay);
@@ -1424,7 +1452,25 @@ async function init() {
     attractorAdvance: attractorStrand.advance,
     ...(attractorStrand.spanDepth !== 0 ? { attractorArcSpanDepth: attractorStrand.spanDepth, attractorArcSpanRate: attractorStrand.spanRate } : {}),
     ...(attractorStrand.advanceDepth !== 0 ? { attractorAdvanceDepth: attractorStrand.advanceDepth, attractorAdvanceRate: attractorStrand.advanceRate } : {}),
-  } : {});
+  // Phase 47 — On the set has no scalars of its own: the word alone. Cloud (the default) exports nothing.
+  } : attractorStrand.layout === 'onset' ? { attractorLayout: 'onset' } : {});
+  /*
+   * Phase 47 — the escape-time figure in motion: the edited constant, its motion, Newton's root motion and the orbit
+   * trap. One state object, adopted on every apply path through the generator module's ONE reader and exported
+   * through its ONE writer (both value-gated), the engine's CLAMPED values read back. Visual FX, so — like the
+   * layout — not in `livePreservedOverlay()`.
+   */
+  const julia: JuliaFrameSettings = { ...JULIA_FRAME_DEFAULTS };
+  function adoptJulia(ov: OverlayState | undefined): void {
+    Object.assign(julia, juliaSettingsFromOverlay(ov));
+    handJulia();
+  }
+  function handJulia(): void {
+    generator.setJuliaMotion(julia);
+    Object.assign(julia, generator.getJuliaMotion());
+  }
+  adoptJulia(preset?.overlay);
+
   /** The export, gated on the ITERATION COUNT (the operator's own gate) — ONE helper for BOTH export sites. */
   const fractalFoldExport = (): Partial<OverlayState> => (fractalFold.iterations > 0 ? {
     fractalFoldIterations: fractalFold.iterations, fractalFoldLimit: fractalFold.limit,
@@ -4145,6 +4191,8 @@ async function init() {
       tr.setPaletteMapping(sel.mapping);
     }
     generator.setIndexPalette(sel.indexPalette);
+    // Phase 47 — the generator fills the field channel the resolved mapping samples (escape / trap / basin / branch).
+    generator.setFieldMapping(sel.mapping);
     /*
      * v8 `26.4` — the rotation goes to the same four consumers, from the same one place.
      *
@@ -5391,6 +5439,7 @@ async function init() {
     adoptBoxFold(preset.overlay); // v8 30.2 — same four paths
     adoptFractalFold(preset.overlay); // v8 Phase 38 — the same path, the same obligation
     adoptAttractorStrand(preset.overlay); // v8 Phase 37 — the attractor layout, the same obligation
+    adoptJulia(preset.overlay);   // Phase 47 — the escape-time motion, the same obligation
     adoptChannels(preset.overlay);  // v8 31.2 — the per-particle channels, same four paths
     adoptDeform4d(preset.overlay);  // v8 31.3 + 31.4 — the fold and the 4D rotation, same four paths
     const newCurl = preset.overlay?.curlNoise ?? DEFAULT_CURL;
@@ -5999,6 +6048,19 @@ async function init() {
       generator.setBend(axis, v);
       bend[axis] = generator.getBend()[axis]!;
     },
+    // Phase 53 (`53.1`) — the Barr breathing's live setters, read back from the generator like their bases
+    getTwistDepth: () => [twistDepth[0]!, twistDepth[1]!, twistDepth[2]!] as [number, number, number],
+    setTwistDepth: (axis: 0 | 1 | 2, v: number) => { generator.setTwistDepth(axis, v); twistDepth[axis] = generator.getTwistDepth()[axis]!; },
+    getTwistRate: () => [twistRate[0]!, twistRate[1]!, twistRate[2]!] as [number, number, number],
+    setTwistRate: (axis: 0 | 1 | 2, v: number) => { generator.setTwistRate(axis, v); twistRate[axis] = generator.getTwistRate()[axis]!; },
+    getTaperDepth: () => [taperDepth[0]!, taperDepth[1]!, taperDepth[2]!] as [number, number, number],
+    setTaperDepth: (axis: 0 | 1 | 2, v: number) => { generator.setTaperDepth(axis, v); taperDepth[axis] = generator.getTaperDepth()[axis]!; },
+    getTaperRate: () => [taperRate[0]!, taperRate[1]!, taperRate[2]!] as [number, number, number],
+    setTaperRate: (axis: 0 | 1 | 2, v: number) => { generator.setTaperRate(axis, v); taperRate[axis] = generator.getTaperRate()[axis]!; },
+    getBendDepth: () => [bendDepth[0]!, bendDepth[1]!, bendDepth[2]!] as [number, number, number],
+    setBendDepth: (axis: 0 | 1 | 2, v: number) => { generator.setBendDepth(axis, v); bendDepth[axis] = generator.getBendDepth()[axis]!; },
+    getBendRate: () => [bendRate[0]!, bendRate[1]!, bendRate[2]!] as [number, number, number],
+    setBendRate: (axis: 0 | 1 | 2, v: number) => { generator.setBendRate(axis, v); bendRate[axis] = generator.getBendRate()[axis]!; },
     /*
      * v8 `33.2`/`33.3` — the basis and the sweep. **Read back from the generator like their siblings**,
      * because both setters clamp and `setTravel` additionally SNAPS: `32.14` is the whole reason this
@@ -6075,6 +6137,12 @@ async function init() {
      * change that would silently drop that, and it is NOT what was asked for.
      */
     escapeFieldLive: () => generator.escapeFieldLive(),
+    attractorFieldAvailable: (ch) => generator.attractorFieldAvailable(ch),
+    // Phase 47 — the escape-time figure's settings; `live` hands a drag to the engine without notifying (one write on release).
+    getJulia: () => ({ ...julia }),
+    setJulia: (patch, live) => { Object.assign(julia, patch); handJulia(); if (!live) notifyExternalChange(); },
+    // ⚠️ The GENERATOR's answer, never `currentAttractorIndex` (a `fractal` block leaves the index at -1).
+    getEscapeFigure: () => generator.getEscapeFigure(),
     getTravel: () => [travel[0]!, travel[1]!, travel[2]!] as [number, number, number],
     setTravel: (axis: 0 | 1 | 2, v: number) => {
       generator.setTravel(axis, v);
@@ -6242,6 +6310,22 @@ async function init() {
       }
       generator.setLSystem(copy);
     },
+    // Phase 48 — the iterated-map blocks, the `setLSystem` pattern exactly (`delete` for absence).
+    getLimitSet: () => (preset?.generators.limitset !== undefined ? structuredClone(preset.generators.limitset) : null),
+    setLimitSet: (config) => {
+      const copy = config === null ? null : structuredClone(config);
+      if (preset) { if (copy === null) delete preset.generators.limitset; else preset.generators.limitset = copy; }
+      generator.setLimitSet(copy);
+    },
+    getFlame: () => (preset?.generators.flame !== undefined ? structuredClone(preset.generators.flame) : null),
+    setFlame: (config) => {
+      const copy = config === null ? null : structuredClone(config);
+      if (preset) { if (copy === null) delete preset.generators.flame; else preset.generators.flame = copy; }
+      generator.setFlame(copy);
+    },
+    getLimitSetWordCount: () => generator.getLimitSetWordCount(),
+    getLimitSetMu: () => generator.getLimitSetMu(),
+    figureFieldAvailable: (ch) => generator.figureFieldAvailable(ch),
     getWaveSpeed: () => preset?.generators.waveSpeed ?? 0.05,
     /**
      * ⚠️ **`waveSpeed` IS BAKED AT `init()` (`config.waveSpeed`) AND HAS NO IN-PLACE SETTER, so this one
@@ -6598,6 +6682,7 @@ async function init() {
         attractorIndex: currentAttractorIndex,
         attractorBlend: currentBlend,
         ...attractorStrandExport(),   // v8 Phase 37 — value-gated on the strand layout
+        ...juliaSettingsExport(julia),   // Phase 47 — every key value-gated on its default
         renderMode: currentRenderMode,
         transMapEnabled: currentTransMapEnabled,
         // ⚠️ **`transMapStyle` is emitted ALWAYS, chain or no chain, and that is the whole compatibility
@@ -6665,7 +6750,15 @@ async function init() {
         // that never touched it is byte-identical to a pre-30.1 one and no new key enters any of the 284
         // presets. ⚠️ **ONE GATE FOR THE TRIPLE** — see the bypass branch, which carries the same test and
         // must change with this one. Two copies of one rule; the byte-identity assertion catches a drift.
-        ...(twist.some(v => v !== 0) ? { twistX: twist[0], twistY: twist[1], twistZ: twist[2] } : {}),
+        // Phase 53 — a twist that only BREATHES (base 0, wobble ≠ 0) is live too: the base triple is written with it,
+        // and the wobble and rate only when the wobble is non-zero (Travel's gate, 34.4) — absent keys stay absent.
+        ...(twist.some(v => v !== 0) || twistDepth.some(v => v !== 0) ? {
+          twistX: twist[0], twistY: twist[1], twistZ: twist[2],
+          ...(twistDepth.some(v => v !== 0) ? {
+            twistDepthX: twistDepth[0], twistDepthY: twistDepth[1], twistDepthZ: twistDepth[2],
+            twistRateX: twistRate[0], twistRateY: twistRate[1], twistRateZ: twistRate[2],
+          } : {}),
+        } : {}),
         // v8 33.2/33.3/34.2/34.3/34.4 — ⚠️ **ONE SHARED OWNER rather than two copies of four gates.** See
         // `figureOperatorKeys()`: the bypass branch and this branch now call the same function, which is
         // the strongest available form of 16.18's byte-identity requirement — there is nothing left to
@@ -6680,10 +6773,19 @@ async function init() {
        * generator's own gate is the six-tuple: a taper with every bend at 0 still runs the stage. Two
        * gates here would emit three inert keys whenever only the other operator was in use.
        */
-      ...(taper.some(v => v !== 0) || bend.some(v => v !== 0)
+      ...(taper.some(v => v !== 0) || bend.some(v => v !== 0) || taperDepth.some(v => v !== 0) || bendDepth.some(v => v !== 0)
         ? {
           taperX: taper[0], taperY: taper[1], taperZ: taper[2],
           bendX: bend[0], bendY: bend[1], bendZ: bend[2],
+          // Phase 53 — each operator's breathing, written only where its wobble is non-zero
+          ...(taperDepth.some(v => v !== 0) ? {
+            taperDepthX: taperDepth[0], taperDepthY: taperDepth[1], taperDepthZ: taperDepth[2],
+            taperRateX: taperRate[0], taperRateY: taperRate[1], taperRateZ: taperRate[2],
+          } : {}),
+          ...(bendDepth.some(v => v !== 0) ? {
+            bendDepthX: bendDepth[0], bendDepthY: bendDepth[1], bendDepthZ: bendDepth[2],
+            bendRateX: bendRate[0], bendRateY: bendRate[1], bendRateZ: bendRate[2],
+          } : {}),
         }
         : {}),
       // v8 32.7 — gated on the AMOUNT, which is the operator's own gate. The radius is meaningless at
@@ -7311,6 +7413,7 @@ async function init() {
       adoptTwist(ov);   // v8 30.1 — a Reset must REVERT the deformation, not leave the live one standing
       adoptFractalFold(ov); // v8 Phase 38 — a Reset must REVERT it too
       adoptAttractorStrand(ov); // v8 Phase 37 — and the attractor layout
+      adoptJulia(ov);   // Phase 47 — a Reset must revert the motion too
       adoptBoxFold(ov); // v8 30.2 — same
       adoptChannels(ov);  // v8 31.2 — and the per-particle channels with it
       adoptDeform4d(ov);  // v8 31.3 + 31.4 — a Reset reverts the fold and the 4D pose too
@@ -8757,6 +8860,9 @@ function initGenerator(generator: LissajousGenerator, preset: UnifiedPreset | un
       particleCount: preset?.generators.particleCount ?? 500,
       // v8 `36.2` — forwarded whether or not it is the live type: the dormant block is authorial intent.
       ...(preset?.generators.lsystem !== undefined ? { lsystem: preset.generators.lsystem } : {}),
+      // Phase 48 — the same for the iterated-map blocks.
+      ...(preset?.generators.limitset !== undefined ? { limitset: preset.generators.limitset } : {}),
+      ...(preset?.generators.flame !== undefined ? { flame: preset.generators.flame } : {}),
       waves: preset?.generators.waves ?? [],
       waveSpeed: preset?.generators.waveSpeed ?? 0.05,
       rotation: preset?.generators.rotation ?? [0, 0, 0],

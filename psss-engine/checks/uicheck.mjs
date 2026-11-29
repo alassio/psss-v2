@@ -901,8 +901,8 @@ const curveRows = async () => page.evaluate(() => {
   const note = Array.from(c.querySelectorAll('.sl-composer-precondition'))
     .find((n) => /Twist and Yaw take turns/.test(n.textContent ?? ''));
   return {
-    twist: state('Twist'), stretch: state('Stretch'), yaw: state('Yaw'), yawSize: state('Yaw size'),
-    yawVal: val('Yaw'), yawSizeVal: val('Yaw size'),
+    twist: state('Copy Twist'), stretch: state('Copy Stretch'), yaw: state('Yaw'), yawSize: state('Yaw Wobble'),
+    yawVal: val('Yaw'), yawSizeVal: val('Yaw Wobble'),
     note: !!note && getComputedStyle(note).display !== 'none',
     rule: c.querySelector('select[aria-label="Rule"]')?.value ?? null,
   };
@@ -919,7 +919,7 @@ if (await loadByTile('Curve Fold')) {
     f !== null && f.twist === 'live' && f.stretch === 'absent', JSON.stringify(f));
 
   const tw = await searchFor('twist');
-  const comp = tw.find((r) => r.label === 'Twist' && segsOf(r.path)[0] === 'Composer');
+  const comp = tw.find((r) => r.label === 'Copy Twist' && segsOf(r.path)[0] === 'Composer');   // Phase 53 — the curve's own
   chk('the settings search finds the curve Twist under the Composer, at the Curve section',
     comp !== undefined && segsOf(comp.path).includes('Curve'),
     tw.map((r) => `${r.label} [${segsOf(r.path).join(' › ')}]`).slice(0, 5).join(' | '));
@@ -931,7 +931,7 @@ if (await loadByTile('Curve Fold')) {
   chk('...and the Visual FX deformation twist is a SEPARATE hit, with its own label (`Twist X`) and path',
     tw.some((r) => /^Twist [XYZ]$/.test(r.label) && segsOf(r.path)[0] === 'Visual FX')
     && !tw.some((r) => r.label === 'Twist' && segsOf(r.path)[0] === 'Visual FX'),
-    'so the curve row is the only control labelled exactly `Twist`');
+    'no Visual FX row is labelled exactly `Twist` (Phase 53: the curve\'s own is `Copy Twist`)');
   await page.locator(SEARCH_FIELD).fill('');
 } else {
   chk('the tile for Curve Fold exists', false, 'INCONCLUSIVE, not a pass');
@@ -944,7 +944,7 @@ if (await loadByTile('Curve Breathing Thicket')) {
     s !== null && s.stretch === 'live' && s.twist === 'live', JSON.stringify(s));
   const st = await searchFor('stretch');
   chk('the settings search finds the curve Stretch under the Composer',
-    st.some((r) => r.label === 'Stretch' && segsOf(r.path)[0] === 'Composer'),
+    st.some((r) => r.label === 'Copy Stretch' && segsOf(r.path)[0] === 'Composer'),
     st.map((r) => `${r.label} [${segsOf(r.path).join(' › ')}]`).slice(0, 5).join(' | '));
   await page.locator(SEARCH_FIELD).fill('');
 }
@@ -1057,7 +1057,7 @@ const customState = async () => page.evaluate(() => {
     rule: sel?.value ?? null, optDisabled: opt ? opt.disabled : null, optTitle: opt?.title ?? '',
     steps: c ? c.querySelectorAll('select[aria-label^="Step "][aria-label$=" kind"]').length : 0,
     kinds: Array.from(c?.querySelectorAll('select[aria-label^="Step "][aria-label$=" kind"]') ?? []).map((s) => s.value).join(','),
-    recursion: val('Recursion'), yaw: val('Yaw'), yawSize: val('Yaw size'),
+    recursion: val('Recursion'), yaw: val('Yaw'), yawSize: val('Yaw Wobble'),
     prov: notes.find((n) => /Named at|Custom generator|Same generator/.test(n)) ?? '',
     status: notes.find((n) => /steps\s+·/.test(n)) ?? '',
     liftCol: !!c?.querySelector('input[aria-label="Step 1 lift"]'),
@@ -1245,7 +1245,7 @@ const ffz = await page.evaluate(() => {
     const m = /(\d+)\s*$/.exec(head?.textContent?.trim() ?? '');
     return m ? Number(m[1]) : 0;
   };
-  const ROWS = ['Fractal Cell', 'Fractal Scale', 'Cell Breath', 'Cell Rate', 'Scale Breath', 'Scale Rate'];
+  const ROWS = ['Fractal Cell', 'Fractal Scale', 'Cell Wobble', 'Cell Rate', 'Scale Wobble', 'Scale Rate'];
   const r = {};
   slide('Fractal Fold', 0);
   r.offRows = ROWS.filter(shown);
@@ -1409,13 +1409,13 @@ console.log('\n=== AC. v8 Phase 41 — the Growth rows per rule class, and growt
   const has = (r, l) => r.labels.includes(l);
   const wild = await rowsFor('Plant Wild');
   chk('a plant shows Growth, its two times and Taper; the stochastic one also Seed',
-    has(wild, 'Growth') && has(wild, 'Growth time') && has(wild, 'Pause') && has(wild, 'Taper') && has(wild, 'Seed'),
-    `[${wild.labels.filter((l) => ['Growth', 'Growth time', 'Pause', 'Taper', 'Seed'].includes(l))}]`);
+    has(wild, 'Growth') && has(wild, 'Growth Time') && has(wild, 'Pause') && has(wild, 'Taper') && has(wild, 'Seed'),
+    `[${wild.labels.filter((l) => ['Growth', 'Growth Time', 'Pause', 'Taper', 'Seed'].includes(l))}]`);
   const tetra = await rowsFor('Curve Tetra Pyramids');
-  const tetraOk = (r) => !has(r, 'Yaw') && !has(r, 'Pitch') && !has(r, 'Roll') && !has(r, 'Twist') && !has(r, 'Taper')
+  const tetraOk = (r) => !has(r, 'Yaw') && !has(r, 'Pitch') && !has(r, 'Roll') && !has(r, 'Copy Twist') && !has(r, 'Taper')
     && has(r, 'Growth') && r.customDisabled && /tetrahedron curves cannot be customized/.test(r.customTitle);
   chk('the tetra has NO angle rows and no Taper, and Customize is disabled with its own reason', tetraOk(tetra),
-    `[${tetra.labels.filter((l) => ['Yaw', 'Pitch', 'Roll', 'Twist', 'Taper', 'Growth'].includes(l))}] ${tetra.customTitle.slice(0, 40)}`);
+    `[${tetra.labels.filter((l) => ['Yaw', 'Pitch', 'Roll', 'Copy Twist', 'Taper', 'Growth'].includes(l))}] ${tetra.customTitle.slice(0, 40)}`);
   chk('...and the clause FAILS on a planted Taper row (calibration)', !tetraOk({ ...tetra, labels: [...tetra.labels, 'Taper'] }), '');
   const dragon = await rowsFor('Curve Dragon Unfold');
   chk('an unbranched curve shows Growth but no Taper and no Seed', has(dragon, 'Growth') && !has(dragon, 'Taper') && !has(dragon, 'Seed'), '');

@@ -103,6 +103,24 @@ export const CONTROL_TIPS: Record<string, string> = {
     + 'snaps to it. \u26a0 Each axis reads its own coordinate, so an axis the figure has no extent on does '
     + 'nothing. \u26a0 The range stops short of the point where the curve would turn inside out \u2014 '
     + 'that is a hard limit, not a taste one.',
+  // Phase 53 (`53.1`) — the Barr operators' breathing (Wobble + Rate per axis), Travel's convention
+  twistDepth: 'Makes Twist breathe: how far each axis swings either side of its Twist setting over time, so the '
+    + 'figure winds and unwinds. A swing through 0 passes through the untwisted figure. The result stays inside '
+    + 'Twist\u2019s own range; a swing that would pass the end rests there for a moment (the readout says clipped). '
+    + 'Off holds it still. Works on any figure, including one with Motion off.',
+  twistRate: 'How fast each axis of Twist breathes \u2014 the readout is the time for one full cycle, per axis. '
+    + '\u26a0 NOMINAL: Speed above multiplies the actual rate and the preset\u2019s own sweep speed sets the scale. '
+    + 'Off means that axis never cycles.',
+  taperDepth: 'Makes Taper breathe: how far each axis swings either side of its Taper setting, so the figure '
+    + 'flares and pinches in turn. The result stays inside Taper\u2019s own range, which keeps the figure from '
+    + 'collapsing; a swing that would pass it rests at the limit for a moment. Off holds it still.',
+  taperRate: 'How fast each axis of Taper breathes \u2014 the readout is the time for one full cycle, per axis. '
+    + '\u26a0 NOMINAL: Speed above multiplies the actual rate. Off means that axis never cycles.',
+  bendDepth: 'Makes Bend breathe: how far each axis swings either side of its Bend setting, so the figure '
+    + 'curls and straightens. The result stays short of the point where the curve would turn inside out; a '
+    + 'swing that would pass it rests at the limit for a moment. Off holds it still.',
+  bendRate: 'How fast each axis of Bend breathes \u2014 the readout is the time for one full cycle, per axis. '
+    + '\u26a0 NOMINAL: Speed above multiplies the actual rate. Off means that axis never cycles.',
   /*
    * v8 `33.2` \u2014 `Sharpness`. \u26a0\ufe0f **The tooltip has to answer *why does this do nothing on my preset*
    * BEFORE the user concludes it is broken**, which is invariant 13's harder shape and the reason the
@@ -145,7 +163,7 @@ export const CONTROL_TIPS: Record<string, string> = {
   sharpnessRate: 'How fast Sharpness breathes \u2014 the readout is the time for one full crystallise-and-melt '
     + 'cycle. \u26a0 NOMINAL: Speed above multiplies the actual rate, and the preset\u2019s own sweep speed sets the '
     + 'scale, so the real cycle is faster or slower than the number says. Off means it never cycles, which '
-    + 'is also what happens with Temper at 0.',
+    + 'is also what happens with Sharpness Wobble at 0.',
   /*
    * v8 `33.3` \u2014 `Travel`. \u26a0\ufe0f **It must say the figure stops closing**, because that is the one thing no
    * other control in the Lab does and a user seeing two loose ends will otherwise read it as a defect.
@@ -255,11 +273,11 @@ export const CONTROL_TIPS: Record<string, string> = {
   fractalFoldLimitDepth: 'Makes the cell size breathe: how far it swings either side of its setting. Off holds '
     + 'it still. A swing that would leave the cell’s range rests at the limit for a moment.',
   fractalFoldLimitRate: 'How fast the cell size breathes, as a period that follows the figure’s own '
-    + 'speed. Only matters while Cell Breath is on.',
+    + 'speed. Only matters while Cell Wobble is on.',
   fractalFoldScaleDepth: 'Makes the fold strength breathe: how far the scale swings either side of its '
     + 'setting. A swing through 0 passes through the unfolded figure.',
   fractalFoldScaleRate: 'How fast the fold strength breathes, as a period that follows the figure’s own '
-    + 'speed. Only matters while Scale Breath is on.',
+    + 'speed. Only matters while Scale Wobble is on.',
 
   wScale: 'Treats the figure as a slice of a FOUR-dimensional object and sets how far it extends into '
     + 'that fourth direction, using each particle’s place along the curve as its fourth coordinate. On its '
@@ -339,12 +357,49 @@ export const CONTROL_TIPS: Record<string, string> = {
   attractorBlend: 'How far to move from the preset’s wave figure toward the attractor: 0 is the preset '
     + 'untouched, 1 the attractor alone. It also fades the Translation Map warp, so a mid value gives an '
     + 'attractor with some of the preset’s character still in it.',
+  attractorBlendExact: 'The Blend as an exact number, for the steps the slider skips: 0.97 keeps a little of the wave '
+    + 'figure and of the Translation Map warp, which 1.0 fades out completely (all but Fluid Feedback).',
   // v8 Phase 37 — the attractor layout and the strand. The type precondition stays INLINE in the row (`37.D16`).
   attractorLayout: 'How the attractor’s particles are arranged. Cloud spreads them over many unrelated orbits '
     + 'for even coverage. Strand follows ONE trajectory, so neighbouring particles are neighbouring points along '
-    + 'the path: the figure becomes a single moving stroke with two free ends, and a colour mapped by particle '
-    + 'index runs as a gradient along it. Effects that push particles around (curl noise, fluid, physarum) fight '
-    + 'that ordering by nature.',
+    + 'the path: the figure becomes a single moving stroke with two free ends. On the set (Julia only) puts every '
+    + 'particle on the Julia set itself, a fine lace that follows the set as its constant moves. Effects that '
+    + 'push particles around (curl noise, fluid, physarum) fight the ordering by nature.',
+  // Phase 47 — the escape-time figure in motion. Preconditions (Loop needs a family, the map is read-only during a
+  // Tour and on a Mandelbrot preset) stay INLINE in their rows; these say what each control does.
+  attractorJuliaRe: 'The real part of the Julia constant. Each constant draws a different Julia set; the map above '
+    + 'shows where it lies. Constants near the edge of the dark set give the most intricate figures.',
+  attractorJuliaIm: 'The imaginary part of the Julia constant. Each constant draws a different Julia set; the map '
+    + 'above shows where it lies. A constant and its mirror (the same value with the sign flipped) draw mirrored sets.',
+  attractorMotion: 'Moves the Julia constant so the figure changes shape as you watch. Loop circles inside the '
+    + 'constant’s family, so the figure keeps its character and breathes; Circle moves round the constant at a set '
+    + 'radius and can change the figure’s kind; Tour follows a prepared path through several families.',
+  attractorLoopTime: 'Seconds for one loop (or one circle). Slow loops read as a calm breathing figure; fast ones '
+    + 'as a figure that writhes.',
+  attractorEdge: 'How far the loop runs from the calm centre of its family towards its fluffy edge. Near 0 the '
+    + 'figure barely changes; near 1 it swells and sprouts tendrils on every turn.',
+  attractorEdgeDepth: 'How far Edge swells and settles during the loop, so the figure alternates between calm '
+    + 'and wild turns. Off keeps every turn the same.',
+  attractorEdgeRate: 'Seconds for Edge to swell and settle once.',
+  attractorCircleRadius: 'The radius of the circle the constant moves on. Small circles change the figure gently; '
+    + 'larger ones can cross the edge of the set, where the figure breaks into dust and re-forms.',
+  attractorTour: 'Which prepared tour the constant follows: each passes through several families and returns to '
+    + 'its start, so it loops seamlessly.',
+  attractorTourTime: 'Seconds for one round of the tour.',
+  attractorRootMotion: 'Moves the roots of a Newton figure: Rotate turns them about their centre, Breathe moves '
+    + 'each one in and out along its radius. The braided basin borders follow.',
+  attractorRootSpeed: 'Seconds for one turn (Rotate) or one breath (Breathe) of the roots.',
+  paletteTrapRe: 'The real part of the orbit trap point. Each particle is coloured by how close its orbit comes '
+    + 'to this point, which paints rings and petals across the figure.',
+  paletteTrapIm: 'The imaginary part of the orbit trap point. Each particle is coloured by how close its orbit '
+    + 'comes to this point, which paints rings and petals across the figure.',
+  paletteTravel: 'Makes the colour move with the particles. Each particle takes the colour of the fractal where it '
+    + 'starts and shifts it as it travels, so colour bands run along the contours instead of staying in place. Needs '
+    + 'a fractal mapping (Escape time, Escape angle, an Orbit trap or Basin) and the Cloud layout.',
+  paletteTravelRate: 'How fast the colour changes as a particle travels: palette cycles per half the figure travelled. '
+    + 'Low values give long, slow colour streams; high values short, quickly changing bands.',
+  paletteTrapAxis: 'Which line the orbit trap measures to: Horizontal colours by how close each orbit comes to '
+    + 'the real axis, Vertical to the imaginary axis. Gives stripes and crosses instead of rings.',
   attractorArcSpan: 'How much of the trajectory the strand shows, in multiples of the attractor’s size. Longer '
     + 'strands show more of the shape; past the point where the path starts retracing itself the strokes pile up '
     + 'and wash towards white, soonest on Aizawa and Rössler.',
@@ -637,9 +692,9 @@ export const CONTROL_TIPS: Record<string, string> = {
     + 'means no palette at all.',
   overlayPaletteMapping: 'Which per-particle quantity is looked up in the palette. Phase follows position '
     + 'along the curve; Depth colours by distance, and ⚠️ on a flat pose every particle has the same depth so '
-    + 'the whole figure comes out one colour. ⚠️ Particle index is the odd one out: it colours the population '
-    + 'by position in the sweep, on the CPU, so it reaches every render mode including ribbons and neon '
-    + 'lines — and it is the only one the two rows below can move.',
+    + 'the whole figure comes out one colour. ⚠️ Particle index is the odd one out: it colours on the CPU, so it '
+    + 'reaches ribbons and neon lines; on a flame it follows the flame\'s structure. On an escape-time attractor, Escape time, the two orbit traps, Basin and '
+    + 'Branch colour by the fractal itself; they reach the particles only.',
   indexCycles: 'How many times each colour channel sweeps its palette across the whole population. Under 1 '
     + 'the figure is one long gradient; above about 8 it reads as banding, and very high values as noise.',
   colourDrift: 'How fast each channel’s colour cycles as the figure sweeps, in radians of phase per step. '
@@ -795,8 +850,13 @@ export const HEADER_TIPS: Record<string, string> = {
     + 'rather than replacing it. Choosing a film look that brings a palette sets this to that look’s palette, '
     + 'and one that brings none leaves it as it is; change it here to override either way. Particle index is '
     + 'the mapping the legacy colour law uses, and the only one whose rates are editable.',
+  'Julia Map': 'The Mandelbrot set as a map of Julia constants: every point draws a different Julia set. Click '
+    + 'or drag to set the constant, use the mouse wheel to zoom; the path of the current motion is drawn on it.',
   'Index Colour': 'The per-particle colour law itself: how many times each channel sweeps across the '
-    + 'population, and how fast it cycles as the figure moves. Shown only under the Particle index mapping.',
+    + 'population, and how fast it cycles as the figure moves. Shown only under the Particle index mapping. '
+    + 'On a flame it sweeps across the flame\'s structure instead: the cycles repeat the palette across its '
+    + 'branches and the drift streams colour through them. A cosine palette wraps around, so where two branches '
+    + 'look alike, use a fractional cycle count or some drift.',
   Attractor: 'Replaces or blends the sine-wave figure with a strange attractor, keeping the current '
     + 'rendering and grading.',
   'Curl Noise': 'Adds a divergence-free turbulent flow to every particle, so the figure churns and eddies '
@@ -930,7 +990,9 @@ export const MATERIAL_TIPS: Record<string, string> = {
   velocityStretch: 'Stretches each deposit along its direction of travel, so fast particles read as motion '
     + 'streaks rather than as dots. Effective range is 0–1.',
   heatMode: 'Which per-particle quantity becomes temperature: how fast it moves, where it is, or how old it '
-    + 'is. This decides WHERE the material is hot, and so what the figure’s hot regions mean.',
+    + 'is — or, on a flame or a limit set, the figure’s own colour (From the figure: a flame’s colour families, a '
+    + 'limit set’s nesting depth). This decides WHERE the material is hot, and so what the figure’s hot regions '
+    + 'mean. A slow, smooth figure such as a flame stays cold under Velocity.',
   blendMode: 'How deposits combine. Additive accumulates without limit, so overlaps brighten — ⚠️ it also '
     + 'changes what trail persistence means, and a value carried over from Alpha can end up many times too '
     + 'strong. Alpha composites with coverage and stays bounded.',
@@ -1646,8 +1708,9 @@ export const TAB_TIPS: Record<string, string> = {
   'composer.twist': 'Rotates chosen copies of the curve about their own axis, in degrees, at every level at '
     + 'once — so the flat curve opens into 3-D. On Dragon, 180° IS the Lévy C curve (and on Lévy C, '
     + 'the dragon): one slider folds one named fractal into the other. On Plant it turns the branches about '
-    + 'the trunk. On Hilbert 2D and Peano the square lattice opens out — there Twist works at the lattice '
-    + 'angle only, so Yaw is held at 90° while Twist is in use. Only shown where the rule has copies to twist.',
+    + 'the trunk. On Hilbert 2D and Peano the square lattice opens out — there Copy Twist works at the lattice '
+    + 'angle only, so Yaw is held at 90° while Copy Twist is in use. Only shown where the rule has copies to twist. '
+    + 'Not the same as Twist in Visual FX, which wrings the whole finished figure.',
   'composer.stretch': 'Grows or shrinks the branches, at every level at once, while the trunk keeps its '
     + 'length. 1× is the rule as published. Only shown for a rule with branches (Plant).',
   // ---- v8 Phase 39 Stage C — the Customize rule and the generator editor ----
@@ -1716,9 +1779,9 @@ export const TAB_TIPS: Record<string, string> = {
   'composer.genOrient': 'Not a turn — the walk is unchanged. It rotates the smaller copy laid along this piece '
     + 'about the piece\'s own direction: 180° mirrors the copy to the other side, 90° and 270° stand it '
     + 'out of the plane. 0° on every step of most rules.',
-  'composer.genTwistable': 'Let Twist act on this piece. Twist then rotates every marked piece about its own '
+  'composer.genTwistable': 'Let Copy Twist act on this piece. Copy Twist then rotates every marked piece about its own '
     + 'direction by the same angle.',
-  'composer.genStretchable': 'Let Stretch act on this step: Stretch then lengthens or shortens every marked '
+  'composer.genStretchable': 'Let Copy Stretch act on this step: Copy Stretch then lengthens or shortens every marked '
     + 'step by the same factor, at every level at once.',
   'composer.genMoveUp': 'Move this step one place earlier.',
   'composer.genMoveDown': 'Move this step one place later.',
@@ -2012,6 +2075,75 @@ export const TAB_TIPS: Record<string, string> = {
   'reel.import': 'Load reels from a file written by Export Reels. Nothing is overwritten: a reel whose name is '
     + 'already taken arrives with a version suffix, exactly as an imported preset does. A preset file is '
     + 'refused with a message rather than half-read.',
+  // ---- Phase 48 (`48.6`) — the iterated-map figures ----
+  'composer.limitset': 'A limit set: apply a few maps over and over and keep only where the points pile up. A '
+    + 'necklace of tangent circles, the Apollonian gasket, or dust between mirrored spheres — drawn as one stroke.',
+  'composer.lsKind': 'Which limit set. Necklace has a shape you choose on the map; Gasket is the classic circle '
+    + 'packing and can flow endlessly into itself; Sphere dust is fully 3-D.',
+  'composer.lsMu': 'The necklace\'s shape, one complex number. Only values above the fractal edge on the map make a '
+    + 'necklace; one typed below it is lifted onto the edge. Near the edge the pearls get most intricate.',
+  'composer.lsResetView': 'Zoom the shape map back out to its whole range. The zoom is only a view and is never saved.',
+  'composer.lsSpheres': 'How many mirrored spheres the dust is caught between, placed like the corners of a solid.',
+  'composer.lsRadius': 'The spheres\' size. At the end of the track they touch, and the dust closes into a cage.',
+  'composer.lsDepth': 'How many maps deep the figure goes. Each step multiplies the detail by about three; the '
+    + 'particles are spread evenly along all of it.',
+  'composer.lsMotion': 'How the limit set moves. Loop circles the shape near where it is; Breathe swells and '
+    + 'relaxes; Endless flow slides the gasket into itself forever; Route travels a prepared path along the edge.',
+  'composer.lsLoopTime': 'Seconds for one loop of the shape.',
+  'composer.lsLoopRadius': 'How far the loop moves the shape on the map. Small loops near the edge already change '
+    + 'the necklace a lot.',
+  'composer.lsBreatheDepth': 'How far each breath moves the figure: the shape for a necklace, the opening of the '
+    + 'gasket, the sphere size for dust.',
+  'composer.lsBreatheRate': 'Seconds for one breath in and out.',
+  'composer.lsFlowTime': 'Seconds for the gasket to flow one full step into itself. The motion has no seam.',
+  'composer.lsRoute': 'Which prepared path the shape travels. The route owns the shape while it runs.',
+  'composer.lsRouteTime': 'Seconds for one whole route.',
+  'composer.flame': 'A fractal flame: a few transforms, each a bend (its variation) after a move, scale and turn. '
+    + 'The particles hop between them at random and settle onto glowing filaments.',
+  'composer.flGenome': 'The set of transforms — the flame\'s identity. Pick a prepared one; an edited or random '
+    + 'one shows as Your own.',
+  'composer.flRandom': 'Roll a new random flame. Blank and dot-like results are rejected before you see them, and '
+    + 'the flame you had goes into History.',
+  'composer.flDepth': 'Lift the flame into 3-D by its colour: each filament family gets its own depth. 0 keeps it flat.',
+  'composer.flTransform': 'One transform of the flame. Its variation bends the plane; the handles move, scale, '
+    + 'turn and shear it first.',
+  'composer.flVariation': 'How this transform bends the plane — swirl, sinusoidal, spherical, and so on. It decides '
+    + 'the character of the filaments it draws.',
+  'composer.flWeight': 'How strongly the variation bends, from none (a plain move) to full.',
+  'composer.flChance': 'How often the particles take this transform, relative to the others.',
+  'composer.flColour': 'The colour this transform pulls its particles towards — what Flame colour paints.',
+  'composer.flRotate': 'Turn this transform before it bends.',
+  'composer.flScaleX': 'Stretch this transform along its own first axis.',
+  'composer.flScaleY': 'Stretch this transform along its second axis. Negative mirrors it.',
+  'composer.flShear': 'Slant this transform.',
+  'composer.flOffsetX': 'Move this transform sideways.',
+  'composer.flOffsetY': 'Move this transform up or down.',
+  'composer.flAdd': 'Add a transform (up to 32). It starts as a plain half-size move.',
+  'composer.flRemove': 'Remove the last transform (at least two stay).',
+  'composer.flMotion': 'How the flame moves. Rotate turns one transform; Morph blends back and forth to another '
+    + 'prepared flame; Route travels a chain of flames, each melting into the next.',
+  'composer.flRotateWhich': 'Which transform turns.',
+  'composer.flTurnTime': 'Seconds for one full turn.',
+  'composer.flMorphTo': 'The prepared flame the morph travels to and back from.',
+  'composer.flMorphTime': 'Seconds for one morph there and back.',
+  'composer.flRoute': 'Which chain of prepared flames the route travels.',
+  'composer.flRouteTime': 'Seconds for the whole chain.',
+  // ---- Phase 52 — the flam3 transform model, artist flames ----
+  'composer.flCredit': 'Who designed this flame. The shipped artist flames come from the example packs of the Fractorium '
+    + 'flame editor (GPL-3.0), each credited to its artist.',
+  'composer.flCamera': 'An artist flame frames itself with its own camera — the centre, zoom and turn its artist chose. '
+    + 'Auto-fit drops it and frames the whole figure automatically instead.',
+  'composer.flTerm': 'One of this transform\'s variations. A transform adds all of its variations together, each at its '
+    + 'own amount — the way flame editors build a transform. Pre and Post variations act before and after the sum.',
+  'composer.flTermWeight': 'How much of this variation the transform adds. Negative amounts reverse it.',
+  'composer.flAddTerm': 'Add another variation to this transform, starting at a small amount of Spherical.',
+  'composer.flOpacity': 'How visible the points are that this transform drew last. 0 makes it a hidden helper that '
+    + 'shapes the flame without being seen itself.',
+  'composer.flRefill': 'Fills a still flame in over time. Each second this share of its points moves to a new place '
+    + 'on the same figure, and the trail keeps the old ones a moment, so far more of the flame shows than its fixed '
+    + 'points alone. Best with a long Trail Decay (about 0.97). 0 keeps every point fixed. Off while the flame moves.',
+  'composer.flColourSpeed': 'How fast a point\'s colour moves towards this transform\'s Colour each step. 0.5 is the '
+    + 'classic halfway rule; 0 leaves the colour alone.',
 };
 
 /**
@@ -2082,6 +2214,10 @@ export const DIALOG_TIPS: Record<string, string> = {
   'bundle.all': 'Import every preset in the file. No name in it is taken, so nothing is renamed or replaced.',
   'bundle.allSuffix': 'Import every preset, giving each clashing name the next free " v<n>" suffix. Nothing '
     + 'already in the library is overwritten.',
+  'flame.all': 'Tick every flame in the file.',
+  'flame.none': 'Untick every flame, so you can pick just the few you want.',
+  'flame.cancel': 'Import nothing. A click outside the dialog does the same.',
+  'flame.import': 'Add each ticked flame to the library as its own preset, with its own colours and framing.',
   'bundle.cancel': 'Import nothing. Escape and a click outside the dialog do the same.',
 };
 

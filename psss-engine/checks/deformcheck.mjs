@@ -155,7 +155,8 @@ chk('...and z is NEVER written by the twist, so depth order is untouched',
 
 chk('the composition order X -> Y -> Z is the order in the source (30.D6 makes it the CONTRACT)',
   (() => {
-    const i = LISS.indexOf('const twX = this.twist[0]');
+    // Phase 53 — the twist is read through its RESOLVED (breathing) triple now; the anchor moved with it
+    const i = LISS.indexOf('const twX = twR[0]');
     const seg = LISS.slice(i, i + 3000);
     const x = seg.indexOf('if (twX !== 0) {'), y = seg.indexOf('if (twY !== 0) {'), z = seg.indexOf('if (twZ !== 0) {');
     return x > 0 && y > x && z > y;
@@ -1929,6 +1930,142 @@ console.log('\n=== CURL. the analytic-gradient curl: same noise value, the same 
   chk('the generator\'s curl loop calls curlNoise3DInto, never curlNoise3D, and builds no array per particle',
     blk.length > 200 && /curlNoise3DInto\(/.test(blk) && !/curlNoise3D\(/.test(blk) && !/const \[/.test(blk),
     `block of ${blk.length} chars — twelve calls and an array per particle per frame were the cost this replaced`);
+}
+
+// ════════════════════════════════════════════════════════════════════════════════════════════════
+console.log('\n=== §P. Phase 53 — Twist, Taper and Bend BREATHE (Wobble + Rate per axis) ===\n');
+{
+  const { writeFileSync, unlinkSync } = await import('node:fs');
+  /*
+   * ⚠️ **SEEDS ARE TEXTUAL MUTATIONS OF THE SHIPPED GENERATOR**, not computed counter-examples: each clause runs on the
+   * shipped module (must pass) and on a mutant (must fail). The mutant is written to `checks/_tmp_*` with its relative
+   * imports resolved against the ORIGINAL file, imported, and deleted — `iteratedcheck`'s harness.
+   */
+  let tmpN = 0;
+  const mutantGen = async (find, repl) => {
+    const rel = '../src/generators/lissajous.ts';
+    const orig = new URL(rel, import.meta.url);
+    const text = readFileSync(orig, 'utf8');
+    const n = text.split(find).length - 1;
+    if (n !== 1) throw new Error(`§P seed matched ${n} times: ${find.slice(0, 70)}`);
+    const out = text.replace(find, repl).replace(/from '(\.\.?\/[^']+)'/g, (_m, spec) => `from '${new URL(spec, orig).href}'`);
+    const f = new URL(`_tmp_deform_${process.pid}_${tmpN++}.ts`, import.meta.url);
+    writeFileSync(f, out);
+    try { return (await import(f.href)).LissajousGenerator; } finally { unlinkSync(f); }
+  };
+  /** frames of a generator at a running clock: positions and the clock (`pos`) each frame was resolved at */
+  const frames = (Gen, setup, n = 40) => {
+    const g = new Gen();
+    g.init(structuredClone({ ...CFG, waveSpeed: 0.05, waves: CFG.waves.map((w) => ({ ...w, speed: 0.05 })) }), SIZE);
+    setup(g);
+    const out = [];
+    for (let f = 0; f < n; f++) {
+      const pos = g.pos;
+      g.update(16.667);
+      const s = g.getState();
+      out.push({ pos, p: Float64Array.from(s.positions.subarray(0, s.count * 3)) });
+    }
+    return out;
+  };
+  const same = (A, B) => A.every((fr, i) => objExact(fr.p, B[i].p));
+  const P = async (name, seedWhat, find, repl, fn) => {
+    const [ok, detail] = fn(LissajousGenerator);
+    chk(name, ok, detail);
+    const M = await mutantGen(find, repl);
+    let bad;
+    try { [bad] = fn(M); } catch { bad = false; }
+    seed(`${name.split(' ')[0]} ${seedWhat}`, bad ? 0 : 1, 'the clause passed on the mutant — it cannot see the defect it names');
+  };
+
+  await P('§P1 a breathing at WOBBLE 0 is BIT-EXACT against none (any rate, all three operators, under Object.is)',
+    'a twist depth that leaks 1e-3 past 0',
+    'setTwistDepth(axis: 0 | 1 | 2, depth: number): void { this.twistDepth[axis] = this.clampDepth(depth, TWIST_MAX_TURNS, TWIST_SNAP); }',
+    'setTwistDepth(axis: 0 | 1 | 2, depth: number): void { this.twistDepth[axis] = this.clampDepth(depth, TWIST_MAX_TURNS, TWIST_SNAP) + 1e-3; }',
+    (Gen) => {
+      const statics = (g) => { g.setTwist(2, 0.4); g.setTaper(0, 0.3); g.setBend(1, 0.2); };
+      const plain = frames(Gen, statics);
+      const zero = frames(Gen, (g) => {
+        statics(g);
+        for (const ax of [0, 1, 2]) {
+          g.setTwistDepth(ax, 0); g.setTwistRate(ax, 7); g.setTaperDepth(ax, 0); g.setTaperRate(ax, 7);
+          g.setBendDepth(ax, 0); g.setBendRate(ax, 7);
+        }
+      });
+      return [same(plain, zero), 'resolveOp returns the base untouched at depth 0, whatever the rate — the strong claim'];
+    });
+
+  const breathes = (op, axis, depth, rate) => (Gen) => {
+    const idle = frames(Gen, () => {});
+    const live = frames(Gen, (g) => { g[`set${op}Depth`](axis, depth); g[`set${op}Rate`](axis, rate); });
+    const moved = live.filter((fr, i) => !objExact(fr.p, idle[i].p)).length;
+    const changes = live.slice(1).filter((fr, i) => !objExact(fr.p, live[i].p)).length;
+    return [moved > live.length / 2 && changes > live.length / 2,
+      `${moved} of ${live.length} frames differ from the undeformed figure; ${changes} frame-to-frame changes (a base of 0 that breathes)`];
+  };
+  await P('§P2 Twist breathes: at base 0 a wobble moves the figure, frame after frame',
+    'the twist read back on its STATIC base',
+    'const twX = twR[0], twY = twR[1], twZ = twR[2];',
+    'const twX = this.twist[0]!, twY = this.twist[1]!, twZ = this.twist[2]!; void twR;',
+    breathes('Twist', 2, 0.6, 20));
+  await P('§P3 Taper breathes: at base 0 a wobble moves the figure, frame after frame',
+    'the taper read back on its STATIC base',
+    'const tpX = tpR[0], tpY = tpR[1], tpZ = tpR[2];',
+    'const tpX = this.taper[0]!, tpY = this.taper[1]!, tpZ = this.taper[2]!; void tpR;',
+    breathes('Taper', 0, 0.5, 20));
+  await P('§P4 Bend breathes: at base 0 a wobble moves the figure, frame after frame',
+    'the bend read back on its STATIC base',
+    'const bdX = bdR[0], bdY = bdR[1], bdZ = bdR[2];',
+    'const bdX = this.bend[0]!, bdY = this.bend[1]!, bdZ = this.bend[2]!; void bdR;',
+    breathes('Bend', 1, 0.5, 20));
+
+  await P('§P5 a swing past Taper\'s bound DWELLS there: while sin > 0 the figure is exactly the one at TAPER_MAX',
+    'the taper\'s resolved value left unclamped',
+    "this.opTriple(this.taper, this.taperDepth, this.taperRate, scaledTime, -TAPER_MAX, TAPER_MAX, this.taperScratch)",
+    "this.opTriple(this.taper, this.taperDepth, this.taperRate, scaledTime, -9, 9, this.taperScratch)",
+    (Gen) => {
+      const MAXT = 0.95;   // TAPER_MAX — the setter clamps the base to it
+      const atMax = frames(Gen, (g) => g.setTaper(0, MAXT), 160);
+      const swing = frames(Gen, (g) => { g.setTaper(0, MAXT); g.setTaperDepth(0, 0.5); g.setTaperRate(0, 60); }, 160);
+      let dwell = 0, eq = 0, below = 0, under = 0;
+      swing.forEach((fr, i) => {
+        const s = Math.sin(fr.pos * 60 * Math.PI / 180);
+        if (s > 0.05) { dwell++; if (objExact(fr.p, atMax[i].p)) eq++; }
+        if (s < -0.05) { below++; if (!objExact(fr.p, atMax[i].p)) under++; }
+      });
+      return [dwell > 3 && eq === dwell && below > 3 && under === below,
+        `${eq}/${dwell} frames above the bound equal the figure AT the bound; ${under}/${below} below it differ`];
+    });
+
+  // the preview grid forwards the six new setters (the §N rule, extended in the same edit)
+  const TILES = read('../src/ui/preview-grid/grid-tile-renderer.ts');
+  const code = TILES.replace(/\/\*[\s\S]*?\*\//g, ' ').replace(/(^|[^:])\/\/[^\n]*/g, '$1');
+  const OWED = ['setTwistDepth', 'setTwistRate', 'setTaperDepth', 'setTaperRate', 'setBendDepth', 'setBendRate'];
+  const missing = OWED.filter((m) => !new RegExp(`generator\\.${m}\\(`).test(code));
+  chk('§P6 the preview grid forwards all six Barr breathing setters (none in a comment)', missing.length === 0,
+    `missing ${JSON.stringify(missing)} — a breathing demo would stand still in its own thumbnail`);
+
+  /*
+   * §P7 — main.ts cannot run in Node (GL, DOM), so its two halves are held SOURCE-shaped, comments stripped: every one of
+   * the 18 keys is READ by an adopter (`ov?.[…]` through a key list, the shape `adoptFigureBasis` uses) and WRITTEN by the
+   * export. A key adopted but not exported is lost on Export / Snapshot / the Mixer; one exported but not adopted is
+   * silently dropped on load — the twist's four-path rule (`adoptTwist`'s header).
+   */
+  {
+    const MAIN = read('../src/main.ts').replace(/\/\*[\s\S]*?\*\//g, ' ').replace(/(^|[^:])\/\/[^\n]*/g, '$1');
+    const KEYS = ['twist', 'taper', 'bend'].flatMap((op) => ['Depth', 'Rate'].flatMap((k) => ['X', 'Y', 'Z'].map((a) => `${op}${k}${a}`)));
+    const scan = (src) => {
+      const notRead = KEYS.filter((k) => !new RegExp(`'${k}'`).test(src));
+      const notWritten = KEYS.filter((k) => !new RegExp(`\\b${k}:\\s*[a-zA-Z]+(Depth|Rate)\\[`).test(src));
+      return { notRead, notWritten };
+    };
+    const r = scan(MAIN);
+    chk('§P7 main.ts adopts AND exports all 18 Barr breathing keys (comments stripped)',
+      r.notRead.length === 0 && r.notWritten.length === 0,
+      `not adopted ${JSON.stringify(r.notRead)}; not exported ${JSON.stringify(r.notWritten)}`);
+    seed('§P7 the scan sees a key the export no longer writes',
+      (() => { const b = scan(MAIN.replace(/\bbendRateZ:\s*bendRate\[2\]/, 'bendRateQ: bendRate[2]')); return b.notWritten.length; })(),
+      'the export scan must name a dropped key — if it does not, it is matching something other than the export');
+  }
 }
 
 console.log(`\n${failed === 0 ? 'PASS' : 'FAIL'}  deformcheck: ${passed} passed, ${failed} failed`);

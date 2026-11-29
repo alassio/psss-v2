@@ -97,7 +97,7 @@ import { TRANS_MAP_STYLES, chainFromOverlay, isStyleActive, isInertModifier, bui
 import { resolvePaletteSelection, PALETTE_MAPPING_ORDER, PALETTE_MAPPING_LABELS } from '../renderers/palette-selection.ts';
 import type { PaletteMapping } from '../renderers/film-looks.ts';
 import { FILM_LOOKS, CUSTOMIZE_FILM_LOOK } from '../renderers/film-looks.ts';
-import { getAllPaletteNames } from './palettes.ts';
+import { getAllPaletteNames, isGradientPalette } from './palettes.ts';
 import { CRYSTAL_SHAPES } from '../crystal/crystal-config.ts';
 import { ATTRACTOR_PRESETS } from '../generators/attractors.ts';
 import { STRAND_CAPABLE } from '../generators/attractor-strand.ts';
@@ -137,7 +137,11 @@ export type BooleanFacetKey =
   // v8 `36.15` — the self-similar curve figure type.
   | 'figure:curve'
   // v8 Phase 41 (`41.S7`) — a curve that GROWS (its `growth` is not off).
-  | 'figure:grows';
+  | 'figure:grows'
+  // Phase 47 (`47.8`) — an escape-time figure that moves (a Julia constant in motion, or Newton's roots).
+  | 'figure:fractalMotion'
+  // Phase 48 (`48.7`) — the iterated-map figure types.
+  | 'figure:limitset' | 'figure:flame';
 
 /** The invented BAND keys (`22.D12`'s ⚙ marks) — closed unions, because their boundaries are authored here. */
 export type TrailDecayBand = 'crisp' | 'medium' | 'long' | 'veryLong';
@@ -683,6 +687,10 @@ const MOTION_GROUP: FacetGroup = {
          */
         || (r.ov.taperX ?? 0) !== 0 || (r.ov.taperY ?? 0) !== 0 || (r.ov.taperZ ?? 0) !== 0
         || (r.ov.bendX ?? 0) !== 0 || (r.ov.bendY ?? 0) !== 0 || (r.ov.bendZ ?? 0) !== 0
+        // Phase 53 (`53.1`) — a Barr operator that only BREATHES (base 0, wobble ≠ 0) deforms the figure too
+        || (r.ov.twistDepthX ?? 0) !== 0 || (r.ov.twistDepthY ?? 0) !== 0 || (r.ov.twistDepthZ ?? 0) !== 0
+        || (r.ov.taperDepthX ?? 0) !== 0 || (r.ov.taperDepthY ?? 0) !== 0 || (r.ov.taperDepthZ ?? 0) !== 0
+        || (r.ov.bendDepthX ?? 0) !== 0 || (r.ov.bendDepthY ?? 0) !== 0 || (r.ov.bendDepthZ ?? 0) !== 0
         || (r.ov.invertAmount ?? 0) > 0),
     bool('motion:curlNoise', 'Curl Noise',
       'Presets stirred by curl noise. Reads the block\'s `enabled` flag.',
@@ -841,6 +849,15 @@ const FIGURE_GROUP: FacetGroup = {
       + 'the stored string**: an unknown stored value resolves to a real type by the load order, so a '
       + 'raw read would leave such a preset in no bucket while the engine draws it happily.',
       (r) => r.figureType === 'lsystem'),
+    // Phase 48 (`48.7`) — the iterated-map figure types; the resolved type, as the curve chip reads it.
+    bool('figure:limitset', 'Limit set',
+      'Presets whose figure is a limit set — a Kleinian necklace, the Apollonian gasket or 3-D sphere dust, '
+      + 'drawn as one continuous stroke. Reads the resolved figure type.',
+      (r) => r.figureType === 'limitset'),
+    bool('figure:flame', 'Flame',
+      'Presets whose figure is a fractal flame — filaments from a few transforms and their variations. Reads the '
+      + 'resolved figure type.',
+      (r) => r.figureType === 'flame'),
     // v8 Phase 41 (`41.S7`) — the growing curves: every plant demo and the two non-plant growth demos.
     bool('figure:grows', 'Grows',
       'Self-similar curves that GROW on screen — plants growing from the trunk outwards, other curves unfolding level '
@@ -862,6 +879,13 @@ const FIGURE_GROUP: FacetGroup = {
         test: (r) => r.attractorType === t,
       })),
     },
+    // Phase 47 (`47.8`) — an escape-time figure that MOVES: a Julia constant on a loop, circle or tour, or Newton's roots
+    // rotating or breathing. Reads the resolved (blend-gated) type, so a motion key on an inert attractor is not counted.
+    bool('figure:fractalMotion', 'Fractal in motion',
+      'Julia presets whose constant moves (a loop, a circle or a tour) and Newton presets whose roots move, so the '
+      + 'fractal itself changes shape as you watch.',
+      (r) => (r.attractorType === 'julia' && (r.ov.attractorMotion ?? 'off') !== 'off')
+        || (r.attractorType === 'newton' && (r.ov.attractorRootMotion ?? 'off') !== 'off')),
     {
       kind: 'enum', id: 'liveWaves', label: 'Live Waves',
       tip: 'How many of the three wave slots actually contribute. A slot is silent only when its size and pulse are both zero, never because its winding is zero.',
@@ -945,6 +969,12 @@ const COLOUR_GROUP: FacetGroup = {
           tip: `Presets that resolve to the ${label || name} palette, whether chosen directly or inherited from a film look.`,
           test: (r) => r.paletteName === name,
         })),
+        // Phase 52 (`52.D2`) — a flame's OWN gradient (`Gradient: <hex>`): one value per flame, so one chip for all
+        {
+          key: 'palette:gradient' as FacetKey, label: 'From the flame',   // the Visual FX dropdown's own word for it
+          tip: 'Presets coloured by a gradient carried inside an imported or artist flame, rather than by a named palette.',
+          test: (r: Resolved) => !!r.paletteName && isGradientPalette(r.paletteName),
+        },
       ],
     },
     {

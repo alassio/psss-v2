@@ -1,5 +1,5 @@
 import type { Generator, GeneratorState, GeneratorConfig, CanvasSize,  AttractorParams, WaveConfig,
-  ChannelDriver, FigureType, LSystemConfig } from '../core/interfaces.ts';
+  ChannelDriver, FigureType, LSystemConfig, LimitSetConfig, FlameConfig } from '../core/interfaces.ts';
 import {
   LSYSTEM_RULE_BY_KEY, LSYSTEM_DEFAULT_RULE, DESCEND_MIN, DESCEND_MAX, type RuleKey, type LSystemRule,
 } from './lsystem/rules.ts';
@@ -11,12 +11,20 @@ import { LSYSTEM_DESIGN_FRACTION } from './lsystem/curve.ts';
 import { resolveSym3d, stemToZ, type Sym3dConfig, type Sym3dOperator } from '../core/symmetry-groups.ts';
 import {
   createAttractorState, initAttractorState, iterateAttractor, type AttractorState, type AttractorTierOpts,
+  advanceMovingGrid, createMovingGrid, ESCAPE_GRID_SIZE, MOVING_GRID_BUDGET, type MovingGrid, type TrapSpec, type EscapeGrid,
+  type EscapeType,
 } from './attractors.ts';
+import { effectiveConstant, JULIA_MOTION_DEFAULTS, type JuliaMotionSettings, type Cx } from './julia-motion.ts';
+import { resolveLimitSet } from './limitset/config.ts';
+import { createLimitSetRuntime, stepLimitSet, wordCount, poseAt as limitSetPoseAt } from './limitset/figure.ts';
+import { resolveFlame } from './flame/config.ts';
+import { createFlameRuntime, stepFlame } from './flame/figure.ts';
+import type { PaletteMapping } from '../renderers/film-looks.ts';
 import {
   AttractorStrand, STRAND_CAPABLE, STRAND_SPAN_MIN, STRAND_SPAN_MAX, STRAND_SPAN_DEFAULT,
   STRAND_ADVANCE_MIN, STRAND_ADVANCE_MAX, STRAND_ADVANCE_DEFAULT, type AttractorLayout, type StrandFrame,
 } from './attractor-strand.ts';
-import type { CurlNoiseConfig, PhysarumConfig, MaterialConfig, BuoyancyConfig, SparkConfig, CrystalRenderConfig, CohesionConfig, LiquidFieldConfig } from '../presets/types.ts';
+import type { CurlNoiseConfig, PhysarumConfig, MaterialConfig, BuoyancyConfig, SparkConfig, CrystalRenderConfig, CohesionConfig, LiquidFieldConfig, OverlayState } from '../presets/types.ts';
 import { CrystalPool } from '../crystal/crystal-pool.ts';
 import { curlNoise3DInto } from '../core/curl-noise.ts';
 import { CULL_SENTINEL } from '../core/projection.ts';
@@ -74,8 +82,9 @@ const DEG = 180 / Math.PI;
 /**
  * v8 15.4 — the particle count above which cohesion is skipped, with a one-shot `console.warn`.
  *
- * ⚠️ **This sits deliberately ABOVE the UI's own `MAX_PARTICLE_COUNT` of 50 000, so nothing reachable today
- * trips it.** That is a measured conclusion, not an oversight: see `cohesionAllowed()` for the timings
+ * ⚠️ **It sat ABOVE the UI's `MAX_PARTICLE_COUNT` of 50 000; since Phase 48 the engine ceiling is 200 000 (the slider
+ * still tops out at 50 000), so a preset or a typed count above 60 000 with cohesion now trips it — by design: the
+ * measured cost below makes cohesion at those counts unaffordable.** The original reasoning: see `cohesionAllowed()` for the timings
  * (3.939 ms at 50 000) and for what the ceiling would have had to be under the mechanism the spec named
  * (~4 000, which is below every liquid preset in the library). The constant exists because the step requires
  * an explicit ceiling rather than a silent one, and because the count ceiling itself is authorable state that
@@ -175,6 +184,103 @@ export interface AttractorTileTier extends AttractorTierOpts {
   prewarmed?: AttractorState;
 }
 
+/** Phase 47 (`47.5`) — how Newton's roots move: about their centroid, or in and out along their radii. */
+export type RootMotion = 'off' | 'rotate' | 'breathe';
+
+/**
+ * Phase 47 — the escape-time figure's per-frame settings, handed over by `setJuliaMotion` (`overlay.attractorJulia*`,
+ * `attractorMotion` …, `attractorRoot*`, `paletteTrap*`). ⚠️ **The defaults are the identity** (`47.D10`): no edited
+ * constant, Motion Off, Root Motion Off — every pre-Phase-47 preset takes exactly its old path.
+ */
+export interface JuliaFrameSettings extends JuliaMotionSettings {
+  /** The edited constant; `null` = the attractor table's own `c`. */
+  juliaRe: number | null;
+  juliaIm: number | null;
+  rootMotion: RootMotion;
+  /** Seconds per turn (Rotate) or per breath (Breathe). */
+  rootSpeed: number;
+  trapRe: number;
+  trapIm: number;
+  trapVertical: boolean;
+  /** Phase 51 — Colour Travels, and its rate in palette cycles per figure half-extent travelled. */
+  travel: boolean;
+  travelRate: number;
+}
+
+export const ROOT_SPEED_MIN = 4;
+export const ROOT_SPEED_MAX = 240;
+/** How far Breathe moves a root, as a share of its distance from the centroid. */
+export const ROOT_BREATH_DEPTH = 0.3;
+export const TRAP_DEFAULT: Cx = [0.3, 0.3];
+/** Phase 51 (`51.D7`) — palette cycles per figure half-extent travelled: one cycle per ~20 % of the figure. */
+export const TRAVEL_RATE_DEFAULT = 2.5;
+export const TRAVEL_RATE_MIN = 0.25;
+export const TRAVEL_RATE_MAX = 20;
+
+export const JULIA_FRAME_DEFAULTS: JuliaFrameSettings = {
+  ...JULIA_MOTION_DEFAULTS, juliaRe: null, juliaIm: null, rootMotion: 'off', rootSpeed: 30,
+  trapRe: TRAP_DEFAULT[0], trapIm: TRAP_DEFAULT[1], trapVertical: false,
+  travel: false, travelRate: TRAVEL_RATE_DEFAULT,
+};
+
+/**
+ * Phase 47 — **the ONE reader of the escape-time keys** (`overlay.attractorJulia*` …), shared by the main view and the
+ * preview tiles so the two cannot read them differently. Absent keys are the defaults (the identity).
+ */
+export function juliaSettingsFromOverlay(ov: OverlayState | undefined): JuliaFrameSettings {
+  const D = JULIA_FRAME_DEFAULTS;
+  return {
+    motion: ov?.attractorMotion ?? D.motion,
+    loopTime: ov?.attractorLoopTime ?? D.loopTime,
+    edge: ov?.attractorEdge ?? D.edge,
+    edgeDepth: ov?.attractorEdgeDepth ?? D.edgeDepth,
+    edgeRate: ov?.attractorEdgeRate ?? D.edgeRate,
+    circleRadius: ov?.attractorCircleRadius ?? D.circleRadius,
+    tour: ov?.attractorTour ?? D.tour,
+    tourTime: ov?.attractorTourTime ?? D.tourTime,
+    juliaRe: ov?.attractorJuliaRe ?? null,
+    juliaIm: ov?.attractorJuliaIm ?? null,
+    rootMotion: ov?.attractorRootMotion ?? D.rootMotion,
+    rootSpeed: ov?.attractorRootSpeed ?? D.rootSpeed,
+    trapRe: ov?.paletteTrapRe ?? D.trapRe,
+    trapIm: ov?.paletteTrapIm ?? D.trapIm,
+    trapVertical: ov?.paletteTrapAxis === 'vertical',
+    travel: ov?.paletteTravel === true,
+    travelRate: ov?.paletteTravelRate ?? D.travelRate,
+  };
+}
+
+/** Phase 47 — **the ONE writer**: every key VALUE-GATED on differing from its default (the `attractorLayout` precedent). */
+export function juliaSettingsExport(s: JuliaFrameSettings): Partial<OverlayState> {
+  const D = JULIA_FRAME_DEFAULTS;
+  return {
+    ...(s.juliaRe !== null ? { attractorJuliaRe: s.juliaRe } : {}),
+    ...(s.juliaIm !== null ? { attractorJuliaIm: s.juliaIm } : {}),
+    ...(s.motion !== D.motion ? { attractorMotion: s.motion } : {}),
+    ...(s.loopTime !== D.loopTime ? { attractorLoopTime: s.loopTime } : {}),
+    ...(s.edge !== D.edge ? { attractorEdge: s.edge } : {}),
+    ...(s.edgeDepth !== D.edgeDepth ? { attractorEdgeDepth: s.edgeDepth } : {}),
+    ...(s.edgeRate !== D.edgeRate ? { attractorEdgeRate: s.edgeRate } : {}),
+    ...(s.circleRadius !== D.circleRadius ? { attractorCircleRadius: s.circleRadius } : {}),
+    ...(s.tour !== D.tour ? { attractorTour: s.tour } : {}),
+    ...(s.tourTime !== D.tourTime ? { attractorTourTime: s.tourTime } : {}),
+    ...(s.rootMotion !== D.rootMotion ? { attractorRootMotion: s.rootMotion } : {}),
+    ...(s.rootSpeed !== D.rootSpeed ? { attractorRootSpeed: s.rootSpeed } : {}),
+    ...(s.trapRe !== D.trapRe ? { paletteTrapRe: s.trapRe } : {}),
+    ...(s.trapIm !== D.trapIm ? { paletteTrapIm: s.trapIm } : {}),
+    ...(s.trapVertical ? { paletteTrapAxis: 'vertical' as const } : {}),
+    ...(s.travel ? { paletteTravel: true } : {}),
+    ...(s.travelRate !== D.travelRate ? { paletteTravelRate: s.travelRate } : {}),
+  };
+}
+
+/** Phase 47 (`47.6`) — the palette mappings that sample `GeneratorState.fields`, and which channel each reads. */
+export const FIELD_MAPPING_CHANNEL: Partial<Record<PaletteMapping, 'escape' | 'trap' | 'basin' | 'branch' | 'angle' | 'word' | 'scale' | 'flameColour'>> = {
+  escape: 'escape', trapPoint: 'trap', trapAxis: 'trap', basin: 'basin', branch: 'branch', escapeAngle: 'angle',
+  // Phase 48 — the iterated-map figures' own channels (`48.5`).
+  word: 'word', scale: 'scale', flameColour: 'flameColour',
+};
+
 /** v8 Phase 37 — the strand settings `setAttractorStrand` takes and `getAttractorStrand` reads back. */
 export interface AttractorStrandSettings {
   layout: AttractorLayout;
@@ -185,6 +291,9 @@ export interface AttractorStrandSettings {
   advanceDepth: number;
   advanceRate: number;
 }
+
+/** Phase 52 — one turn of sine, 4 096 entries: the flame's cosine-palette colour law (`writeFlameColours`). */
+const FLAME_SIN_TAB = Float64Array.from({ length: 4096 }, (_, j) => Math.sin((2 * Math.PI * j) / 4096));
 
 export class LissajousGenerator implements Generator {
   readonly id = 'lissajous';
@@ -268,6 +377,21 @@ export class LissajousGenerator implements Generator {
   private lsysCache = createFigureCache();
   /** Resolved curve, `particleCount` xyz triples in [-1,1]. A FIELD: invariant 8 is about RATE. */
   private lsysPoints = new Float64Array(0);
+  /*
+   * Phase 48 (`48.4`) — the iterated-map figures: their blocks (dormant ones adopted too, the `36.2` rule), runtimes and
+   * clock. ⚠️ The runtimes own every per-particle array (positions, Word, Scale, flame colour); `fig*Live` says which
+   * channel MEANS something this frame, so a driver or a mapping never reads a stale one.
+   */
+  private limitset: LimitSetConfig | null = null;
+  private flame: FlameConfig | null = null;
+  private limitSetRt = createLimitSetRuntime();
+  private flameRt = createFlameRuntime();
+  private figClock = 0;
+  private figLimitSetLive = false;
+  private figFlameLive = false;
+  private figWord: Float32Array = new Float32Array(0);
+  private figScale: Float32Array = new Float32Array(0);
+  private figColour: Float32Array = new Float32Array(0);
   private pos = 0;
   private waveSpeed = 0.05;
 
@@ -411,6 +535,19 @@ export class LissajousGenerator implements Generator {
   private offset: [number, number, number] = [0, 0, 0];
   private offsetDepth: [number, number, number] = [0, 0, 0];
   private offsetRate: [number, number, number] = [0, 0, 0];
+  /**
+   * Phase 53 (`53.1`) — the breathing of the Barr operators (Twist, Taper, Bend), per axis, by Phase 34's law. Field
+   * initialisers like `twist` itself, so they survive a re-init (`adoptTwist`'s header); every apply path re-adopts.
+   */
+  private twistDepth: [number, number, number] = [0, 0, 0];
+  private twistRate: [number, number, number] = [0, 0, 0];
+  private taperDepth: [number, number, number] = [0, 0, 0];
+  private taperRate: [number, number, number] = [0, 0, 0];
+  private bendDepth: [number, number, number] = [0, 0, 0];
+  private bendRate: [number, number, number] = [0, 0, 0];
+  private twistScratch: [number, number, number] = [0, 0, 0];
+  private taperScratch: [number, number, number] = [0, 0, 0];
+  private bendScratch: [number, number, number] = [0, 0, 0];
 
   /*
    * v8 `34.3` — **`Grow`: the along-curve amplitude ramp coefficient**, plus `Flare`, its breathing.
@@ -648,6 +785,54 @@ export class LissajousGenerator implements Generator {
   private strandAdvanceRate = 0;
   private strand: AttractorStrand | null = null;
   /*
+   * Phase 47 — the escape-time figure in motion (`setJuliaMotion`) and its field channels.
+   *
+   * ⚠️ **`frameAttractorParams()` returns `attractorParams` ITSELF whenever nothing differs from the table** — no edited
+   * constant, Motion Off, Root Motion Off — and only then is the call into `iterateAttractor` the pre-Phase-47 one
+   * (`47.D10`, `juliacheck` §E). Otherwise it returns `effParams`, a copy whose `params` is rewritten each frame, and
+   * the figure flows over the MOVING grid (`advanceMovingGrid`, time-sliced on the CPU; the build record has why).
+   * ⚠️ `traps`/`basins`/`branches` take the `escapes` treatment: sized at `init`, `grow()`n, nulled at `dispose`.
+   */
+  private julia: JuliaFrameSettings = { ...JULIA_FRAME_DEFAULTS };
+  /** Seconds of motion time: `dt` with the Speed factor already folded in, so Speed scales the motion too. */
+  private juliaClock = 0;
+  private juliaMoving = false;
+  private readonly juliaC: Cx = [0, 0];
+  private movingGrid: MovingGrid | null = null;
+  private effParams: AttractorParams | null = null;
+  private effBase: AttractorParams | null = null;
+  private fieldMapping: PaletteMapping = 'depth';
+  private readonly trapSpec: TrapSpec = { kind: 'point', point: [TRAP_DEFAULT[0], TRAP_DEFAULT[1]], vertical: false };
+  private trapLive = false;
+  private basinLive = false;
+  private branchLive = false;
+  private traps: Float32Array = new Float32Array(0);
+  /*
+   * Phase 47 — the palette's ESCAPE field, spread over 0..1 (`normaliseField`). ⚠️ A separate array, never `escapes`
+   * itself: the `escape` DRIVER reads `escapes` as `count / maxIter` and three library presets author it.
+   */
+  private escField: Float32Array = new Float32Array(0);
+  /*
+   * Phase 51 — the escape angle, the flow's respawn flags and step lengths, and Colour Travels' carried state
+   * (`birth`, `travelled`) and output. ⚠️ Every array takes the `escapes` treatment (init, grow, dispose — invariant 1);
+   * `travelInit = false` re-births every particle (a switch flip, a mapping change, a new attractor — invariant 3).
+   */
+  private angles: Float32Array = new Float32Array(0);
+  private respawns: Float32Array = new Float32Array(0);
+  private steps: Float32Array = new Float32Array(0);
+  private birth: Float32Array = new Float32Array(0);
+  private travelled: Float32Array = new Float32Array(0);
+  private travelOut: Float32Array = new Float32Array(0);
+  private travelInit = false;
+  private travelLive = false;
+  private angleLive = false;
+  private escFieldLive = false;
+  private readonly normEsc = { q: new Float64Array(17), init: false };
+  private readonly normTrap = { q: new Float64Array(17), init: false };
+  private readonly normScratch = new Float32Array(2048);
+  private basins: Float32Array = new Float32Array(0);
+  private branches: Float32Array = new Float32Array(0);
+  /*
    * v8 Phase 37 follow-up — the attractor TIER, set by `setAttractor`'s second argument. ⚠️ **`null` is the main
    * view: every call below passes `undefined` for it, which is today's exact path.** A preview tile passes a cheaper
    * warm-up budget and escape-grid size, plus an optional PREWARMED starting state from the tiles' shared cache.
@@ -667,6 +852,17 @@ export class LissajousGenerator implements Generator {
     this.depths = new Float32Array(this.particleCount);
     this.velocities = new Float32Array(this.particleCount);
     this.escapes = new Float32Array(this.particleCount);   // v8 33.5 — sized with its siblings
+    this.traps = new Float32Array(this.particleCount);     // Phase 47 — the same treatment
+    this.escField = new Float32Array(this.particleCount);
+    this.angles = new Float32Array(this.particleCount);
+    this.respawns = new Float32Array(this.particleCount);
+    this.steps = new Float32Array(this.particleCount);
+    this.birth = new Float32Array(this.particleCount);
+    this.travelled = new Float32Array(this.particleCount);
+    this.travelOut = new Float32Array(this.particleCount);
+    this.travelInit = false;
+    this.basins = new Float32Array(this.particleCount);
+    this.branches = new Float32Array(this.particleCount);
     // `32.3` — sized with its siblings. ⚠️ Filled with the IDENTITY, not zero: zero would be a
     // deformation that shrinks every particle to nothing on the first frame after a re-init.
     this.deformEnergy = new Float32Array(this.particleCount).fill(1);
@@ -721,6 +917,11 @@ export class LissajousGenerator implements Generator {
      */
     this.figureType = config.type;
     this.lsystem = config.lsystem ?? null;
+    this.limitset = config.limitset ?? null;   // Phase 48 — adopted whether or not live (the dormant block)
+    this.flame = config.flame ?? null;
+    this.limitSetRt = createLimitSetRuntime();
+    this.flameRt = createFlameRuntime();
+    this.figClock = 0;
 
     // Fit the authored amplitudes to this canvas. The amplitudes themselves are NOT modified — the
     // factor is applied at projection time, so it can be recomputed on resize without accumulating.
@@ -830,6 +1031,17 @@ export class LissajousGenerator implements Generator {
     this.depths = grow(this.depths, 1);
     this.velocities = grow(this.velocities, 1);
     this.escapes = grow(this.escapes, 1);   // v8 33.5 — see the field's header (invariant 6)
+    this.traps = grow(this.traps, 1);       // Phase 47 — the same treatment
+    this.escField = grow(this.escField, 1);
+    this.angles = grow(this.angles, 1);
+    this.respawns = grow(this.respawns, 1);
+    this.steps = grow(this.steps, 1);
+    this.birth = grow(this.birth, 1);
+    this.travelled = grow(this.travelled, 1);
+    this.travelOut = grow(this.travelOut, 1);
+    this.travelInit = false;   // a grown tail has no birth value: re-birth everyone
+    this.basins = grow(this.basins, 1);
+    this.branches = grow(this.branches, 1);
     this.velocityDirs = grow(this.velocityDirs, 2);
     // Not integrated state — it is rewritten in full every frame — but it must still be the right LENGTH
     // before the spark spawn reads it by index, and the spawn runs in the same frame as the drag.
@@ -1114,6 +1326,9 @@ export class LissajousGenerator implements Generator {
    *     so static colours are bit-identical too; with a shift the value differs at rounding level (colour only).
    */
   private writeAllColours(count: number, pos: number, out: Float32Array): void {
+    // Phase 52 — on a live flame the law's coordinate is the particle's FLAME COLOUR, not its index (an address
+    // index is random on a flame: the colours scattered). Every other figure takes the path below, unchanged.
+    if (this.figFlameLive && this.figColour.length >= count) { this.writeFlameColours(count, pos, out); return; }
     const ip = this.indexPalette;
     if (ip !== null && ip.kind === 'lut' && ip.lut) {
       const lut = ip.lut;
@@ -1178,6 +1393,49 @@ export class LissajousGenerator implements Generator {
    * 50 000-particle figure, and tying it to the live count would make the strip re-render on every Particle
    * Number drag for no visible difference.
    */
+  /**
+   * Phase 52 — **the index law on a FLAME: its coordinate is the particle's Flame colour** (the colour coordinate every
+   * flame program carries: each transform pulls it toward its own colour, so it says WHICH sub-copy a point is in).
+   * Same rates, same drift, same Warmth as `writeAllColours`, so the Index Colour controls mean on a flame what they
+   * mean everywhere — Cycles repeat the gradient across the STRUCTURE, Drift streams colour through it.
+   *
+   * ⚠️ **The coordinate is `c · 255/256`, flam3's palette convention** (a colour reads entry `c · 255` of 0–255), not
+   * `c`: transforms often sit at exactly 0 and 1, and under the law's WRAP those two would land on the same texel — two
+   * branches of a Sierpiński one colour (probe `t16`). A COSINE palette is cyclic by nature and still maps 0 and 1
+   * together at whole Cycles; it separates them through fractional Cycles or Drift (the Composer tip says so).
+   * ⚠️ The cosine branch reads a 4 096-entry sine table: the index branch caches sin/cos per particle by count, which a
+   * flame cannot (its coordinate moves with refill and motion), and 2 · 3 · N exact trig calls a frame would cost more
+   * than the whole flame step.
+   */
+  private writeFlameColours(count: number, pos: number, out: Float32Array): void {
+    const ip = this.indexPalette, fc = this.figColour, K = 255 / 256;
+    if (ip !== null && ip.kind === 'lut' && ip.lut) {
+      const lut = ip.lut, hue = this.indexHueShift;
+      for (let c = 0; c < 3; c++) {
+        const f = this.colorFreq[c]!, k = (pos * this.colorShift[c]!) / (Math.PI * 2) + hue;
+        for (let i = 0; i < count; i++) {
+          let u = fc[i]! * K * f + k; u -= Math.floor(u);
+          out[i * 3 + c] = lut[Math.round(u * 255) * 4 + c]! / 255;
+        }
+      }
+      return;
+    }
+    const cBase = (ip !== null && ip.kind === 'ab' && ip.base) ? ip.base : this.colorBase;
+    const cAmp = (ip !== null && ip.kind === 'ab' && ip.amp) ? ip.amp : this.colorAmp;
+    const hueTurns = (ip !== null && ip.kind === 'ab') ? this.indexHueShift : 0;
+    const T = FLAME_SIN_TAB, M = FLAME_SIN_TAB.length;
+    for (let c = 0; c < 3; c++) {
+      const f = this.colorFreq[c]!, k = (pos * this.colorShift[c]!) / (Math.PI * 2) + hueTurns, base = cBase[c]!, amp = cAmp[c]!;
+      for (let i = 0; i < count; i++) {
+        let u = fc[i]! * K * f + k; u -= Math.floor(u);
+        let val = base + T[Math.min(M - 1, Math.floor(u * M))]! * amp;
+        if (val < 0) val = 0;
+        if (val > 255) val = 255;
+        out[i * 3 + c] = val / 255;
+      }
+    }
+  }
+
   sampleIndexColours(n: number, pos: number): Float32Array {
     const count = Math.max(1, Math.floor(n));
     const out = new Float32Array(count * 3);
@@ -1460,6 +1718,41 @@ export class LissajousGenerator implements Generator {
     this.lsystem = config;
   }
 
+  /** Phase 48 — the limit-set block (`null`: none); a sibling of `setLSystem`, a no-op while another type is live. */
+  setLimitSet(config: LimitSetConfig | null): void {
+    this.limitset = config;
+  }
+
+  /** Phase 48 — the flame block; a new genome re-warms the chaos game (its particles belong to the old attractor). */
+  setFlame(config: FlameConfig | null): void {
+    const regenome = (config?.genome ?? null) !== (this.flame?.genome ?? null);
+    this.flame = config;
+    if (regenome) this.flameRt.warm = false;
+  }
+
+  /** Phase 48 — the live limit set's word count at its current depth (the readout), or 0. */
+  getLimitSetWordCount(): number {
+    if (this.figureType !== 'limitset' || this.limitset === null) return 0;
+    return wordCount(limitSetPoseAt(resolveLimitSet(this.limitset).cfg, this.figClock));
+  }
+
+  /** Phase 48 — the motion clock of the iterated-map figures (seconds), for the parameter map's marker. */
+  getFigureClock(): number {
+    return this.figClock;
+  }
+
+  /** Phase 48 — the limit set's `μ` drawn this frame (moved and guarded), for the parameter map. */
+  getLimitSetMu(): [number, number] | null {
+    if (this.limitset === null || this.limitset.kind !== 'necklace') return null;
+    return limitSetPoseAt(resolveLimitSet(this.limitset).cfg, this.figClock).mu;
+  }
+
+  /** Phase 48 — does the live figure have this channel? The Lab's option filters read this (one predicate). */
+  figureFieldAvailable(ch: 'word' | 'scale' | 'flameColour'): boolean {
+    if (ch === 'flameColour') return this.figureType === 'flame' && this.flame !== null;
+    return this.figureType === 'limitset' && this.limitset !== null;
+  }
+
   /** v8 Phase 41 — the growth clock (seconds since the preset was applied), for the UI and the checkers. */
   getGrowthClock(): number {
     return this.growthClock;
@@ -1646,6 +1939,19 @@ export class LissajousGenerator implements Generator {
   }
 
   /**
+   * Phase 53 (`53.1`) — Twist / Taper / Bend WOBBLE (the depth) and RATE, per axis. ⚠️ The depth's bound and snap are
+   * the operator's OWN (`TWIST_MAX_TURNS`/`TWIST_SNAP`, `TAPER_MAX`/`TAPER_SNAP`, `BEND_MAX_RATE`/`BEND_SNAP`): one
+   * range per operator, and the RESOLVED value is clamped to it too — Taper's and Bend's clamps are what keep the
+   * deformation's determinant away from zero (`32.3`), so a breathing swing may DWELL there, never pass it.
+   */
+  setTwistDepth(axis: 0 | 1 | 2, depth: number): void { this.twistDepth[axis] = this.clampDepth(depth, TWIST_MAX_TURNS, TWIST_SNAP); }
+  setTwistRate(axis: 0 | 1 | 2, rate: number): void { this.twistRate[axis] = this.clampRate(rate); }
+  setTaperDepth(axis: 0 | 1 | 2, depth: number): void { this.taperDepth[axis] = this.clampDepth(depth, TAPER_MAX, TAPER_SNAP); }
+  setTaperRate(axis: 0 | 1 | 2, rate: number): void { this.taperRate[axis] = this.clampRate(rate); }
+  setBendDepth(axis: 0 | 1 | 2, depth: number): void { this.bendDepth[axis] = this.clampDepth(depth, BEND_MAX_RATE, BEND_SNAP); }
+  setBendRate(axis: 0 | 1 | 2, rate: number): void { this.bendRate[axis] = this.clampRate(rate); }
+
+  /**
    * v8 `34.3` — `Grow`: the amplitude ramp COEFFICIENT, one axis at a time.
    *
    * ⚠️⚠️ **`0` IS THE IDENTITY AND THE RANGE IS ASYMMETRIC (`GROW_FLOOR` … `GROW_MAX`), so there is NO dead
@@ -1721,6 +2027,24 @@ export class LissajousGenerator implements Generator {
     return !!this.attractorParams && hasEscapeField(this.attractorParams.type) && this.attractorBlend > 0;
   }
 
+  /**
+   * Phase 47 — does the LIVE configuration have this field channel? The Lab's option filters read this (the
+   * `escapeFieldLive` rule: one predicate, the generator's). `escape` and the traps live on the Cloud flow of Julia and
+   * Mandelbrot; `basin` on Newton; `branch` on the On-the-set layout.
+   */
+  attractorFieldAvailable(ch: 'escape' | 'trap' | 'basin' | 'branch' | 'angle'): boolean {
+    const ap = this.attractorParams;
+    if (!ap || this.attractorBlend <= 0) return false;
+    const onset = this.strandLayout === 'onset' && ap.type === 'julia';
+    switch (ch) {
+      case 'escape': return hasEscapeField(ap.type) && !onset;
+      case 'trap': return (ap.type === 'julia' || ap.type === 'mandelbrot') && !onset;
+      case 'basin': return ap.type === 'newton';
+      case 'branch': return onset;
+      case 'angle': return hasEscapeField(ap.type) && !onset;   // Phase 51
+    }
+  }
+
   /** v8 `33.2`/`33.3`/`34.2`/`34.3`/`34.4` — read-back for the UI's clamped/snapped values (`32.14`'s rule). */
   getSharpnessLevels(): readonly [number, number, number] { return this.sharpnessLevels; }
   getSharpnessDepth(): number { return this.sharpnessDepth; }
@@ -1731,6 +2055,12 @@ export class LissajousGenerator implements Generator {
   getOffset(): readonly [number, number, number] { return this.offset; }
   getOffsetDepth(): readonly [number, number, number] { return this.offsetDepth; }
   getOffsetRate(): readonly [number, number, number] { return this.offsetRate; }
+  getTwistDepth(): readonly [number, number, number] { return this.twistDepth; }
+  getTwistRate(): readonly [number, number, number] { return this.twistRate; }
+  getTaperDepth(): readonly [number, number, number] { return this.taperDepth; }
+  getTaperRate(): readonly [number, number, number] { return this.taperRate; }
+  getBendDepth(): readonly [number, number, number] { return this.bendDepth; }
+  getBendRate(): readonly [number, number, number] { return this.bendRate; }
   getGrow(): readonly [number, number, number] { return this.grow; }
   getGrowDepth(): readonly [number, number, number] { return this.growDepth; }
   getGrowRate(): readonly [number, number, number] { return this.growRate; }
@@ -1878,6 +2208,13 @@ export class LissajousGenerator implements Generator {
         || !this.attractorParams
         || !hasEscapeField(this.attractorParams.type)
         || this.attractorBlend <= 0)) driver = 'index';
+    // Phase 47 — the same shape for the two new drivers: the array is always the right length, but MEANS something
+    // only while its channel was filled this frame (a trap on Julia/Mandelbrot's flow, Newton's basins).
+    if (driver === 'trap' && (!this.trapLive || this.traps.length < n)) driver = 'index';
+    if (driver === 'basin' && (!this.basinLive || this.basins.length < n)) driver = 'index';
+    // Phase 48 — the iterated-map figures' drivers: live only on their own figure type.
+    if (driver === 'scale' && (!this.figLimitSetLive || this.figScale.length < n)) driver = 'index';
+    if (driver === 'flameColour' && (!this.figFlameLive || this.figColour.length < n)) driver = 'index';
 
     const aS = this.channelSize, aA = this.channelAlpha, aL = this.channelLight;
     const invN = n > 1 ? 1 / (n - 1) : 0;
@@ -1888,6 +2225,10 @@ export class LissajousGenerator implements Generator {
         case 'depth': d = this.depths[i]!; break;
         // v8 33.5 — already normalised to [0,1] by `advanceEscapeFlow`; the clamp below is the shared one.
         case 'escape': d = this.escapes[i]!; break;
+        case 'trap': d = this.traps[i]!; break;    // Phase 47 — ~[0, 1] by the grid's own percentile
+        case 'basin': d = this.basins[i]!; break;  // Phase 47 — (root + 0.5) / n
+        case 'scale': d = this.figScale[i]!; break;   // Phase 48 — the nesting depth, equalised
+        case 'flameColour': d = this.figColour[i]!; break;
         case 'colourPhase': {
           // The colour law's own coordinate, in TURNS, for the red channel — the same quantity both
           // branches of `writeColourAt()` compute, so "the same colour" and "the same channel value"
@@ -2450,6 +2791,25 @@ export class LissajousGenerator implements Generator {
       lsysPts = this.lsysPoints;
       lsysFit = LSYSTEM_DESIGN_FRACTION * Math.min(this.designW, this.designH);
     }
+    /*
+     * Phase 48 (`48.4`) — **the iterated-map figures fill the SAME buffer slot as the curve** (points in `[−1, 1]`, scaled
+     * by the curve's design fraction), so every operator downstream treats them exactly as it treats the curve.
+     * Resolved once, outside the loop (`36.10`). ⚠️ They carry no branch tree, so the taper is off for them.
+     */
+    this.figLimitSetLive = false;
+    this.figFlameLive = false;
+    if (lsysPts === null && this.figureType === 'limitset' && this.limitset !== null) {
+      const res = stepLimitSet(this.limitSetRt, resolveLimitSet(this.limitset).cfg, this.figClock, Math.max(0, dt) / 1000, this.particleCount);
+      lsysPts = res.pos; lsysFit = LSYSTEM_DESIGN_FRACTION * Math.min(this.designW, this.designH);
+      this.figWord = res.word; this.figScale = res.scale; this.figLimitSetLive = true;
+      this.figClock += Math.min(Math.max(dt, 0), 100) / 1000;
+    } else if (lsysPts === null && this.figureType === 'flame' && this.flame !== null) {
+      const res = stepFlame(this.flameRt, resolveFlame(this.flame), this.figClock, dt > 0 ? dt / 16.667 : 1, this.particleCount);
+      lsysPts = res.pos; lsysFit = LSYSTEM_DESIGN_FRACTION * Math.min(this.designW, this.designH);
+      this.figColour = res.colour; this.figFlameLive = true;
+      this.figClock += Math.min(Math.max(dt, 0), 100) / 1000;
+    }
+    if (this.figLimitSetLive || this.figFlameLive) this.taperLive = false;
 
     // v8 CPU pass (C) — the wave sum for the WHOLE figure at once (`sumWaveAxesBulk`: a rotation recurrence instead of
     // nine `Math.sin` per particle, re-anchored every 32). The Score keeps the exact per-particle `sumWaveAxes`.
@@ -2541,15 +2901,50 @@ export class LissajousGenerator implements Generator {
         this.strand.step(b, dtScale, this.attractorX, this.attractorY, this.attractorZ, this.particleCount);
         if (f.span !== b.span) this.strand.fill(f.span, this.attractorX, this.attractorY, this.attractorZ, this.particleCount);
       } else {
+        // Phase 47 — this frame's parameters (the table's own object when nothing moves) and the field channels.
+        if (dt > 0) this.juliaClock += dt / 1000;
+        const ap = this.frameAttractorParams();
+        const onset = this.strandLayout === 'onset' && ap.type === 'julia';
+        const trap = !onset ? this.frameTrap(ap.type) : null;
+        let grid: EscapeGrid | undefined;
+        if (!onset && this.juliaMoving && hasEscapeField(ap.type)) {
+          this.movingGrid ??= createMovingGrid();
+          // The budget scales with the grid's AREA (x2): a 64² tile grid then refreshes over a few frames, as the main
+          // view's does, instead of being rebuilt whole every frame (measured: 1.3 ms -> well under 0.3 ms per tile).
+          const gs = this.attractorTier?.gridSize ?? ESCAPE_GRID_SIZE;
+          grid = advanceMovingGrid(this.movingGrid, ap.type as EscapeType, ap.params, ap.bounds, gs, trap,
+            Math.min(MOVING_GRID_BUDGET, MOVING_GRID_BUDGET * 2 * (gs * gs) / (ESCAPE_GRID_SIZE * ESCAPE_GRID_SIZE)),
+            !onset && hasEscapeField(ap.type) && this.fieldMapping === 'escapeAngle');
+        }
+        this.trapLive = trap !== null;
+        // Phase 51 — the angle channel only while it is the mapping in force; the respawn flags and steps only while
+        // Colour Travels is on (on the Cloud of an escape-type figure, and a field mapping other than Branch).
+        this.angleLive = !onset && hasEscapeField(ap.type) && this.fieldMapping === 'escapeAngle';
+        const travelCh = FIELD_MAPPING_CHANNEL[this.fieldMapping];
+        this.travelLive = this.julia.travel && !onset && hasEscapeField(ap.type) && travelCh !== undefined && travelCh !== 'branch';
+        this.basinLive = ap.type === 'newton';
+        this.branchLive = onset;
         iterateAttractor(
-          this.attractorState, this.attractorParams,
+          this.attractorState, ap,
           this.attractorX, this.attractorY, this.attractorZ,
           dtScale,
           // v8 33.4/33.5 — both optional, so a non-escape type ignores them entirely. The tile tier's smaller
           // escape grid rides the same options object; absent (the main view) it is the 512² grid.
+          // Phase 47 — every new option is spread only when live, so the identity call is the old one exactly.
           { escapeFlow: this.escapeFlow, outEscape: this.escapes,
-            ...(this.attractorTier?.gridSize !== undefined ? { gridSize: this.attractorTier.gridSize } : {}) },
+            ...(this.attractorTier?.gridSize !== undefined ? { gridSize: this.attractorTier.gridSize } : {}),
+            ...(grid ? { grid } : {}),
+            ...(trap ? { trap, outTrap: this.traps } : {}),
+            ...(this.basinLive ? { outBasin: this.basins } : {}),
+            ...(onset ? { onset: true, outBranch: this.branches } : {}),
+            ...(this.angleLive ? { angle: true, outAngle: this.angles } : {}),
+            ...(this.travelLive ? { outRespawn: this.respawns, outStep: this.steps } : {}) },
         );
+        // Phase 47 — spread the two continuous field channels over the palette (`normaliseField`).
+        if (this.trapLive) this.normaliseField(this.traps, this.traps, false, this.normTrap);
+        this.escFieldLive = !onset && hasEscapeField(ap.type) && FIELD_MAPPING_CHANNEL[this.fieldMapping] === 'escape';
+        if (this.escFieldLive) this.normaliseField(this.escapes, this.escField, true, this.normEsc);
+        if (this.travelLive) this.advanceTravel(ap);
       }
 
       const blend = this.attractorBlend;
@@ -2917,7 +3312,10 @@ export class LissajousGenerator implements Generator {
      * loop below: no preset authored before `30.1` may move by one bit, and the only way to promise that is
      * to skip the loop rather than to multiply by an identity.
      */
-    const twX = this.twist[0]!, twY = this.twist[1]!, twZ = this.twist[2]!;
+    // Phase 53 — the RESOLVED twist (its breathing, once per frame); at depth 0 exactly the stored base
+    const twR = this.opTriple(this.twist, this.twistDepth, this.twistRate, scaledTime,
+      -TWIST_MAX_TURNS, TWIST_MAX_TURNS, this.twistScratch);
+    const twX = twR[0], twY = twR[1], twZ = twR[2];
     if (twX !== 0 || twY !== 0 || twZ !== 0) {
       const halfExtent = Math.max(1e-6, Math.min(this.designW, this.designH) * 0.5);
       const kx = (twX * Math.PI * 2) / halfExtent;
@@ -2991,8 +3389,11 @@ export class LissajousGenerator implements Generator {
      * ⚠️ **GATED ON THE WHOLE SIX-TUPLE, bit-exact skipped rather than multiplied by an identity** — the
      * twist's rule, for the twist's reason: no preset authored before this phase may move by one bit.
      */
-    const tpX = this.taper[0]!, tpY = this.taper[1]!, tpZ = this.taper[2]!;
-    const bdX = this.bend[0]!, bdY = this.bend[1]!, bdZ = this.bend[2]!;
+    // Phase 53 — the RESOLVED taper and bend (their breathing), clamped to their own ranges — the det-floor bounds
+    const tpR = this.opTriple(this.taper, this.taperDepth, this.taperRate, scaledTime, -TAPER_MAX, TAPER_MAX, this.taperScratch);
+    const bdR = this.opTriple(this.bend, this.bendDepth, this.bendRate, scaledTime, -BEND_MAX_RATE, BEND_MAX_RATE, this.bendScratch);
+    const tpX = tpR[0], tpY = tpR[1], tpZ = tpR[2];
+    const bdX = bdR[0], bdY = bdR[1], bdZ = bdR[2];
     if (tpX !== 0 || tpY !== 0 || tpZ !== 0 || bdX !== 0 || bdY !== 0 || bdZ !== 0) {
       const halfExtentTB = Math.max(1e-6, Math.min(this.designW, this.designH) * 0.5);
       const invHE = 1 / halfExtentTB;
@@ -3464,7 +3865,9 @@ export class LissajousGenerator implements Generator {
     this.prevPositions.set(this.positions);
 
     // Material state update (after velocities are computed)
-    this.materialProcessor.update(dt, this.velocities, this.positions, this.materialConfig);
+    // Phase 48 — `heatMode: 'figure'` reads the iterated-map figures' own channel (Flame colour; a limit set's Scale).
+    this.materialProcessor.update(dt, this.velocities, this.positions, this.materialConfig,
+      this.figFlameLive ? this.figColour : this.figLimitSetLive ? this.figScale : null);
 
     // v8 Phase 8a-3 — crystal pool: advance → nucleate → project. Deliberately HERE:
     //  - `velocities` are normalised just above, so `slow` sees 0–1 values;
@@ -3898,6 +4301,9 @@ export class LissajousGenerator implements Generator {
      */
     const channels = this.writeChannels(totalCount);
     if (channels) state.channels = channels;
+    // Phase 47 — the field channel, only while the mapping asks for it and the figure has it (`GeneratorState.fields`).
+    const fields = this.publishedField();
+    if (fields) state.fields = fields;
     if (temps) state.temperatures = temps;
     // v8 15.5. Published only when the pool holds something, so with the feature off the field is absent and
     // every consumer takes its pre-15.5 path — the same contract `crystalCount` has.
@@ -4058,6 +4464,13 @@ export class LissajousGenerator implements Generator {
 
   setAttractor(params: AttractorParams | null, tier?: AttractorTileTier): void {
     this.strand = null;   // v8 Phase 37 — a strand never outlives the attractor it was walked on
+    this.movingGrid = null;   // Phase 47 — nor a moving grid, nor the effective copy (invariant 3)
+    this.normEsc.init = false;   // ...nor the field spreads measured on the previous attractor
+    this.travelInit = false;   // ...nor any particle's birth colour (Phase 51)
+    this.normTrap.init = false;
+    this.effParams = null;
+    this.effBase = null;
+    this.juliaMoving = false;
     this.attractorTier = tier ?? null;
     if (!params) {
       this.attractorParams = null;
@@ -4107,7 +4520,9 @@ export class LissajousGenerator implements Generator {
    */
   setAttractorStrand(c: AttractorStrandSettings): void {
     const span = Math.max(STRAND_SPAN_MIN, Math.min(STRAND_SPAN_MAX, c.span));
-    const layout: AttractorLayout = c.layout === 'strand' ? 'strand' : 'cloud';
+    const layout: AttractorLayout = c.layout === 'strand' ? 'strand' : c.layout === 'onset' ? 'onset' : 'cloud';
+    // Phase 47 — entering On the set re-places the cloud onto the set (the state's own warm flag).
+    if (layout === 'onset' && this.strandLayout !== 'onset' && this.attractorState) this.attractorState.onsetWarm = false;
     if (layout !== this.strandLayout || span !== this.strandSpan) this.strand = null;
     this.strandLayout = layout;
     this.strandSpan = span;
@@ -4124,6 +4539,234 @@ export class LissajousGenerator implements Generator {
       layout: this.strandLayout, span: this.strandSpan, spanDepth: this.strandSpanDepth, spanRate: this.strandSpanRate,
       advance: this.strandAdvance, advanceDepth: this.strandAdvanceDepth, advanceRate: this.strandAdvanceRate,
     };
+  }
+
+  /**
+   * Phase 47 — the escape-time figure's settings, CLAMPED here (the one owner of the bounds); read back by the caller
+   * so the panel and every export carry what runs. A non-finite edited constant is dropped (the table's `c` applies).
+   */
+  setJuliaMotion(s: JuliaFrameSettings): void {
+    const prevTravel = this.julia?.travel;
+    const fin = (v: number | null): number | null => (v !== null && Number.isFinite(v) ? Math.max(-4, Math.min(4, v)) : null);
+    const clamp = (v: number, lo: number, hi: number, d: number): number => (Number.isFinite(v) ? Math.max(lo, Math.min(hi, v)) : d);
+    const D = JULIA_FRAME_DEFAULTS;
+    this.julia = {
+      motion: s.motion === 'loop' || s.motion === 'circle' || s.motion === 'tour' ? s.motion : 'off',
+      loopTime: clamp(s.loopTime, 4, 600, D.loopTime),
+      edge: clamp(s.edge, 0, 0.984375, D.edge),   // 126/128: the slider's own last stop (a power-of-two step)
+      edgeDepth: clamp(s.edgeDepth, 0, 0.5, 0),
+      edgeRate: clamp(s.edgeRate, 4, 600, D.edgeRate),
+      circleRadius: clamp(s.circleRadius, 0.0009765625, 0.5, D.circleRadius),   // 1/1024, the slider's step
+      tour: s.tour,
+      tourTime: clamp(s.tourTime, 10, 900, D.tourTime),
+      juliaRe: fin(s.juliaRe), juliaIm: fin(s.juliaIm),
+      rootMotion: s.rootMotion === 'rotate' || s.rootMotion === 'breathe' ? s.rootMotion : 'off',
+      rootSpeed: clamp(s.rootSpeed, ROOT_SPEED_MIN, ROOT_SPEED_MAX, D.rootSpeed),
+      trapRe: clamp(s.trapRe, -4, 4, D.trapRe), trapIm: clamp(s.trapIm, -4, 4, D.trapIm),
+      trapVertical: s.trapVertical === true,
+      travel: s.travel === true,
+      travelRate: clamp(s.travelRate, TRAVEL_RATE_MIN, TRAVEL_RATE_MAX, D.travelRate),
+    };
+    if (this.julia.travel !== (prevTravel ?? false)) this.travelInit = false;   // a switch flip re-births everyone
+    // An edited constant without its partner takes the table's value for the other half — never half a constant.
+    if ((this.julia.juliaRe === null) !== (this.julia.juliaIm === null)) {
+      const p = this.attractorParams?.type === 'julia' ? this.attractorParams.params : null;
+      if (this.julia.juliaRe === null) this.julia.juliaRe = p ? p[0]! : null;
+      if (this.julia.juliaIm === null) this.julia.juliaIm = p ? p[1]! : null;
+    }
+  }
+
+  getJuliaMotion(): JuliaFrameSettings {
+    return { ...this.julia };
+  }
+
+  /** Phase 47 — the palette mapping in force (the resolved selection), so the generator fills the field it samples. */
+  setFieldMapping(m: PaletteMapping): void {
+    if (m !== this.fieldMapping) { this.normEsc.init = false; this.normTrap.init = false; this.travelInit = false; }
+    this.fieldMapping = m;
+  }
+
+  /**
+   * Phase 47 — the constant DRAWN this frame (edited and moved), for the Julia map's marker and readout. `null` when the
+   * attractor is not a live Julia figure.
+   */
+  getEffectiveJuliaConstant(): Cx | null {
+    const ap = this.attractorParams;
+    if (!ap || ap.type !== 'julia' || this.attractorBlend <= 0) return null;
+    return [this.juliaC[0], this.juliaC[1]];
+  }
+
+  /**
+   * Phase 47 — the live escape-time figure for the Julia map and the Lab's row gates, answered HERE because only the
+   * generator knows which attractor is live (a preset's `fractal` block never sets `main.ts`' attractor index).
+   */
+  getEscapeFigure(): { type: 'julia' | 'mandelbrot' | 'newton'; bounds: [number, number, number, number];
+    tableC: Cx | null; effective: Cx | null; clock: number } | null {
+    const ap = this.attractorParams;
+    if (!ap || this.attractorBlend <= 0 || (ap.type !== 'julia' && ap.type !== 'mandelbrot' && ap.type !== 'newton')) return null;
+    return {
+      type: ap.type, bounds: [ap.bounds[0], ap.bounds[1], ap.bounds[2], ap.bounds[3]],
+      tableC: ap.type === 'julia' ? [ap.params[0]!, ap.params[1]!] : null,
+      effective: this.getEffectiveJuliaConstant(), clock: this.juliaClock,
+    };
+  }
+
+  /** Phase 47 — the motion clock (seconds), so the map can draw where along its path the constant is. */
+  getJuliaClock(): number {
+    return this.juliaClock;
+  }
+
+  /**
+   * Phase 47 (`47.4`, `47.5`) — this frame's attractor parameters. ⚠️ **Returns `attractorParams` ITSELF when nothing
+   * differs from the table** (the identity branch, `47.D10`); otherwise a reused copy with this frame's constant or roots.
+   */
+  private frameAttractorParams(): AttractorParams {
+    const base = this.attractorParams!;
+    const j = this.julia;
+    this.juliaMoving = false;
+    if (base.type === 'julia') {
+      const c0: Cx = [j.juliaRe ?? base.params[0]!, j.juliaIm ?? base.params[1]!];
+      const c = j.motion === 'off' ? c0 : effectiveConstant(c0, j, this.juliaClock);
+      this.juliaC[0] = c[0];
+      this.juliaC[1] = c[1];
+      if (c[0] === base.params[0] && c[1] === base.params[1]) return base;
+      const e = this.effCopy(base);
+      e.params[0] = c[0];
+      e.params[1] = c[1];
+      this.juliaMoving = true;
+      return e;
+    }
+    if (base.type === 'newton' && j.rootMotion !== 'off') {
+      const n = Math.max(0, Math.min(6, Math.round(base.params[0] ?? 0)));
+      let cx = 0, cy = 0;
+      for (let k = 0; k < n; k++) { cx += base.params[1 + 2 * k]!; cy += base.params[2 + 2 * k]!; }
+      if (n > 0) { cx /= n; cy /= n; }
+      const ph = 2 * Math.PI * this.juliaClock / j.rootSpeed;
+      const e = this.effCopy(base);
+      const cs = Math.cos(ph), sn = Math.sin(ph);
+      for (let k = 0; k < n; k++) {
+        const dx = base.params[1 + 2 * k]! - cx, dy = base.params[2 + 2 * k]! - cy;
+        if (j.rootMotion === 'rotate') {
+          e.params[1 + 2 * k] = cx + dx * cs - dy * sn;
+          e.params[2 + 2 * k] = cy + dx * sn + dy * cs;
+        } else {
+          const sc = 1 + ROOT_BREATH_DEPTH * Math.sin(ph + 2 * Math.PI * k / n);
+          e.params[1 + 2 * k] = cx + dx * sc;
+          e.params[2 + 2 * k] = cy + dy * sc;
+        }
+      }
+      this.juliaMoving = true;
+      return e;
+    }
+    return base;
+  }
+
+  /** The reused effective copy of `base` (re-made only when the attractor changes — no per-frame allocation). */
+  private effCopy(base: AttractorParams): AttractorParams {
+    if (this.effParams === null || this.effBase !== base) {
+      this.effParams = { ...base, params: base.params.slice(), bounds: [base.bounds[0], base.bounds[1], base.bounds[2], base.bounds[3]] };
+      this.effBase = base;
+    }
+    return this.effParams;
+  }
+
+  /**
+   * Phase 47 (`47.6`) — the orbit trap this frame's grid must record, or `null`. Only Julia and Mandelbrot have orbits;
+   * a trap is computed only while a trap mapping or the `trap` driver asks for it (the plain grid otherwise).
+   */
+  private frameTrap(type: AttractorParams['type']): TrapSpec | null {
+    if (type !== 'julia' && type !== 'mandelbrot') return null;
+    const ch = FIELD_MAPPING_CHANNEL[this.fieldMapping];
+    if (ch !== 'trap' && this.channelDriver !== 'trap') return null;
+    const t = this.trapSpec;
+    t.kind = this.fieldMapping === 'trapAxis' ? 'axis' : 'point';
+    t.point[0] = this.julia.trapRe;
+    t.point[1] = this.julia.trapIm;
+    t.vertical = this.julia.trapVertical;
+    return t;
+  }
+
+  /**
+   * Phase 47 — **spread a continuous field channel over 0..1 by the PARTICLES' own distribution** (histogram
+   * equalisation): 17 quantiles of a ≤ 2 048-particle sample (in log space for the escape count), each smoothed over
+   * frames so the colours do not breathe with the sample, and a piecewise-linear map between them — so every part of
+   * the palette is used by about the same share of the figure, whatever the shape of the distribution.
+   *
+   * ⚠️⚠️ **Measured necessary (`phase47/t14-colour-spread.mts`, `Julia Rabbit Breathing`):** as `count /
+   * maxIter` the escape value put three quarters of a cloud between 0.012 and 0.026 — the bottom 3 % of the gradient,
+   * one colour — because a Cloud flows far outside the set; the trap, scaled at the seed cells and clamped, read 1.0
+   * from the 25th percentile up. Two percentiles (2nd–98th) fixed the trap but not the escape count, whose
+   * distribution has two humps (the far crowd and the few near the set): its median still sat at 0.075.
+   */
+  private normaliseField(src: Float32Array, dst: Float32Array, log: boolean, st: { q: Float64Array; init: boolean }): void {
+    const n = Math.min(this.particleCount, src.length, dst.length);
+    if (n === 0) return;
+    const tr = (v: number): number => (log ? Math.log(Math.max(v, 1e-4)) : v);
+    const stride = Math.max(1, Math.floor(n / this.normScratch.length));
+    let k = 0;
+    for (let i = 0; i < n && k < this.normScratch.length; i += stride) this.normScratch[k++] = tr(src[i]!);
+    const smp = this.normScratch.subarray(0, k).sort();
+    const Q = st.q.length - 1;
+    for (let j = 0; j <= Q; j++) {
+      const v = smp[Math.min(k - 1, Math.round((j / Q) * (k - 1)))]!;
+      st.q[j] = st.init ? st.q[j]! + (v - st.q[j]!) * 0.05 : v;
+    }
+    st.init = true;
+    const q = st.q;
+    for (let i = 0; i < n; i++) {
+      const t = tr(src[i]!);
+      if (t <= q[0]!) { dst[i] = 0; continue; }
+      if (t >= q[Q]!) { dst[i] = 1; continue; }
+      let lo = 0, hi = Q;   // the bracketing quantiles, by bisection
+      while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (q[mid]! <= t) lo = mid; else hi = mid; }
+      const w = q[hi]! - q[lo]!;
+      dst[i] = (lo + (w > 1e-12 ? (t - q[lo]!) / w : 0)) / Q;
+    }
+  }
+
+  /**
+   * Phase 51 (`51.D7`–`51.D9`) — **Colour Travels**: `colour = wave(birth + rate · travelled)`. `birth` is the field's
+   * value where the particle was BORN (the flow's own respawn flag, `51.D8`; on the first frame, where it stands);
+   * `travelled` is its path length since, in figure half-extents. `wave` is `fract` for the escape angle (a cyclic
+   * quantity) and a TRIANGLE wave for the others (`0 → 1 → 0`), so a non-cyclic gradient never jumps from its last
+   * colour to its first. Basin travels the whole palette like the rest (owner, `51.D9`).
+   * ⚠️ p104 measured why the START value must be the field and not a random phase: the escape flow moves every
+   * particle the same distance per frame, so a random start mixes neighbours into grey under additive light.
+   */
+  private advanceTravel(ap: AttractorParams): void {
+    const ch = FIELD_MAPPING_CHANNEL[this.fieldMapping];
+    const src = ch === 'escape' ? this.escField : ch === 'trap' ? this.traps : ch === 'basin' ? this.basins : this.angles;
+    const cyclic = ch === 'angle';
+    const n = Math.min(this.particleCount, src.length, this.travelOut.length);
+    const half = Math.max(1e-9, (ap.bounds[2] - ap.bounds[0]) / 2);
+    const rate = this.julia.travelRate;
+    const fresh = !this.travelInit;
+    for (let i = 0; i < n; i++) {
+      if (fresh || this.respawns[i]! > 0) { this.birth[i] = Math.max(0, src[i]!); this.travelled[i] = 0; }
+      else this.travelled[i] = this.travelled[i]! + this.steps[i]! / half;
+      const x = this.birth[i]! + rate * this.travelled[i]!;
+      if (cyclic) this.travelOut[i] = x - Math.floor(x);
+      else { const m = x - 2 * Math.floor(x / 2); this.travelOut[i] = m <= 1 ? m : 2 - m; }
+    }
+    this.travelInit = true;
+  }
+
+  /** Phase 47 — the field channel the palette samples this frame, or `null` (the renderer then degrades to Depth). */
+  private publishedField(): Float32Array | null {
+    // Phase 48 — the iterated-map figures' channels come from the FIGURE, not from an attractor.
+    const fch = FIELD_MAPPING_CHANNEL[this.fieldMapping];
+    if (fch === 'word') return this.figLimitSetLive ? this.figWord : null;
+    if (fch === 'scale') return this.figLimitSetLive ? this.figScale : null;
+    if (fch === 'flameColour') return this.figFlameLive ? this.figColour : null;
+    if (!this.attractorParams || !this.attractorState || this.attractorBlend <= 0) return null;
+    switch (FIELD_MAPPING_CHANNEL[this.fieldMapping]) {
+      case 'escape': return this.escFieldLive ? (this.travelLive ? this.travelOut : this.escField) : null;
+      case 'trap': return this.trapLive ? (this.travelLive ? this.travelOut : this.traps) : null;
+      case 'basin': return this.basinLive ? (this.travelLive ? this.travelOut : this.basins) : null;
+      case 'branch': return this.branchLive ? this.branches : null;
+      case 'angle': return this.angleLive ? (this.travelLive ? this.travelOut : this.angles) : null;
+      default: return null;
+    }
   }
 
   /** True while the STRAND is what is drawn: the strand layout, a strand-capable type, and a live blend. */
@@ -4161,6 +4804,22 @@ export class LissajousGenerator implements Generator {
     this.colors = new Float32Array(0);
     this.depths = new Float32Array(0);
     this.escapes = new Float32Array(0);   // v8 33.5 — invariant 1, with its siblings
+    this.traps = new Float32Array(0);     // Phase 47 — with their sibling
+    this.escField = new Float32Array(0);
+    this.escFieldLive = false;
+    this.angles = new Float32Array(0);
+    this.respawns = new Float32Array(0);
+    this.steps = new Float32Array(0);
+    this.birth = new Float32Array(0);
+    this.travelled = new Float32Array(0);
+    this.travelOut = new Float32Array(0);
+    this.travelInit = false;
+    this.travelLive = false;
+    this.angleLive = false;
+    this.basins = new Float32Array(0);
+    this.branches = new Float32Array(0);
+    this.movingGrid = null;
+    this.trapLive = this.basinLive = this.branchLive = false;
     this.velocities = new Float32Array(0);
     this.deformEnergy = new Float32Array(0);
     this.deformEnergyLive = false;

@@ -28,6 +28,12 @@ export const PERF_RUN_PRESETS: readonly string[] = [
   'Quader Torus Knot', 'Curve Fold', 'Mandelbrot River Glow', 'Miracle Frost', 'Dye Holi Festival',
   'Material Fog', 'Liquid Maze', 'Lava Flow', 'Curtains Falling', 'The Real Super Man', 'Physarum Flower',
   'Fractal Cross',
+  // Phase 47 — the moving escape-time grid (Cloud, a loop and a tour). Appended: earlier logs stay comparable.
+  // `Julia Rabbit Travelling Colours` took the place of `Julia Rabbit Breathing` (deleted by the owner before any
+  // release, so no shipped log names it): the same loop on the same moving grid.
+  'Julia Rabbit Travelling Colours', 'Julia Grand Tour',
+  // Phase 48 — the iterated-map figures: a moving limit set (the sliced look-ahead build) and a flame on a route.
+  'Necklace Loop', 'Flame Relief',
 ];
 const SWITCH_WINDOW_MS = 3000;
 const SETTLE_MS = 10_000;

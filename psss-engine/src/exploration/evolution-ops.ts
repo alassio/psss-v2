@@ -99,6 +99,11 @@ export function crossoverPresets(
     result.generators.type = src.generators.type;
     if (src.generators.lsystem !== undefined) result.generators.lsystem = deepCopy(src.generators.lsystem);
     else delete result.generators.lsystem;
+    // Phase 48 — the iterated-map blocks travel with the type too, whole (`48.7`).
+    if (src.generators.limitset !== undefined) result.generators.limitset = deepCopy(src.generators.limitset);
+    else delete result.generators.limitset;
+    if (src.generators.flame !== undefined) result.generators.flame = deepCopy(src.generators.flame);
+    else delete result.generators.flame;
   }
 
   const maxWaves = Math.max(a.generators.waves.length, b.generators.waves.length);

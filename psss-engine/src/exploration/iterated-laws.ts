@@ -1,0 +1,104 @@
+/**
+ * @file Phase 48 (`48.7`, `48.D8`) — **the hand-written laws of the two iterated-map blocks** (`generators.limitset`,
+ * `generators.flame`): the Mixer's crossfade and the Randomiser's jitter. A non-`overlay` block gets no automatic law of
+ * any kind (the Phase 36 lesson), so every rule here is a decision. Pure (bare-Node loadable).
+ *
+ * The crossfade:
+ *   - **Exact at both ends** — `t ≤ 0` is deck A's block and `t ≥ 1` deck B's, copied (`mixercheck` §C's oracle). A
+ *     flame's transforms go through handles in between, and handles do not round-trip a matrix bit-exactly.
+ *   - **A key neither deck authors never appears**, and a key one deck lacks reads at its resolved default between
+ *     the ends (the `39.A8` rule), so a partial block stays partial.
+ *   - **Categorical fields SNAP at t = 0.5** (invariant 16): kind, sphere arrangement, motion mode, route, the genome's
+ *     name, the morph target, the rotated transform — and **depth**, which changes the word count.
+ *   - **`μ` lerps and SNAPS to the nearer deck where the in-between falls below the boundary** — the valid region is
+ *     not convex (the cusps reach up into it), so a straight line between two valid values can cross it.
+ *   - **A flame blends by the cuburn law**, transform by transform; a transform only one deck has fades in by its
+ *     chance (`lerpGenome`).
+ */
+import type { FlameConfig, LimitSetConfig } from '../core/interfaces.ts';
+import { resolveLimitSet } from '../generators/limitset/config.ts';
+import { muValid, liftMu } from '../generators/limitset/guard.ts';
+import { sphereRadiusLimit } from '../generators/limitset/groups.ts';
+import { resolveFlame } from '../generators/flame/config.ts';
+import { fromHandles, lerpGenome, toHandles } from '../generators/flame/genome.ts';
+
+const LS_CATEGORICAL = new Set(['kind', 'spheres', 'motion', 'route', 'depth']);
+const FL_CATEGORICAL = new Set(['genome', 'motion', 'morphTo', 'route', 'rotateTransform']);
+
+const lerp = (x: number, y: number, t: number): number => x * (1 - t) + y * t;
+
+/** The union-of-keys walk shared by both blocks: categorical snaps, numbers lerp, the rest follows the snap. */
+function blendKeys<T extends object>(a: T, b: T, ra: T, rb: T, t: number, categorical: Set<string>,
+  special: (k: string) => unknown | undefined): T {
+  const out: Record<string, unknown> = {};
+  const keys = new Set([...Object.keys(a), ...Object.keys(b)]);
+  const A = a as Record<string, unknown>, B = b as Record<string, unknown>;
+  const RA = ra as Record<string, unknown>, RB = rb as Record<string, unknown>;
+  for (const k of keys) {
+    const sp = special(k);
+    if (sp !== undefined) { out[k] = sp; continue; }
+    const va = RA[k], vb = RB[k];
+    if (categorical.has(k) || typeof va !== 'number' || typeof vb !== 'number') {
+      const win = t < 0.5 ? A : B;
+      // the winner lacks the key: it stays absent, the block is the winner's
+      if (k in win) out[k] = structuredClone(win[k]);
+      continue;
+    }
+    out[k] = lerp(va, vb, t);
+  }
+  return out as T;
+}
+
+export function mixLimitSet(a: LimitSetConfig, b: LimitSetConfig, t: number): LimitSetConfig {
+  if (t <= 0) return structuredClone(a);
+  if (t >= 1) return structuredClone(b);
+  const ra = resolveLimitSet(a).cfg, rb = resolveLimitSet(b).cfg;
+  return blendKeys(a, b, ra, rb, t, LS_CATEGORICAL, (k) => {
+    if (k !== 'mu') return undefined;
+    const mu: [number, number] = [lerp(ra.mu[0], rb.mu[0], t), lerp(ra.mu[1], rb.mu[1], t)];
+    return muValid(mu) ? mu : (t < 0.5 ? ra.mu : rb.mu).slice();
+  });
+}
+
+export function mixFlame(a: FlameConfig, b: FlameConfig, t: number): FlameConfig {
+  if (t <= 0) return structuredClone(a);
+  if (t >= 1) return structuredClone(b);
+  const ra = resolveFlame(a), rb = resolveFlame(b);
+  return blendKeys(a, b, ra, rb, t, FL_CATEGORICAL, (k) => {
+    if (k !== 'transforms') return undefined;
+    return lerpGenome({ transforms: ra.transforms }, { transforms: rb.transforms }, t).transforms;
+  });
+}
+
+/**
+ * The Randomiser's jitter (`48.7`): a VARIANT of the same figure, never a different one. A limit set moves `μ` inside
+ * the valid region (lifted through the guard), its sphere radius inside the touching limit and its motion times; a
+ * flame nudges each transform's handles and weight. ⚠️ **Nothing categorical rolls** — not the kind, not a variation,
+ * not the genome: a different family reads as the Randomiser being broken (the curve's `36.D20` reasoning). Only the
+ * keys the block already authors are written, so a jitter never materialises a default.
+ */
+export function jitterLimitSet(c: LimitSetConfig, sigma: number, gauss: () => number): void {
+  const r = resolveLimitSet(c).cfg;
+  if (c.mu !== undefined && r.kind === 'necklace') {
+    c.mu = liftMu([r.mu[0] + gauss() * sigma * 0.15, r.mu[1] + gauss() * sigma * 0.05]).mu;
+  }
+  if (c.radius !== undefined && r.kind === 'spheres') {
+    c.radius = Math.max(0.05, Math.min(sphereRadiusLimit(r.spheres), r.radius * (1 + gauss() * sigma * 0.05)));
+  }
+  for (const k of ['loopTime', 'breatheRate', 'flowTime', 'routeTime'] as const) {
+    if (c[k] !== undefined) c[k] = Math.max(4, r[k] * Math.exp(gauss() * sigma * 0.2));
+  }
+}
+
+export function jitterFlame(c: FlameConfig, sigma: number, gauss: () => number): void {
+  if (!Array.isArray(c.transforms)) return;
+  c.transforms = resolveFlame(c).transforms.map((tr) => {
+    const h = toHandles(tr);
+    const s = sigma * 0.06;
+    const m = fromHandles({
+      rotate: h.rotate + gauss() * s, scaleX: h.scaleX * (1 + gauss() * s), scaleY: h.scaleY * (1 + gauss() * s),
+      shear: h.shear + gauss() * s, offsetX: h.offsetX + gauss() * s, offsetY: h.offsetY + gauss() * s,
+    }, tr);
+    return { ...m, weight: Math.max(0, Math.min(1, tr.weight + gauss() * s)) };
+  });
+}

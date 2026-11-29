@@ -237,7 +237,29 @@ export const LEGACY_PALETTES: { name: string; stops: [number, number, number, nu
  */
 export const LEGACY_PALETTE_PREFIX = 'Classic: ';
 
+/**
+ * Phase 52 (`52.D2`) — **an embedded gradient IS its palette value**: `Gradient: ` + 256 colours as `rrggbb` hex (1 536
+ * characters) — an imported flame's own colours. Self-contained, so every place a palette NAME travels (the preset,
+ * the Mixer's snap, export, tiles) carries the gradient with no registry and no new field.
+ */
+export const GRADIENT_PALETTE_PREFIX = 'Gradient: ';
+export const isGradientPalette = (name: string): boolean => name.startsWith(GRADIENT_PALETTE_PREFIX);
+export function gradientPalette(hex: string): string { return GRADIENT_PALETTE_PREFIX + hex.slice(0, 1536).toLowerCase(); }
+function gradientLUT(name: string): Uint8Array | null {
+  const hex = name.slice(GRADIENT_PALETTE_PREFIX.length);
+  if (!/^[0-9a-fA-F]{1536}$/.test(hex)) return null;
+  const data = new Uint8Array(256 * 4);
+  for (let i = 0; i < 256; i++) {
+    data[i * 4] = parseInt(hex.slice(i * 6, i * 6 + 2), 16);
+    data[i * 4 + 1] = parseInt(hex.slice(i * 6 + 2, i * 6 + 4), 16);
+    data[i * 4 + 2] = parseInt(hex.slice(i * 6 + 4, i * 6 + 6), 16);
+    data[i * 4 + 3] = 255;
+  }
+  return data;
+}
+
 export function getPaletteLUT(name: string): Uint8Array | null {
+  if (isGradientPalette(name)) return gradientLUT(name);
   // Material ramps, reachable as palettes since B14. Checked first and by exact prefix, so a ramp named
   // `fire` cannot be shadowed by the cosine palette of the same name.
   if (name.startsWith(MATERIAL_RAMP_PREFIX)) {

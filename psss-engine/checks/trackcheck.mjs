@@ -43,7 +43,7 @@ const stripComments = s => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.
 const VFX = await import('../src/ui/synthesis-lab/tabs/visual-fx.ts');
 const {
   SPEED_MIN, SPEED_MAX, SPEED_STEP, SPEED_TRACK,
-  MIN_PARTICLE_COUNT, MAX_PARTICLE_COUNT, PARTICLE_SNAP, PARTICLE_STEP,
+  MIN_PARTICLE_COUNT, PARTICLE_TRACK_MAX: MAX_PARTICLE_COUNT, PARTICLE_SNAP, PARTICLE_STEP,
   particleCountToPos, posToParticleCount,
   PARTICLE_SIZE_MIN, PARTICLE_SIZE_MAX, PARTICLE_SIZE_STEP, PARTICLE_SIZE_TRACK,
   ISO_LEVEL_MIN, ISO_LEVEL_MAX, ISO_LEVEL_STEP, ISO_LEVEL_TRACK,
@@ -2316,10 +2316,12 @@ console.log('\n=== N. the breathing RATE: geometric with a sticky zero, shared b
     + 'failed to reproduce would mean the clause above is passing for a reason other than the fix');
 
   const rateSites = (vfx.match(/toPos: OP_RATE_TRACK\.toPos/g) ?? []).length;
-  chk('all eight breathing-rate rows read the SHARED track rather than restating the curve',
-    rateSites === 8 && !/Math\.pow\(OP_RATE_MAX/.test(vfx),
-    `${rateSites} call site(s) found; 8 expected (Temper Rate, Stretch Rate, Sway Rate, Flare Rate, v8 `
-    + 'Phase 38\'s Cell Rate and Scale Rate, and Phase 37\'s Length Rate and Speed Rate). ⚠ A '
+  // Phase 53 — 8 → 11 (Twist, Taper and Bend Rate); the rows carry the systematic names (`53.3`)
+  chk('all eleven breathing-rate rows read the SHARED track rather than restating the curve',
+    rateSites === 11 && !/Math\.pow\(OP_RATE_MAX/.test(vfx),
+    `${rateSites} call site(s) found; 11 expected (Sharpness Rate, Travel Rate, Offset Rate, Grow Rate, Phase 53\'s `
+    + 'Twist Rate, Taper Rate and Bend Rate, v8 Phase 38\'s Cell Rate and Scale Rate, and Phase 37\'s Length Rate '
+    + 'and Speed Rate). ⚠ A '
     + 'restated curve is the copy this file exists to prevent: a differently-SHAPED row is visible, a '
     + 'drifted one is not');
 }
@@ -2339,8 +2341,8 @@ console.log('\n=== N. the breathing RATE: geometric with a sticky zero, shared b
   const TRACKS = [
     ['Fractal Cell', FF.FRACTAL_FOLD_MIN_LIMIT, FF.FRACTAL_FOLD_MAX_LIMIT, FF.FRACTAL_FOLD_LIMIT_STEP, [FF.FRACTAL_FOLD_DEFAULT_LIMIT]],
     ['Fractal Scale', -FF.FRACTAL_FOLD_MAX_SCALE, FF.FRACTAL_FOLD_MAX_SCALE, FF.FRACTAL_FOLD_SCALE_STEP, [FF.FRACTAL_FOLD_DEFAULT_SCALE, 0]],
-    ['Cell Breath', -FF.FRACTAL_FOLD_LIMIT_DEPTH_MAX, FF.FRACTAL_FOLD_LIMIT_DEPTH_MAX, FF.FRACTAL_FOLD_LIMIT_STEP, [0]],
-    ['Scale Breath', -FF.FRACTAL_FOLD_SCALE_DEPTH_MAX, FF.FRACTAL_FOLD_SCALE_DEPTH_MAX, FF.FRACTAL_FOLD_SCALE_STEP, [0]],
+    ['Cell Wobble', -FF.FRACTAL_FOLD_LIMIT_DEPTH_MAX, FF.FRACTAL_FOLD_LIMIT_DEPTH_MAX, FF.FRACTAL_FOLD_LIMIT_STEP, [0]],
+    ['Scale Wobble', -FF.FRACTAL_FOLD_SCALE_DEPTH_MAX, FF.FRACTAL_FOLD_SCALE_DEPTH_MAX, FF.FRACTAL_FOLD_SCALE_STEP, [0]],
   ];
   const bad = [];
   for (const [label, lo, hi, step, marks] of TRACKS) {

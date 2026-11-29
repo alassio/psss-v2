@@ -95,6 +95,7 @@ export const BUILT_IN_REELS: readonly Reel[] = [
   {
     name: 'Grand Tour',
     // GENERATED — the whole composed library, in library order. Regenerate; do not edit a name by hand.
+    // ⚠️ **REGENERATED 2026-11-23 at 429** (was 421) — the eight Phase 48 demos (limit sets and flames), at the END.
     // ⚠️ **REGENERATED 2026-11-14 at 392** (was 377) — the 15 Phase 41 demos (3 Sierpinski Tetrahedron, 2 Hill Tetrahedron, 8 plants, 2 growth).
     // ⚠️ **REGENERATED 2026-11-13 at 377** (was 375) — the owner's `Jagged Glass` and `Skin of a Snake`, appended at the END.
     // ⚠️ **REGENERATED 2026-11-13 at 375** (was 378) — the three `… Contours` presets DELETED (owner): each was a
@@ -643,6 +644,37 @@ export const BUILT_IN_REELS: readonly Reel[] = [
       'Mystery Curve 3',
       'Mystery Curve 5',
       'Mystery Curve 7',
+      'Julia Cardioid Loop',
+      'Julia Grand Tour',
+      'Julia Tour On the Set',
+      'Julia Dendrite Circle',
+      'Julia Trap Bloom',
+      'Julia Axis Trap Loop',
+      'Newton Triad Rotating',
+      'Newton Quartet Breathing',
+      'Julia Rabbit Travelling Colours',
+      'Newton Triad Travelling Basins',
+      'Mandelbrot Escape Angle',
+      'Necklace Loop',
+      'Necklace Along the Edge',
+      'Necklace Breathing Pearls',
+      'Gasket Endless Flow',
+      'Sphere Dust Octahedron',
+      'Flame Spiral Bloom',
+      'Flame Coral Morph',
+      'Flame Relief',
+      'Flame Sierpinski Filled',
+      'Flame Sierpinski Carpet',
+      'Flame Hextile Gate',
+      'Flame Hextile Gosper',
+      'Flame Hextile Triangles',
+      'Flame Sierpinski Spheres',
+      'Flame Sierpinski Kaleidoscope',
+      'Flame Sierpinski Inverted',
+      'Flame Grand Julian',
+      'Flame Grand Julian Jewel',
+      'Flame Flipped Disc',
+      'Flame Square Tile',
     ],
     playMode: 'random',
     playSeconds: REEL_DEFAULT_SECONDS,
@@ -670,7 +702,7 @@ export const BUILT_IN_REELS: readonly Reel[] = [
   },
   {
     name: 'Materials',
-    // GENERATED (101) — "all presets using materials". Rule: `overlay.material.preset` is set and is not
+    // GENERATED (103) — "all presets using materials". Rule: `overlay.material.preset` is set and is not
     // `'None'` (invariant 18: a material's inactive state is the STRING `'None'`, not absence).
     presets: [
       "Anima Electrica",
@@ -774,6 +806,8 @@ export const BUILT_IN_REELS: readonly Reel[] = [
       "Mystery Curve 3",
       "Mystery Curve 5",
       "Mystery Curve 7",
+      "Flame Coral Morph",
+      "Flame Relief",
     ],
     playMode: 'random',
     playSeconds: REEL_DEFAULT_SECONDS,

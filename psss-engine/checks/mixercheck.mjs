@@ -377,6 +377,18 @@ const UNCONDITIONAL_LEAVES = {
   'overlay.travelRateX': 0, 'overlay.travelRateY': 0, 'overlay.travelRateZ': 0,
   'overlay.sharpnessDepth': 0, 'overlay.sharpnessRate': 0,
   /*
+   * Phase 53 (`53.1`) — the Barr breathing, admitted at 0 by the STRONG shape, DERIVED rather than by analogy: the
+   * generator resolves Twist / Taper / Bend through `resolveOp`, which returns the base WITHOUT evaluating anything at
+   * depth 0 (measured: `deformcheck` §P1, bit-exact under Object.is, with a seed that leaks 1e-3 caught). A rate is read
+   * only inside that branch, so a written rate at depth 0 is not read at all.
+   */
+  'overlay.twistDepthX': 0, 'overlay.twistDepthY': 0, 'overlay.twistDepthZ': 0,
+  'overlay.twistRateX': 0, 'overlay.twistRateY': 0, 'overlay.twistRateZ': 0,
+  'overlay.taperDepthX': 0, 'overlay.taperDepthY': 0, 'overlay.taperDepthZ': 0,
+  'overlay.taperRateX': 0, 'overlay.taperRateY': 0, 'overlay.taperRateZ': 0,
+  'overlay.bendDepthX': 0, 'overlay.bendDepthY': 0, 'overlay.bendDepthZ': 0,
+  'overlay.bendRateX': 0, 'overlay.bendRateY': 0, 'overlay.bendRateZ': 0,
+  /*
    * v8 Phase 40 — Electric Discharge's four amounts, admitted AT `DISCHARGE_DEFAULTS` (not at 0). ⚠️ The GATED
    * shape (the twist's): the snapped switch `dischargeEnabled` is not on the list, so an endpoint over a deck with
    * no discharge carries it absent, and `electricDischarge.apply()` does not run — the amounts are not read.

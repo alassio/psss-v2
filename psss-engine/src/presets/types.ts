@@ -1,5 +1,5 @@
 import type {
-  WaveConfig, AttractorParams, RenderMode, ChannelDriver, FigureType, LSystemConfig,
+  WaveConfig, AttractorParams, RenderMode, ChannelDriver, FigureType, LSystemConfig, LimitSetConfig, FlameConfig,
 } from '../core/interfaces.ts';
 import type { FilmLookParams, PaletteMapping } from '../renderers/film-looks.ts';
 
@@ -815,6 +815,9 @@ export interface UnifiedPreset {
      * touching any code that mentions it.**
      */
     lsystem?: LSystemConfig;
+    /** Phase 48 — the limit-set and flame blocks; a type switch writes `type` only and keeps a dormant block (the `36.2` rule). */
+    limitset?: LimitSetConfig;
+    flame?: FlameConfig;
   };
   // A REQUIRED `fields: { active: string[] }` block sat here and was deleted on 2026-08-10 (triage G8).
   // It was written at 14 sites — `migration.ts` synthesised `{ active: [] }` for every legacy preset and
@@ -932,7 +935,8 @@ export interface UnifiedPreset {
   overlay?: OverlayState;
 }
 
-export type HeatMode = 'velocity' | 'position' | 'age';
+// Phase 48 — `figure`: the figure's own channel (a flame's Flame colour, a limit set's Scale); `age` where it has none.
+export type HeatMode = 'velocity' | 'position' | 'age' | 'figure';
 export type SplatBlendMode = 'additive' | 'alpha';
 export type ColourRampName = 'fire' | 'ice' | 'liquid' | 'organic' | 'smoke' | 'fire-phase' | 'fire-smoke';
 /**
@@ -1271,7 +1275,7 @@ export interface OverlayState {
    * two maps and the two escape fields the cloud draws and the row says so inline (`37.D16`).
    * ⚠️ **The name is NOT `ribbon`**: `ribbonMode` is the per-particle trail renderer, eighty lines away in the tab.
    */
-  attractorLayout?:      'cloud' | 'strand';
+  attractorLayout?:      'cloud' | 'strand' | 'onset';
   /**
    * v8 Phase 37 — the strand's LENGTH in half-extents of arc (1–30, default 6): `ds = span · half / count`. Read
    * only on the strand layout. The buffer is laid at this base and a breathing length RE-READS it, so the strand
@@ -1288,6 +1292,38 @@ export interface OverlayState {
   attractorAdvance?:      number;
   attractorAdvanceDepth?: number;
   attractorAdvanceRate?:  number;
+  /**
+   * Phase 47 — **the escape-time figure in motion** (`generators/julia-motion.ts`, `LissajousGenerator.setJuliaMotion`).
+   * Every key is read as `?? default` and exported only when it differs from its default, so a preset authored before
+   * them is bit-identical (`47.D10`). `attractorJuliaRe`/`Im` EDIT the Julia constant (absent = the attractor table's
+   * `c`); `attractorMotion` moves it: `'loop'` round its hyperbolic family (`attractorLoopTime` s per turn, at
+   * `attractorEdge` of the way to the family's edge, breathing by `attractorEdgeDepth` every `attractorEdgeRate` s),
+   * `'circle'` round the constant (`attractorCircleRadius`), `'tour'` along a prepared tour (`attractorTour`, one
+   * round per `attractorTourTime` s). `attractorRootMotion` moves Newton's roots (`attractorRootSpeed` s per turn or
+   * breath). `paletteTrap*` place the orbit trap the `trapPoint`/`trapAxis` mappings and the `trap` driver read.
+   */
+  attractorJuliaRe?:      number;
+  attractorJuliaIm?:      number;
+  attractorMotion?:       'off' | 'loop' | 'circle' | 'tour';
+  attractorLoopTime?:     number;
+  attractorEdge?:         number;
+  attractorEdgeDepth?:    number;
+  attractorEdgeRate?:     number;
+  attractorCircleRadius?: number;
+  attractorTour?:         string;
+  attractorTourTime?:     number;
+  attractorRootMotion?:   'off' | 'rotate' | 'breathe';
+  attractorRootSpeed?:    number;
+  paletteTrapRe?:         number;
+  paletteTrapIm?:         number;
+  paletteTrapAxis?:       'horizontal' | 'vertical';
+  /**
+   * Phase 51 — **Colour Travels**: a field mapping's colour is taken where each particle is BORN and shifted by the
+   * distance it travels (`paletteTravelRate` palette cycles per figure half-extent), so colour runs along the flow.
+   * Cloud layout only. Absent = off; `paletteMapping` also takes `'escapeAngle'`.
+   */
+  paletteTravel?:         boolean;
+  paletteTravelRate?:     number;
   renderMode?:           RenderMode;
   transMapEnabled?:      boolean;
   transMapStyle?:        TransMapStyle;
@@ -1470,6 +1506,33 @@ export interface OverlayState {
   bendX?:                number;
   bendY?:                number;
   bendZ?:                number;
+  /**
+   * Phase 53 (`53.1`) — **the BREATHING of Twist, Taper and Bend, per axis** (UI: *Twist Wobble* / *Twist Rate*, …):
+   * Phase 34's law exactly — the resolved value is `base + sin(time · rate) · depth`, clamped to the operator's OWN range
+   * (`TWIST_MAX_TURNS`, `TAPER_MAX`, `BEND_MAX_RATE`), so a swing past a bound DWELLS there; the depth's own bound and snap
+   * are the operator's. Signed depths; a rate of 0 never cycles. ⚠️ **They are VISUAL FX state like their bases** (adopted
+   * by `adoptTwist` / `adoptTaperBend`, neutralised by `Apply Visual FX` off) — never figure operators.
+   * ⚠️ **All read `?? 0`** (invariant 14): absent is the identity, and at depth 0 `resolveOp` returns the base untouched —
+   * every preset authored before this phase draws bit-identically (golden 441/441).
+   */
+  twistDepthX?:          number;
+  twistDepthY?:          number;
+  twistDepthZ?:          number;
+  twistRateX?:           number;
+  twistRateY?:           number;
+  twistRateZ?:           number;
+  taperDepthX?:          number;
+  taperDepthY?:          number;
+  taperDepthZ?:          number;
+  taperRateX?:           number;
+  taperRateY?:           number;
+  taperRateZ?:           number;
+  bendDepthX?:           number;
+  bendDepthY?:           number;
+  bendDepthZ?:           number;
+  bendRateX?:            number;
+  bendRateY?:            number;
+  bendRateZ?:            number;
   /**
    * v8 `33.2` — **`Sharpness`: the generator's basis, from `sin` (0) to a triangle wave (1).**
    *

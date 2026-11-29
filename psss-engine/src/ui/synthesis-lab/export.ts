@@ -1,4 +1,5 @@
 import type { UnifiedPreset } from '../../presets/types.ts';
+import { isFlameFile, importFlameFile } from './flame-import.ts';
 import { stripDeploymentAssignment, writeDeploymentFile } from '../../presets/deployment-format.ts';
 import { MigrationLayer } from '../../presets/migration.ts';
 import { DIALOG_TIPS } from './tooltips.ts';
@@ -362,12 +363,30 @@ export function importPresetWithDialog(
 ): void {
   const fileInput = document.createElement('input');
   fileInput.type = 'file';
-  fileInput.accept = '.json,application/json';
+  fileInput.accept = '.json,.flame,.flam3,application/json';
   fileInput.addEventListener('change', () => {
     const file = fileInput.files?.[0];
     if (!file) return;
     const reader = new FileReader();
     reader.onload = () => {
+      // Phase 52 (`52.6`, `52.D4`) — a flame file (`.flame` / `.flam3`, XML) takes its own path: a picker, then one
+      // preset per chosen flame on the clean base, named by the flame (each clash gets the next free ` v<n>`).
+      if (isFlameFile(reader.result as string, file.name)) {
+        importFlameFile(reader.result as string, file.name, (presets) => {
+          const taken = takenSet(existingNames);
+          const entries = presets.map((p0) => {
+            const base = p0.metadata.name || 'Imported Flame';
+            const name = taken.has(base.toLowerCase()) ? nextVersionedName(base, taken) : base;
+            taken.add(name.toLowerCase());
+            const preset = MigrationLayer.migrate(name, p0);
+            preset.metadata.name = name;
+            return { name, preset };
+          });
+          if (entries.length === 1 || !onConfirmBundle) entries.forEach((e) => onConfirm(e.name, e.preset));
+          else onConfirmBundle(entries);
+        });
+        return;
+      }
       let raw: unknown;
       try {
         // ⚠️ **STRIP FIRST, so a deployment file imports as readily as a plain-JSON one.** `Export All`

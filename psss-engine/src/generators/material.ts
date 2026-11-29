@@ -81,6 +81,8 @@ export class MaterialProcessor {
     velocities: Float32Array,
     positions: Float32Array,
     config: MaterialConfig | null,
+    /** Phase 48 — the figure's own 0..1 channel for `heatMode: 'figure'` (`null`: the figure has none → `age`). */
+    figureHeat: Float32Array | null = null,
   ): void {
     const temps = this.temperatures;
     const lifes = this.lifetimes;
@@ -201,7 +203,18 @@ export class MaterialProcessor {
         lifes[i] = (lifes[i] ?? 0) + dtSec;
 
         let heat = 0;
-        switch (heatMode) {
+        /*
+         * Phase 48 — `figure`: the temperature IS the figure's own channel (steady state `channel × heatGain`), so a
+         * flame's colour families become its temperatures: on splat — where the field mappings fall back to Depth —
+         * palette-by-temperature then shows them, and Fire's heat follows the flame's anatomy. ⚠️ A figure with no
+         * channel reads as `age` (never a silent all-cold figure).
+         */
+        const mode = heatMode === 'figure' && (figureHeat === null || figureHeat.length < this.count) ? 'age' : heatMode;
+        switch (mode) {
+          case 'figure': {
+            heat = Math.min(1, Math.max(0, figureHeat![i] ?? 0)) * heatGain * heatScale;
+            break;
+          }
           case 'position': {
             const px = positions[i * 3] ?? 0;
             const py = positions[i * 3 + 1] ?? 0;

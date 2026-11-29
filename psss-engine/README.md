@@ -74,6 +74,7 @@ technical manual.
 | `figure-types.ts` | The figure-type registry — waves, attractor, self-similar curve — and how a preset's type is resolved. | §1 |
 | `attractors.ts` | Strange attractors and escape-time fractals: iteration, the escape field and the attractor presets. | §1.4, A.1 |
 | `attractor-strand.ts` | The attractor strand: one trajectory walked into a ring buffer, so neighbouring particles are neighbouring points on the path. | §1.4 |
+| `julia-motion.ts` | The Julia constant in motion: its family, the multiplier coordinate, loops, circles and the prepared tours. Pure. | §1.4 |
 | `material.ts` | The material model per particle: temperature, heat and the colour ramp lookup. | §3.3 |
 | `material-presets.ts` | The material library (Fire, Ice, Lava and the rest) and the default configuration of each material subsystem. | §3.3, A.2 |
 | `colour-ramps.ts` | The colour ramps the materials sample by temperature. | §3.3 |
@@ -99,6 +100,33 @@ technical manual.
 | `productions.ts` | `Customize` for plants: their own productions, edited. | §1.6 |
 | `tetra.ts` | The Sierpinski-tetrahedron curve. | §1.6 |
 | `hill.ts` | The Hill-tetrahedron curve. | §1.6 |
+
+### `src/generators/limitset/` — limit sets
+
+| File | What it does | Read more |
+|---|---|---|
+| `mobius.ts` | Möbius maps as 2 × 2 complex matrices, and the two-generator recipe the necklace is built from. | |
+| `groups.ts` | The three kinds' generators: the necklace's, the gasket's, and the sphere arrangements for sphere dust. | |
+| `words.ts` | Enumerates the group's words depth-first in cyclic order, so the points come out as one continuous stroke. | |
+| `maskit-boundary.ts` | The necklace shape plane's fractal edge, generated (never hand-edited). | |
+| `guard.ts` | Keeps a necklace's shape above that edge, where a necklace exists. | |
+| `layout.ts` | Spreads the words evenly over the particles, with the Word and Scale colour channels. | |
+| `routes.ts` | The prepared paths a necklace's shape can travel. | |
+| `config.ts` | A limit set's defaults, ranges and clamps. | |
+| `figure.ts` | The limit set at a given time: its motion, and the next pose built in slices and glided to. | |
+
+### `src/generators/flame/` — fractal flames
+
+| File | What it does | Read more |
+|---|---|---|
+| `variations.ts` | The flame variations — the bends a transform applies. | |
+| `genome.ts` | Transforms and genomes: the affine handles, the blend between two genomes, the chaos-game step, random genomes and their filter. | |
+| `prepared.ts` | The prepared genomes and the routes through them, generated; the designed Sierpinski family; the artist flames grouped for the Genome list. | |
+| `artist-genomes.ts` | The artist flames from the shipped example packs, each with its credit, camera and gradient. Generated — never hand-edit. | |
+| `flame-health.ts` | Test-builds an imported flame: finds one that would be black, and one whose own framing shows nothing. | |
+| `flame-file.ts` | Reads `.flame` / `.flam3` files: every flame's transforms, variations, final transform, camera and gradient; unsupported variations become Linear and are reported. | §10 |
+| `config.ts` | A flame's defaults, ranges and clamps. | |
+| `figure.ts` | The flame at a given time: the chaos game as a stepped map, its motion and its framing. | |
 
 ### `src/crystal/` — frozen crystals
 
@@ -169,6 +197,7 @@ technical manual.
 | `overlay-rules.ts` | One rule per `overlay` key: how it mixes, mutates and scales. | |
 | `randomize.ts` | The Randomiser's mutations by intensity tier. | *How to use it* §6.8 |
 | `evolution-ops.ts` | Evolution's crossover, mutation and breeding. | *How to use it* §6.9 |
+| `iterated-laws.ts` | How a limit set and a flame cross-fade in the Mixer and vary in the Randomiser. Pure. | |
 | `preset-stats.ts` | Parameter ranges across the library, which the Randomiser and Evolution draw from. | |
 | `slider-mappings.ts` | The Sliders tab's rows: what each quality dial moves. | *How to use it* §6.6 |
 | `reel-model.ts` | The Reel model — the ordered presets, the schedule, the transition arithmetic. Pure. | §9.3 |
@@ -201,11 +230,16 @@ technical manual.
 | `tooltips.ts` | Every tooltip in the Lab, in one table keyed by control. | |
 | `collapsible.ts` | The collapsible section group shared by the tabs. | |
 | `export.ts` | Export and import of presets, bundles and reels. | §10, *How to use it* §7.4 |
+| `flame-import.ts` | Importing a flame file: the picker and the preset each chosen flame becomes. | §10 |
+| `flame-import-base.ts` | The clean look an imported flame is put on. Generated — never hand-edit. | |
 | `preset-picker.ts` | The preset picker with search, filter and live tiles (the Mixer's decks use it). | *How to use it* §6.7 |
 | `composer-model.ts` | The Composer's lossless figure model: the only reader and writer of a preset's waves. | *How to use it* §6.4 |
 | `score-canvas.ts` | The Score: the 2-D diagram of the figure the Composer is editing. | *How to use it* §6.4 |
 | `field-measure.ts` | How big a TransMap field is and how to say so, for the Transmap tab. Pure. | *How to use it* §6.5 |
 | `field-frame-canvas.ts` | The Transmap tab's picture of the warp: a deformed lattice with the two wave profiles. | *How to use it* §6.5 |
+| `julia-map.ts` | The Julia map: the Mandelbrot set as the control for a Julia constant, with the motion's path drawn on it. | *How to use it* §6.2 |
+| `param-map.ts` | The parameter map both maps are built on: a plane of values you click, drag and zoom. | |
+| `mu-map.ts` | The shape map: the plane of necklace shapes, with its fractal edge and the motion's path drawn on it. | |
 | `settings-search.ts` | The settings search's matching. Pure. | *How to use it* §6.0 |
 | `settings-index.ts` | Scans the built panel into the search index, and jumps to an entry. | *How to use it* §6.0 |
 | `settings-search-panel.ts` | The settings search's field and result list. | *How to use it* §6.0 |
@@ -274,6 +308,8 @@ and are run on their own. Each checker's header states what it guards and why.
 | `dischargecheck.mjs` | Electric Discharge's numbers agree in every place they are written. |
 | `symmetrycheck.mjs` | 3-D Symmetry's arrangements, measured. |
 | `strandcheck.mjs` | The attractor strand keeps its ordering and leaves the cloud unchanged. |
+| `juliacheck.mjs` | The escape-time figure in motion: families, loops, tours, On the set, Newton basins, and an untouched preset unchanged. |
+| `iteratedcheck.mjs` | The limit sets and flames: word order, the shape guard and its generated edge, the sphere limit, the gasket's flow, the flame's handles, variations, random-genome filter and blend, and an untouched preset unchanged. |
 | `democheck.mjs` | *Browser.* Each demo preset shows the feature it exists for. |
 | `uicheck.mjs` | *Browser.* The Lab's tabs mount, group and gate correctly. |
 
@@ -312,6 +348,8 @@ plants defects to prove that the matching spec can fail.
 | `10-screensaver-mode.spec.ts` | `?screensaver=1`: play, and exit on input. |
 | `11-transmap-tab.spec.ts` | The Transmap tab. |
 | `12-sliders-tab.spec.ts` | The Sliders tab. |
+| `13-julia-map.spec.ts` | The Julia map and the escape-time rows of the Attractor section. |
+| `14-iterated-figures.spec.ts` | The Limit set and Flame sections of the Composer: the shape map, the guard's lift, the random genome, the Motion rows. |
 | `composer-fixture.ts` | Shared selectors, labels and the test-hook types the specs use. |
 | `tsconfig.json` | The specs' compiler settings, for `npm run check:specs`. |
 

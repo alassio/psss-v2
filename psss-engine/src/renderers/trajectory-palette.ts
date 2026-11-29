@@ -98,6 +98,11 @@ export class TrajectoryPalette {
     let coord: number;
     if (this.mapping === 'depth') coord = depth;
     else if (this.mapping === 'phase') coord = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    // Phase 47 (`47.D16`) — the field mappings reach the point pass only; ribbons and lines take Depth, the point
+    // pass's own fallback when no field is published, so a figure without the channel agrees with itself.
+    else if (this.mapping === 'escape' || this.mapping === 'trapPoint' || this.mapping === 'trapAxis'
+      || this.mapping === 'basin' || this.mapping === 'branch' || this.mapping === 'escapeAngle'
+      || this.mapping === 'word' || this.mapping === 'scale' || this.mapping === 'flameColour') coord = depth;
     else coord = velocity;
 
     // The GL texture is CLAMP_TO_EDGE, so clamping the coord reproduces its edge behaviour. Written as

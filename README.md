@@ -1,8 +1,8 @@
 # PSSS V2 — new generation Particle Systems Screen Saver
 
-<!-- LATEST-RELEASE:BEGIN — generated from release-notes/v1.15.2.md; edit that file, never this block -->
-> **🆕 Latest release: [v1.15.2](https://github.com/alassio/psss-v2/releases/tag/v1.15.2)** — **New since v1.15.1: clearer documentation — a map of the code, and manuals that stand on their own.** Nothing about how the program looks or behaves has changed. This release rewrites the repository's documentation so that every file is easy to find and every reference can be followed: the engine's README is now a map with one line per file, the repository README maps every folder and document, and the technical manual and the screensaver's README describe the current program without engineering history or references to records outside this repository.
-> [What's new, and the downloads →](https://github.com/alassio/psss-v2/releases/tag/v1.15.2)
+<!-- LATEST-RELEASE:BEGIN — generated from release-notes/v1.25.0.md; edit that file, never this block -->
+> **🆕 Latest release: [v1.25.0](https://github.com/alassio/psss-v2/releases/tag/v1.25.0)** — **New since v1.15.2: two new kinds of figure — limit sets and fractal flames — flames read from `.flame` files, moving fractals, and deformations that breathe.** The Composer can now draw a Kleinian necklace, the Apollonian gasket and 3-D sphere dust as one continuous stroke, and fractal flames from a few transforms and their variations, with 107 artist flames and a family of Sierpiński designs to start from. The Lab's Import reads the `.flame` files of Apophysis, JWildfire, Fractorium and flam3. Julia and Mandelbrot figures now move and colour themselves, Twist, Taper and Bend can breathe like the other deformations, and the controls that animate a value now share one set of names.
+> [What's new, and the downloads →](https://github.com/alassio/psss-v2/releases/tag/v1.25.0)
 <!-- LATEST-RELEASE:END -->
 
 [![A live frame from the PSSS V2 engine — click to run it in your browser](manual-images/hero.png)](https://alassio.github.io/psss-v2/)
@@ -44,9 +44,9 @@ page. A frame like the one above is a click away in it.
 > `ENGINEERING-NOTES.md` has the longer account, including why none of those artefacts are in this
 > repository.
 
-3D particles travelling along one of two kinds of figure — modulated sine waves (3D Lissajous figures)
-or self-similar fractal curves such as Hilbert, dragon and Koch, and plants that grow on screen — projected to 2D, trailed, warped and
-colour-graded. It runs in a browser, and on Windows it can also be installed as a real screensaver.
+3D particles travelling along a figure — modulated sine waves (3D Lissajous figures), self-similar fractal
+curves such as Hilbert, dragon and Koch and plants that grow on screen, limit sets such as the Apollonian gasket,
+or fractal flames, including ones read from `.flame` files — projected to 2D, trailed, warped and colour-graded. It runs in a browser, and on Windows it can also be installed as a real screensaver.
 
 **PSSS was created by Andreas Kardin (*mephzara*)** — the idea, the name, the mathematics and most of the
 preset library are his. It began as a Windows screensaver written in Delphi, was later rewritten by him in

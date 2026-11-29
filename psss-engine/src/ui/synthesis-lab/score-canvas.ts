@@ -32,7 +32,11 @@
  * cyan for the size extreme, amber for the winding extreme, white for `now`. The ghost is retired.
  */
 
-import type { WaveConfig, LSystemConfig } from '../../core/interfaces.ts';
+import type { WaveConfig, LSystemConfig, LimitSetConfig, FlameConfig } from '../../core/interfaces.ts';
+import { resolveLimitSet } from '../../generators/limitset/config.ts';
+import { createLimitSetRuntime, stepLimitSet } from '../../generators/limitset/figure.ts';
+import { resolveFlame } from '../../generators/flame/config.ts';
+import { createFlameRuntime, stepFlame } from '../../generators/flame/figure.ts';
 // ⚠️⚠️ v8 `36.12` — these three are SAFE here and the reason is the rule this file's header states:
 // `composercheck` imports this module under bare Node, which strips types only. All three import
 // NOTHING at runtime and contain no `enum` and no constructor parameter property, so the chain stays
@@ -208,6 +212,11 @@ export interface ScoreResult {
   undersampled: boolean;
   /** Max |winding| over the live axes, which is what sets the sample requirement. */
   maxWinding: number;
+  /**
+   * Phase 48 — draw the points as DOTS, not as one stroke: a flame's chaos game has no order, so a polyline through
+   * it is a scribble that reads as figure geometry. Absent = a stroke (every other figure).
+   */
+  dots?: boolean;
 }
 
 /**
@@ -486,6 +495,59 @@ export function computeScore(waves: readonly WaveConfig[], plane: ScorePlane): S
  * means the expander hit `EXPAND_SYMBOL_BUDGET`, i.e. the figure drawn is a TRUNCATED expansion — which
  * reads as a different rule rather than as a coarse one, so the label saying so matters more, not less.
  */
+/*
+ * Phase 48 (`48.6`) — **the iterated-map Scores: ONE builder per type, and it is the FIGURE's own** (`stepLimitSet`,
+ * `stepFlame` — the `buildPose` lesson: a reader that bypasses the builder draws nothing, or something else). No
+ * `time`: the limit set is drawn at its authored pose (Motion off), the flame from its runtime's fixed-seed chaos game
+ * after the warm-up, so the same block always draws the same diagram. The points are computed ONCE per block and
+ * projected per plane (three panes, one enumeration).
+ */
+const ITERATED_SCORE_POINTS = 4096;
+let iteratedCache: { key: string; pos: Float64Array; n: number } | null = null;
+
+function iteratedPoints(key: string, build: () => Float64Array): { pos: Float64Array; n: number } {
+  if (iteratedCache === null || iteratedCache.key !== key) {
+    const pos = build();
+    iteratedCache = { key, pos, n: Math.floor(pos.length / 3) };
+  }
+  return iteratedCache;
+}
+
+function projectIterated(pos: Float64Array, n: number, plane: ScorePlane, dots: boolean): ScoreResult {
+  const [ax, ay] = PLANE_AXIS_INDEX[plane];
+  const path = new Float32Array(n * 2);
+  let extent = 0;
+  for (let i = 0; i < n; i++) {
+    const x = pos[i * 3 + ax]!, y = pos[i * 3 + ay]!;
+    path[i * 2] = x; path[i * 2 + 1] = y;
+    if (Math.abs(x) > extent) extent = Math.abs(x);
+    if (Math.abs(y) > extent) extent = Math.abs(y);
+  }
+  return { path, ghost: null, extent, undersampled: false, maxWinding: 0, dots };
+}
+
+export function computeLimitSetScore(cfg: LimitSetConfig, plane: ScorePlane): ScoreResult {
+  // The authored pose, depth capped for a 300 px diagram (the stroke is resampled to the point count anyway).
+  const c = { ...resolveLimitSet(cfg).cfg, motion: 'off' as const };
+  c.depth = Math.min(c.depth, c.kind === 'spheres' ? 6 : 9);
+  const { pos, n } = iteratedPoints(`limitset|${JSON.stringify(c)}`, () => {
+    const rt = createLimitSetRuntime();
+    return stepLimitSet(rt, c, 0, 0, ITERATED_SCORE_POINTS).pos.slice(0, ITERATED_SCORE_POINTS * 3);
+  });
+  // DOTS, like the flame: the four root subtrees end and start far apart, so a stroke draws chords across the figure
+  // that the engine never shows (it draws points), and sphere dust as a stroke is a solid blob (first screenshot).
+  return projectIterated(pos, n, plane, true);
+}
+
+export function computeFlameScore(cfg: FlameConfig, plane: ScorePlane): ScoreResult {
+  const c = { ...resolveFlame(cfg), motion: 'off' as const };
+  const { pos, n } = iteratedPoints(`flame|${JSON.stringify(c)}`, () => {
+    const rt = createFlameRuntime();
+    return stepFlame(rt, c, 0, 1, ITERATED_SCORE_POINTS * 2).pos.slice();
+  });
+  return projectIterated(pos, n, plane, true);
+}
+
 export function computeCurveScore(cfg: LSystemConfig, plane: ScorePlane): ScoreResult {
   /*
    * v8 `39.C` — through the ONE resolver (`resolveCustomRule`): a `Customize` generator equal to a named rule is
@@ -669,6 +731,15 @@ export function drawScore(canvas: HTMLCanvasElement, score: ScoreResult): void {
   ctx.lineJoin = 'round';
   ctx.lineCap = 'round';
 
+  if (score.dots === true) {
+    // Phase 48 — a point cloud: one device pixel per point, faint, so density reads as brightness.
+    ctx.fillStyle = 'rgba(255,255,255,0.35)';
+    const d = Math.max(1, dpr);
+    for (let i = 0; i < score.path.length / 2; i++) {
+      ctx.fillRect(cx + score.path[i * 2]! * s - d / 2, cy - score.path[i * 2 + 1]! * s - d / 2, d, d);
+    }
+    return;
+  }
   // Ghost first, so the live path reads on top of it.
   if (score.ghost) stroke(score.ghost, THUMB_STYLES.ghost.style, THUMB_STYLES.ghost.width);
   stroke(score.path, THUMB_STYLES.path.style, THUMB_STYLES.path.width);

@@ -268,8 +268,9 @@ const registryPairs = [
     ['filmLook:none', `filmLook:${CUSTOMIZE_FILM_LOOK}`],
     '⚠️ `Customize` is NOT a FILM_LOOKS key and 172 presets store it — a catalogue built from the registry '
     + 'alone would omit the library\'s single largest value'],
-  ['getAllPaletteNames()', getAllPaletteNames().map(([n]) => `palette:${n}`), ['palette:none'],
-    'the longest row in the drawer, and the reason the facet search is a requirement'],
+  ['getAllPaletteNames()', getAllPaletteNames().map(([n]) => `palette:${n}`), ['palette:none', 'palette:gradient'],
+    'the longest row in the drawer, and the reason the facet search is a requirement. `palette:gradient` (Phase 52) is '
+    + 'every flame\'s OWN gradient — one value per flame, so one chip, never a registry member'],
   ['PALETTE_MAPPING_ORDER', PALETTE_MAPPING_ORDER.map((m) => `mapping:${m}`), [],
     '⚠️ there is NO unset mapping — the resolver defaults to `depth`, so this row is a total partition'],
   ['TRANS_MAP_STYLES', TRANS_MAP_STYLES.map((m) => `tmStyle:${m.style}`), [],
@@ -451,7 +452,9 @@ const NOT_DEFORMATION = {
         + `NOT_DEFORMATION with a reason. ⚠️ Adding a deformation is a TWO-file edit`);
   seed('§B the `Deformed` family scan sees a DROPPED clause',
     (() => {
-      const broken = predicate.replace(/\.taper[XYZ]\b/g, '.__gone');
+      // Phase 53 — EVERY read of the family, its breathing keys included (`taperDepthX` is family `taper` too): removing
+      // only the bases left the wobble reads standing, so the family stayed covered and the seed went green
+      const broken = predicate.replace(/\.taper[A-Za-z]*\b/g, '.__gone');
       const c = (fam) => shape.filter((k) => SHAPE_FAMILY_OF(k) === fam)
         .some((k) => new RegExp(`\\.${k}\\b`).test(broken));
       return families.filter((f) => !c(f) && !(f in NOT_DEFORMATION)).length;
@@ -558,6 +561,9 @@ const INVENTED = {
   'Particles & Trails': 'a group heading', 'Colour & Grade': 'a group heading',
   Surfaces: 'a group heading', Figure: 'a group heading',
   'Chain of 2+': 'a structural property of the chain, not a control',
+  // Phase 47 (47.8) — the Lab ships the rows as `Motion` and `Root Motion`, two controls on two attractor types; the chip
+  // names what the preset DOES, the way `Grows` names a curve whose Growth is on.
+  'Fractal in motion': 'the Lab ships `Motion` (Julia) and `Root Motion` (Newton); the chip states the property both give, a fractal that changes shape',
   'Warp first': 'reads `warpFirst`, which ships as a checkbox whose label is a sentence',
   'Symmetry fold': 'reads `symmetryFold`, a numeric control — the chip is the feature being ON at all',
   'No material': 'an invented absence value', 'No palette': 'an invented absence value',

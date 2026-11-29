@@ -4754,5 +4754,35 @@ console.log('\n§MYSTERY — v8 Phase 46: the Mystery Curve entries are m-fold, 
   }
 }
 // ---------------------------------------------------------------------------------------------------
+/*
+ * Phase 53 (`53.3`) — **THE SYSTEMATIC NAMES, AND THE ONES THEY RETIRED** (owner, 2026-11-27): an amount is "X Wobble", a
+ * speed "X Rate" (shown as a period), a duration "X Time"; the curve's own Twist and Stretch are "Copy Twist" / "Copy
+ * Stretch" (they act on the rule's copies — Deformation's Twist wrings the finished figure). §N's rule, for the labels this
+ * phase retired: their return is a regression. Scanned as comment-stripped SOURCE over the two tabs and the tooltip
+ * values, so a prose mention in a code comment (the Phase 34 history keeps the old names) is not a hit.
+ */
+{
+  const strip = (t) => t.replace(/\/\*[\s\S]*?\*\//g, ' ').replace(/(^|[^:])\/\/[^\n]*/g, '$1');
+  const vfx = strip(readFileSync(join(ROOT, 'src/ui/synthesis-lab/tabs/visual-fx.ts'), 'utf8'));
+  const comp = strip(readFileSync(join(ROOT, 'src/ui/synthesis-lab/tabs/composer.ts'), 'utf8'));
+  const tips = strip(readFileSync(join(ROOT, 'src/ui/synthesis-lab/tooltips.ts'), 'utf8'));
+  const RETIRED_LABELS = ['Sway', 'Sway Rate', 'Stretch', 'Stretch Rate', 'Flare', 'Flare Rate', 'Temper', 'Temper Rate',
+    'Cell Breath', 'Scale Breath', 'Breathe Depth', 'Breathe Rate', 'Growth time'];
+  const labelHits = (src) => RETIRED_LABELS.filter((w) => new RegExp(`(Row|tripletRow|ffRow|makeRow|framingRow)\\('${w}'`).test(src));
+  const curveOld = (src) => [/appendCurveTriple\(sec, 'Twist'/, /appendCurveTriple\(sec, 'Stretch'/, /`\$\{label\} size`/, /`\$\{label\} rate`/]
+    .filter((re) => re.test(src)).map(String);
+  const tipWords = (src) => ['Sway', 'Flare', 'Temper', 'Cell Breath', 'Scale Breath'].filter((w) => new RegExp(`\\b${w}\\b`).test(src));
+  const found = [...labelHits(vfx), ...labelHits(comp), ...curveOld(comp), ...tipWords(tips)];
+  chk('53.3: no retired Phase 34 / curve label is back — "X Wobble", "X Rate", "X Time", Copy Twist / Copy Stretch',
+    found.length === 0 && vfx.length > 1000 && comp.length > 1000,
+    found.length ? `still present: ${found.join(', ')}` : `${RETIRED_LABELS.length} retired labels + the curve's old four over two tabs and the tooltip values`);
+  const live = ['Twist Wobble', 'Twist Rate', 'Taper Wobble', 'Bend Wobble', 'Offset Wobble', 'Travel Wobble', 'Grow Wobble',
+    'Sharpness Wobble', 'Cell Wobble', 'Scale Wobble'].filter((w) => !new RegExp(`'${w}'`).test(vfx));
+  chk('...and the systematic labels are live in Visual FX (an empty rename would pass the clause above)', live.length === 0,
+    `missing: [${live}]`);
+  seed('53.3 a retired label put back as a row', labelHits(`${vfx}\nthis.tripletRow('Sway', {`).length,
+    'a label scan that cannot see one re-added row is not a guard');
+}
+// ---------------------------------------------------------------------------------------------------
 console.log(`\n${fail === 0 ? 'PASS' : 'FAIL'}  composercheck: ${pass} passed, ${fail} failed\n`);
 process.exit(fail === 0 ? 0 : 1);

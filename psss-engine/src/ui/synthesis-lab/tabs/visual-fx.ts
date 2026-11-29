@@ -1,5 +1,5 @@
 import type { TabModule } from '../../../exploration/tab-module.ts';
-import type { FigureType, LSystemConfig } from '../../../core/interfaces.ts';
+import type { FigureType, LSystemConfig, LimitSetConfig, FlameConfig } from '../../../core/interfaces.ts';
 import type { ExplorationState, TabId } from '../../../exploration/state.ts';
 import type { RibbonMode } from '../../../renderers/ribbon-renderer.ts';
 import type { RenderMode, WaveConfig } from '../../../core/interfaces.ts';
@@ -90,7 +90,7 @@ import {
 import type { ShapeNoticeKey } from '../field-measure.ts';
 import { FLOW_ARCHETYPES, getFlowArchetype } from '../../../post-processors/flow-archetypes.ts';
 import { IFS_PRESETS, getIfsPreset, defaultIfsParams } from '../../../post-processors/ifs-presets.ts';
-import { getAllPaletteNames } from '../../../presets/palettes.ts';
+import { getAllPaletteNames, isGradientPalette } from '../../../presets/palettes.ts';
 import { PHYSARUM_TRAIL_COLOUR_AUTO, PHYSARUM_TRAIL_COLOUR_PRESET } from '../../../generators/physarum.ts';
 import { sliderMul } from '../../../exploration/slider-mappings.ts';
 import { ROT_STEP, fmtRotationRpm, posToRotation, rotationToPos } from '../../../core/rotation-track.ts';
@@ -124,7 +124,11 @@ import {
 } from '../../../core/fractal-fold.ts';
 // v8 Phase 37 — the strand's bounds are the engine's CLAMP constants, shared rather than typed twice.
 import { STRAND_SPAN_MIN, STRAND_SPAN_MAX, STRAND_ADVANCE_MIN, STRAND_ADVANCE_MAX } from '../../../generators/attractor-strand.ts';
-import type { AttractorStrandSettings } from '../../../generators/lissajous.ts';
+import type { AttractorStrandSettings, JuliaFrameSettings } from '../../../generators/lissajous.ts';
+import { JuliaMap, type EscapeFigureView } from '../julia-map.ts';
+import {
+  findFamily, JULIA_MOTIONS, JULIA_TOURS, JULIA_TOUR_BY_KEY, type JuliaFamily, type JuliaMotion,
+} from '../../../generators/julia-motion.ts';
 
 /**
  * v8 `31.2` (`E112`/`E113`/`E137`) — **the channel drivers' labels, and this record is the half of the
@@ -140,6 +144,17 @@ import type { AttractorStrandSettings } from '../../../generators/lissajous.ts';
  * ⚠️ **The stored words and the shown words are DIFFERENT and only this record may hold the shown ones**
  * — the Reel's rule verbatim: a label persisted, or a stored word printed, is the defect.
  */
+/**
+ * Phase 47 — the Motion row's labels; a TOTAL `Record`, so a new motion mode is a build error here (the stored words
+ * live in `julia-motion.ts`, the shown ones only here).
+ */
+const JULIA_MOTION_LABELS: Record<JuliaMotion, string> = {
+  off: 'Off',
+  loop: 'Loop in its family',
+  circle: 'Circle',
+  tour: 'Tour',
+};
+
 const CHANNEL_DRIVER_LABELS: Record<ChannelDriver, string> = {
   // v8 33.5 — ⚠️ the option is REMOVED from the live list when no escape-time attractor is running
   // (33.D17), so this label is for the two Julia/Mandelbrot cases only. It still belongs in the total
@@ -150,6 +165,12 @@ const CHANNEL_DRIVER_LABELS: Record<ChannelDriver, string> = {
   velocity: 'Speed',
   depth: 'Depth',
   colourPhase: 'Colour cycle',
+  // Phase 47 (`47.D17`) — hidden, like `escape`, unless the figure has the channel or it is the stored value.
+  trap: 'Orbit trap',
+  basin: 'Basin (which root)',
+  // Phase 48 — hidden like the escape drivers unless the figure has the channel or it is the stored value.
+  scale: 'Scale (nesting depth)',
+  flameColour: 'Flame colour',
 };
 
 /*
@@ -785,7 +806,17 @@ const INDEX_SWATCH_CELL = 3;
  * and the round trip is exact at every value in the library (500, 2 500, 5 000, 10 000, 20 000, 40 000).
  */
 export const MIN_PARTICLE_COUNT = 1;
-export const MAX_PARTICLE_COUNT = 50000;
+/**
+ * Phase 48 (owner, 2026-11-25: *"lift the cap to whatever makes sense"*) — the ENGINE's count ceiling and the exact
+ * field's, **200 000**: the silky flame demos need 120 000–150 000 (measured, ~8 ms of CPU a frame). ⚠️ **The SLIDER
+ * keeps its own top, `PARTICLE_TRACK_MAX` = 50 000**, because the cubic track's two guarantees — every multiple of
+ * 100 reachable, no dead keyboard stops at the sparse end — are tied to its maximum and no step satisfies both at
+ * 150 000 or 200 000 (derived from the curve's slope at both ends). Above 50 000 the slider rests at its end and the
+ * exact field shows the real count; a preset may author up to this ceiling.
+ */
+export const MAX_PARTICLE_COUNT = 200000;
+/** The slider track's top (the cubic curve below is designed for it) — see `MAX_PARTICLE_COUNT`. */
+export const PARTICLE_TRACK_MAX = 50000;
 
 /**
  * Trail Decay's upper bound, and the ENGINE's clamp — `main.ts`'s `setDecayFactor` imports this rather than
@@ -822,8 +853,8 @@ export const PARTICLE_STEP = 0.0005;
 
 export function particleCountToPos(count: number): number {
   const c = Number.isFinite(count) ? count : MIN_PARTICLE_COUNT;
-  const clamped = Math.max(MIN_PARTICLE_COUNT, Math.min(MAX_PARTICLE_COUNT, c));
-  const norm = (clamped - MIN_PARTICLE_COUNT) / (MAX_PARTICLE_COUNT - MIN_PARTICLE_COUNT);
+  const clamped = Math.max(MIN_PARTICLE_COUNT, Math.min(PARTICLE_TRACK_MAX, c));
+  const norm = (clamped - MIN_PARTICLE_COUNT) / (PARTICLE_TRACK_MAX - MIN_PARTICLE_COUNT);
   return Math.pow(norm, 1 / PARTICLE_CURVE);
 }
 
@@ -844,12 +875,12 @@ export function particleCountToPos(count: number): number {
  */
 function snapParticleCount(count: number): number {
   if (count < PARTICLE_SNAP) return count;
-  return Math.min(MAX_PARTICLE_COUNT, Math.round(count / PARTICLE_SNAP) * PARTICLE_SNAP);
+  return Math.min(PARTICLE_TRACK_MAX, Math.round(count / PARTICLE_SNAP) * PARTICLE_SNAP);
 }
 
 export function posToParticleCount(pos: number): number {
   const p = Math.max(0, Math.min(1, Number.isFinite(pos) ? pos : 0));
-  const raw = Math.round(MIN_PARTICLE_COUNT + (MAX_PARTICLE_COUNT - MIN_PARTICLE_COUNT) * Math.pow(p, PARTICLE_CURVE));
+  const raw = Math.round(MIN_PARTICLE_COUNT + (PARTICLE_TRACK_MAX - MIN_PARTICLE_COUNT) * Math.pow(p, PARTICLE_CURVE));
   return snapParticleCount(raw);
 }
 
@@ -1084,6 +1115,19 @@ export interface VisualFxControls {
   setTaper(axis: 0 | 1 | 2, v: number): void;
   getBend(): [number, number, number];
   setBend(axis: 0 | 1 | 2, v: number): void;
+  /** Phase 53 (`53.1`) — the Barr operators' breathing (Wobble = depth, Rate), per axis. */
+  getTwistDepth(): [number, number, number];
+  setTwistDepth(axis: 0 | 1 | 2, v: number): void;
+  getTwistRate(): [number, number, number];
+  setTwistRate(axis: 0 | 1 | 2, v: number): void;
+  getTaperDepth(): [number, number, number];
+  setTaperDepth(axis: 0 | 1 | 2, v: number): void;
+  getTaperRate(): [number, number, number];
+  setTaperRate(axis: 0 | 1 | 2, v: number): void;
+  getBendDepth(): [number, number, number];
+  setBendDepth(axis: 0 | 1 | 2, v: number): void;
+  getBendRate(): [number, number, number];
+  setBendRate(axis: 0 | 1 | 2, v: number): void;
   // v8 33.2/33.3 — the wave basis and the secular sweep. ⚠️ NEITHER is a deformation: `sharpness` changes
   // the basis FUNCTION and `travel` adds a term to the sum, where every operator above maps a position.
   // `facetcheck` §B records both decisions, and `34.2`'s `offset` and `34.3`'s `grow` join them there.
@@ -1169,6 +1213,16 @@ export interface VisualFxControls {
    * still renders as rays. **Re-adding a control means re-adding this pair, not reviving the engine.**
    */
   escapeFieldLive(): boolean;
+  /** Phase 47 — does the live figure have this field channel (the generator's own answer, never re-derived)? */
+  attractorFieldAvailable(ch: 'escape' | 'trap' | 'basin' | 'branch' | 'angle'): boolean;
+  /**
+   * Phase 47 — the escape-time figure's settings (the engine's CLAMPED state) and their setter. `live`: a map drag —
+   * handed to the engine without a preset write; the release writes once.
+   */
+  getJulia(): JuliaFrameSettings;
+  setJulia(patch: Partial<JuliaFrameSettings>, live?: boolean): void;
+  /** Phase 47 — the live escape-time figure for the map and the row gates (`null`: none is drawn). */
+  getEscapeFigure(): EscapeFigureView | null;
   // v8 32.7 (E133) — the 3D inversion, all three fields at once (the three are meaningless apart).
   getInversion(): { amount: number; radius: number };
   setInversion(amount: number, radius: number): void;
@@ -1273,6 +1327,14 @@ export interface VisualFxControls {
   setFigureType(type: FigureType): void;
   getLSystem(): LSystemConfig | null;
   setLSystem(config: LSystemConfig | null): void;
+  /** Phase 48 — the iterated-map blocks (copies; the setter writes the preset and the engine), and their readouts. */
+  getLimitSet(): LimitSetConfig | null;
+  setLimitSet(config: LimitSetConfig | null): void;
+  getFlame(): FlameConfig | null;
+  setFlame(config: FlameConfig | null): void;
+  getLimitSetWordCount(): number;
+  getLimitSetMu(): [number, number] | null;
+  figureFieldAvailable(ch: 'word' | 'scale' | 'flameColour'): boolean;
   /**
    * `generators.waveSpeed` — how fast the figure's modulators sweep. ⚠️ **NOT `WaveConfig.speed`**, which is
    * required by the type, interpolated by the Mixer, and read by nothing (invariant 13 if it were exposed).
@@ -1766,7 +1828,16 @@ type CheckControl = CheckSpec & { kind: 'check'; el: HTMLInputElement | null };
 type SelectControl = SelectSpec & { kind: 'select'; el: HTMLSelectElement | null };
 type RgbControl = RgbSpec & { kind: 'rgb'; els: (HTMLInputElement | null)[] };
 type TripletControl = TripletSpec & { kind: 'triplet'; els: (HTMLInputElement | null)[]; labels: (HTMLElement | null)[] };
-type ControlEntry = SliderControl | CheckControl | SelectControl | RgbControl | TripletControl;
+/** Phase 47 — a number field descriptor (`numberField`): registered and synced like every other control. */
+interface NumberSpec {
+  key: string;
+  step: number;
+  get(): number;
+  set(v: number): void;
+  title?: string;
+}
+type NumberControl = NumberSpec & { kind: 'number'; el: HTMLInputElement | null };
+type ControlEntry = SliderControl | CheckControl | SelectControl | RgbControl | TripletControl | NumberControl;
 
 function sliderFmt(c: SliderControl): (v: number) => string {
   return c.fmt ?? ((v: number) => v.toFixed(c.decimals ?? 2));
@@ -1861,6 +1932,8 @@ export class VisualFxTab implements TabModule {
   private sym3dMirrorsRow: HTMLElement | null = null;
   private sym3dNote: HTMLElement | null = null;
   private sym3dAnchorSelect: HTMLSelectElement | null = null;
+  /** Phase 53 — on a curve figure: the Composer has its own Copy Twist / Copy Stretch (a different operator). */
+  private copyTwistNote: HTMLElement | null = null;
   /**
    * v8 `34.D9` — the Z depth precondition under the `Offset` row. **The ONE inline string this phase adds**,
    * because a precondition is the single exception to *every `title` comes from `tooltips.ts`*.
@@ -2009,6 +2082,8 @@ export class VisualFxTab implements TabModule {
     this.unsubscribeExternal = null;
     // One statement in place of 80 `this.x = null;` lines — see the descriptor-table note above.
     this.controlList = [];
+    this.juliaMap?.dispose();   // Phase 47 — its frame loop
+    this.juliaMap = null;
     this.container = null;
     this.customizePanel = null;
     this.forceFieldSection = null;
@@ -2035,6 +2110,7 @@ export class VisualFxTab implements TabModule {
     this.sym3dMirrorsRow = null;
     this.sym3dNote = null;
     this.sym3dAnchorSelect = null;
+    this.copyTwistNote = null;
     this.zDepthNote = null;
     this.gateBySelect = null;
     this.gateAmountRow = null;
@@ -2123,6 +2199,10 @@ export class VisualFxTab implements TabModule {
         c.els.forEach((el, i) => { if (el) el.value = String(v[i]); });
         return;
       }
+      case 'number':
+        // Phase 47 — never while it has focus: it would eat the typing.
+        if (c.el && document.activeElement !== c.el) c.el.value = String(c.get());
+        return;
       case 'triplet': {
         // Both halves, on every sync. A control that moves its handle but not its readout is the
         // "built but not synced" class this registry exists to make impossible — Ribbon Width and Neon
@@ -2647,6 +2727,7 @@ export class VisualFxTab implements TabModule {
       show(this.sym3dOnRow, solid);
       show(this.sym3dMirrorsRow, s3.local > 1);
       if (this.sym3dAnchorSelect) this.sym3dAnchorSelect.disabled = this.controls.getFigureType() !== 'lsystem';
+      show(this.copyTwistNote, this.controls.getFigureType() === 'lsystem');
       if (this.sym3dNote && on) {
         const places = sym3dPositions(s3).length;
         const copies = this.controls.getSym3dCopies();
@@ -2678,6 +2759,7 @@ export class VisualFxTab implements TabModule {
       const attractorOn = this.controls.getAttractorIndex() >= 0;
       for (const r of this.strandRows) show(r, stNow.layout === 'strand');
       show(this.strandTypeNote, stNow.layout === 'strand' && attractorOn && !this.controls.strandCapable());
+      this.syncJuliaRows();   // Phase 47
     }
     // v8 31.4 — the three angles are provably inert at extent 0 (the stage is skipped), so the row is
     // hidden there rather than shown dead. ⚠️ `display: none` stops a row being SEEN, not working: the
@@ -2805,6 +2887,13 @@ export class VisualFxTab implements TabModule {
     const el = this.container!;
     el.innerHTML = '';
     this.controlList = [];
+    // Phase 47 — the row lists are rebuilt with the section (a stale entry would gate a detached row).
+    this.juliaMap?.dispose();
+    this.juliaMap = null;
+    this.juliaMotionRows = [];
+    this.newtonRows = [];
+    this.trapRows = [];
+    this.juliaConstRows = [];
 
     const desc = document.createElement('p');
     desc.className = 'sl-tab-desc';
@@ -2995,7 +3084,7 @@ export class VisualFxTab implements TabModule {
      * v8 `34.4` — `Stretch`, the breathing of `Travel`, **per axis (`34.D11`)**, filed immediately after it
      * so the shipped operator keeps its breathing beside it rather than across an unrelated row.
      */
-    tgt.appendChild(this.tripletRow('Stretch', {
+    tgt.appendChild(this.tripletRow('Travel Wobble', {
       key: 'travelDepth', min: -TRAVEL_DEPTH_MAX, max: TRAVEL_DEPTH_MAX, step: TRAVEL_STEP,
       captions: ['X', 'Y', 'Z'],
       get: () => this.controls.getTravelDepth(),
@@ -3003,7 +3092,7 @@ export class VisualFxTab implements TabModule {
       fmt: (d, axis) => fmtDepth(d, 'half-extent',
         Math.abs(this.controls.getTravel()[axis]) + Math.abs(d) > TRAVEL_MAX),
     }));
-    tgt.appendChild(this.tripletRow('Stretch Rate', {
+    tgt.appendChild(this.tripletRow('Travel Rate', {
       key: 'travelRate', min: 0, max: 1, step: OP_RATE_STEP,
       captions: ['X', 'Y', 'Z'],
       get: () => this.controls.getTravelRate(),
@@ -3059,7 +3148,7 @@ export class VisualFxTab implements TabModule {
     zNote.style.cssText = 'margin:2px 0 0 4px;font-size:10px;color:#888;display:none;';
     this.zDepthNote = zNote;
     tgt.appendChild(zNote);
-    tgt.appendChild(this.tripletRow('Sway', {
+    tgt.appendChild(this.tripletRow('Offset Wobble', {
       key: 'offsetDepth', min: -OFFSET_DEPTH_MAX, max: OFFSET_DEPTH_MAX, step: OFFSET_STEP,
       captions: ['X', 'Y', 'Z'],
       get: () => this.controls.getOffsetDepth(),
@@ -3067,7 +3156,7 @@ export class VisualFxTab implements TabModule {
       fmt: (d, axis) => fmtDepth(d, 'half-extent',
         Math.abs(this.controls.getOffset()[axis]) + Math.abs(d) > OFFSET_MAX),
     }));
-    tgt.appendChild(this.tripletRow('Sway Rate', {
+    tgt.appendChild(this.tripletRow('Offset Rate', {
       key: 'offsetRate', min: 0, max: 1, step: OP_RATE_STEP,
       captions: ['X', 'Y', 'Z'],
       get: () => this.controls.getOffsetRate(),
@@ -3149,14 +3238,14 @@ export class VisualFxTab implements TabModule {
      * `SHARPNESS_DEPTH_MAX`. The clipped test reads all THREE levels, because one depth drives all three and
      * the swing can hit a bound on one level while clearing it on the others.
      */
-    tgt.appendChild(this.makeRow('Temper', this.slider({
+    tgt.appendChild(this.makeRow('Sharpness Wobble', this.slider({
       key: 'sharpnessDepth', min: -SHARPNESS_DEPTH_MAX, max: SHARPNESS_DEPTH_MAX, step: SHARPNESS_STEP,
       get: () => this.controls.getSharpnessDepth(),
       set: v => this.controls.setSharpnessBreath(v, this.controls.getSharpnessRate()),
       fmt: d => fmtDepth(d, 'blend', this.controls.getSharpnessLevels()
         .some(L => L - Math.abs(d) < 0 || L + Math.abs(d) > SHARPNESS_MAX)),
     })));
-    tgt.appendChild(this.makeRow('Temper Rate', this.slider({
+    tgt.appendChild(this.makeRow('Sharpness Rate', this.slider({
       key: 'sharpnessRate', min: 0, max: 1, step: OP_RATE_STEP,
       get: () => this.controls.getSharpnessRate(),
       set: v => this.controls.setSharpnessBreath(this.controls.getSharpnessDepth(), v),
@@ -3183,7 +3272,7 @@ export class VisualFxTab implements TabModule {
       set: (axis, v) => this.controls.setGrow(axis, v),
       fmt: fmtGrow,
     }));
-    tgt.appendChild(this.tripletRow('Flare', {
+    tgt.appendChild(this.tripletRow('Grow Wobble', {
       key: 'growDepth', min: -GROW_DEPTH_MAX, max: GROW_DEPTH_MAX, step: GROW_STEP,
       captions: ['X', 'Y', 'Z'],
       get: () => this.controls.getGrowDepth(),
@@ -3193,7 +3282,7 @@ export class VisualFxTab implements TabModule {
         return b + Math.abs(d) > GROW_MAX || b - Math.abs(d) < GROW_FLOOR;
       })()),
     }));
-    tgt.appendChild(this.tripletRow('Flare Rate', {
+    tgt.appendChild(this.tripletRow('Grow Rate', {
       key: 'growRate', min: 0, max: 1, step: OP_RATE_STEP,
       captions: ['X', 'Y', 'Z'],
       get: () => this.controls.getGrowRate(),
@@ -3343,6 +3432,21 @@ export class VisualFxTab implements TabModule {
       set: (axis, v) => this.controls.setTwist(axis, v),
       fmt: fmtTwistTurns,
     }));
+    // Phase 53 (`53.1`) — Twist BREATHES, per axis, by Phase 34's law (the resolved value clamped to TWIST_MAX_TURNS)
+    tgt.appendChild(this.tripletRow('Twist Wobble', {
+      key: 'twistDepth', min: -TWIST_MAX_TURNS, max: TWIST_MAX_TURNS, step: TWIST_STEP,
+      captions: ['X', 'Y', 'Z'],
+      get: () => this.controls.getTwistDepth(),
+      set: (axis, v) => this.controls.setTwistDepth(axis, v),
+      fmt: (d, axis) => fmtDepth(d, 'turns', Math.abs(this.controls.getTwist()[axis]) + Math.abs(d) > TWIST_MAX_TURNS),
+    }));
+    tgt.appendChild(this.tripletRow('Twist Rate', {
+      key: 'twistRate', min: 0, max: 1, step: OP_RATE_STEP,
+      captions: ['X', 'Y', 'Z'],
+      get: () => this.controls.getTwistRate(),
+      set: (axis, v) => this.controls.setTwistRate(axis, v),
+      toPos: OP_RATE_TRACK.toPos, fromPos: OP_RATE_TRACK.fromPos, fmt: r => this.fmtOpRate(r),
+    }));
 
     /*
      * v8 `32.1`/`32.2` (`E129b`) — **BARR TAPER AND BEND, two `tripletRow`s matching `Twist` above.**
@@ -3362,6 +3466,14 @@ export class VisualFxTab implements TabModule {
      * range `min` is cosmetic and a clamp is not, and here the clamp is what stops the determinant
      * reaching zero.
      */
+    // Phase 53 (`53.2`) — the pointer, not a mirror: one value has one editor (`53.D3`)
+    const ctNote = document.createElement('div');
+    ctNote.className = 'sl-vfx-note';
+    ctNote.style.cssText = 'margin:2px 0 6px 4px;font-size:10px;color:#888;';
+    ctNote.textContent = 'This curve also has Copy Twist and Copy Stretch in the Composer: they turn and lengthen '
+      + 'the curve\u2019s own copies, while Twist here wrings the finished figure.';
+    this.copyTwistNote = ctNote;
+    tgt.appendChild(ctNote);
     tgt.appendChild(this.tripletRow('Taper', {
       key: 'taper', min: -TAPER_MAX, max: TAPER_MAX, step: TAPER_STEP,
       captions: ['X', 'Y', 'Z'],
@@ -3369,12 +3481,42 @@ export class VisualFxTab implements TabModule {
       set: (axis, v) => { this.controls.setTaper(axis, v); this.syncVisibility(); },
       fmt: fmtTaper,
     }));
+    // Phase 53 (`53.1`) — Taper BREATHES; its resolved value stays inside TAPER_MAX (the determinant floor)
+    tgt.appendChild(this.tripletRow('Taper Wobble', {
+      key: 'taperDepth', min: -TAPER_MAX, max: TAPER_MAX, step: TAPER_STEP,
+      captions: ['X', 'Y', 'Z'],
+      get: () => this.controls.getTaperDepth(),
+      set: (axis, v) => { this.controls.setTaperDepth(axis, v); this.syncVisibility(); },
+      fmt: (d, axis) => fmtDepth(d, '', Math.abs(this.controls.getTaper()[axis]) + Math.abs(d) > TAPER_MAX),
+    }));
+    tgt.appendChild(this.tripletRow('Taper Rate', {
+      key: 'taperRate', min: 0, max: 1, step: OP_RATE_STEP,
+      captions: ['X', 'Y', 'Z'],
+      get: () => this.controls.getTaperRate(),
+      set: (axis, v) => this.controls.setTaperRate(axis, v),
+      toPos: OP_RATE_TRACK.toPos, fromPos: OP_RATE_TRACK.fromPos, fmt: r => this.fmtOpRate(r),
+    }));
     tgt.appendChild(this.tripletRow('Bend', {
       key: 'bend', min: -BEND_MAX_RATE, max: BEND_MAX_RATE, step: TAPER_STEP,
       captions: ['X', 'Y', 'Z'],
       get: () => this.controls.getBend(),
       set: (axis, v) => { this.controls.setBend(axis, v); this.syncVisibility(); },
       fmt: fmtBend,
+    }));
+    // Phase 53 (`53.1`) — Bend BREATHES; its resolved value stays inside BEND_MAX_RATE (the eversion margin)
+    tgt.appendChild(this.tripletRow('Bend Wobble', {
+      key: 'bendDepth', min: -BEND_MAX_RATE, max: BEND_MAX_RATE, step: TAPER_STEP,
+      captions: ['X', 'Y', 'Z'],
+      get: () => this.controls.getBendDepth(),
+      set: (axis, v) => { this.controls.setBendDepth(axis, v); this.syncVisibility(); },
+      fmt: (d, axis) => fmtDepth(d, '', Math.abs(this.controls.getBend()[axis]) + Math.abs(d) > BEND_MAX_RATE),
+    }));
+    tgt.appendChild(this.tripletRow('Bend Rate', {
+      key: 'bendRate', min: 0, max: 1, step: OP_RATE_STEP,
+      captions: ['X', 'Y', 'Z'],
+      get: () => this.controls.getBendRate(),
+      set: (axis, v) => this.controls.setBendRate(axis, v),
+      toPos: OP_RATE_TRACK.toPos, fromPos: OP_RATE_TRACK.fromPos, fmt: r => this.fmtOpRate(r),
     }));
 
     /**
@@ -3502,7 +3644,7 @@ export class VisualFxTab implements TabModule {
       this.fractalFoldZeroNote = note;
       tgt.appendChild(note);
     }
-    ffRow('Cell Breath', this.slider({
+    ffRow('Cell Wobble', this.slider({
       key: 'fractalFoldLimitDepth', min: -FRACTAL_FOLD_LIMIT_DEPTH_MAX, max: FRACTAL_FOLD_LIMIT_DEPTH_MAX,
       step: FRACTAL_FOLD_LIMIT_STEP, rereadAfterSet: true,
       get: () => ff().limitDepth,
@@ -3517,7 +3659,7 @@ export class VisualFxTab implements TabModule {
       toPos: OP_RATE_TRACK.toPos, fromPos: OP_RATE_TRACK.fromPos, fmt: r => this.fmtOpRate(r),
       wideLabel: true,
     }));
-    ffRow('Scale Breath', this.slider({
+    ffRow('Scale Wobble', this.slider({
       key: 'fractalFoldScaleDepth', min: -FRACTAL_FOLD_SCALE_DEPTH_MAX, max: FRACTAL_FOLD_SCALE_DEPTH_MAX,
       step: FRACTAL_FOLD_SCALE_STEP, rereadAfterSet: true,
       get: () => ff().scaleDepth,
@@ -3720,11 +3862,26 @@ export class VisualFxTab implements TabModule {
       get: () => String(this.controls.getAttractorIndex()),
       set: v => this.controls.setAttractorIndex(parseInt(v, 10)),
     })));
-    tgt.appendChild(this.makeRow('Blend', this.slider({
+    /*
+     * The attractor Blend, with an EXACT field beside the slider (owner, 2026-11-22): the slider's 0.05 steps jump from
+     * 0.95 to 1.0, and the interesting range is right there — at 1.0 the attractor replaces the figure and fades every
+     * Translation Map layer except Fluid Feedback to nothing (`transMapFractalFade`), while 0.97 keeps 3 % of both.
+     * The `particleCount` row's pattern: the slider's own readout hidden, the field shows the value; each control
+     * re-syncs the other. The field shows the value ROUNDED to 3 decimals (a 0.05-step slider position carries float
+     * noise), and its setter clamps to 0–1.
+     */
+    const blendWrap = this.slider({
       key: 'attractorBlend', min: 0, max: 1, step: 0.05,
       get: () => this.controls.getAttractorBlend(),
-      set: v => this.controls.setAttractorBlend(v),
-    })));
+      set: v => { this.controls.setAttractorBlend(v); this.syncKey('attractorBlendExact'); },
+    });
+    blendWrap.classList.add('sl-vfx-slider-wrap--count');
+    blendWrap.appendChild(this.numberField({
+      key: 'attractorBlendExact', step: 0.01,
+      get: () => Math.round(this.controls.getAttractorBlend() * 1000) / 1000,
+      set: v => { this.controls.setAttractorBlend(Math.max(0, Math.min(1, v))); this.syncKey('attractorBlend'); },
+    }));
+    tgt.appendChild(this.makeRow('Blend', blendWrap));
     /*
      * v8 Phase 37 — **the attractor LAYOUT and the strand**, below `Preset` and `Blend` (`37.6`) so the attractor
      * source rows stay together. `Layout` is the gate and always visible; the four strand rows hide on `Cloud`.
@@ -3738,9 +3895,21 @@ export class VisualFxTab implements TabModule {
      */
     tgt.appendChild(this.makeRow('Layout', this.select({
       key: 'attractorLayout',
-      options: [['cloud', 'Cloud'], ['strand', 'Strand']],
+      options: [['cloud', 'Cloud'], ['strand', 'Strand'], ['onset', 'On the set']],
+      // Phase 47 — On the set is a JULIA layout and Strand an ODE one; Mandelbrot and Newton offer Cloud alone. The
+      // stored value is always listed (never conceal what the preset carries — the notes below say why it is inert).
+      dynamicOptions: () => {
+        const t = this.controls.getEscapeFigure()?.type;
+        const cur = this.controls.getAttractorStrand().layout;
+        const all: [string, string][] = [['cloud', 'Cloud'], ['strand', 'Strand'], ['onset', 'On the set']];
+        return all.filter(([v]) => v === 'cloud' || v === cur
+          || (v === 'onset' && t === 'julia') || (v === 'strand' && t === undefined));
+      },
       get: () => this.controls.getAttractorStrand().layout,
-      set: v => { this.controls.setAttractorStrand({ layout: v === 'strand' ? 'strand' : 'cloud' }); this.syncVisibility(); },
+      set: v => {
+        this.controls.setAttractorStrand({ layout: v === 'strand' ? 'strand' : v === 'onset' ? 'onset' : 'cloud' });
+        this.syncVisibility();
+      },
     })));
     {
       // One literal, set ONCE, `display` toggled (`tipcheck`'s inline-copy scan cannot see a ternary).
@@ -3796,6 +3965,183 @@ export class VisualFxTab implements TabModule {
       toPos: OP_RATE_TRACK.toPos, fromPos: OP_RATE_TRACK.fromPos, fmt: r => this.fmtOpRate(r),
       wideLabel: true,
     }));
+
+    /*
+     * Phase 47 (`47.7`) — **the escape-time figure**: the Julia map with its number fields and readout, Motion and its
+     * rows (Julia), Root Motion (Newton). ⚠️ Rows that do not apply are HIDDEN; a row that applies but cannot act says
+     * why on the row (invariant 25) — Loop on a constant in no family, the map's drag during a Tour, the read-only
+     * window on a Mandelbrot preset. Every value read back from the engine (`getJulia()` returns the CLAMPED state).
+     */
+    const jm = () => this.controls.getJulia();
+    const baseC = (): [number, number] => {
+      const t = this.controls.getEscapeFigure()?.tableC ?? [0, 0];
+      const j = jm();
+      return [j.juliaRe ?? t[0], j.juliaIm ?? t[1]];
+    };
+    {
+      const box = document.createElement('div');
+      box.className = 'sl-vfx-customize-panel';
+      box.appendChild(this.subTitle('Julia Map'));
+      const map = new JuliaMap({
+        getEscapeFigure: () => this.controls.getEscapeFigure(),
+        getMotion: () => this.controls.getJulia(),
+        setConstant: (re, im, live) => {
+          this.controls.setJulia({ juliaRe: re, juliaIm: im }, live);
+          this.syncKey('attractorJuliaRe');
+          this.syncKey('attractorJuliaIm');
+          this.syncJuliaReadout();
+        },
+        // While the constant MOVES the readout follows it frame by frame; with Motion Off nothing changes per frame.
+        onFrame: () => { if (this.controls.getJulia().motion !== 'off') this.syncJuliaReadout(); },
+      });
+      this.juliaMap = map;
+      box.appendChild(map.element);
+      const reRow = this.makeRow('Re', this.numberField({
+        key: 'attractorJuliaRe', step: 0.0001,
+        get: () => baseC()[0],
+        set: v => { this.controls.setJulia({ juliaRe: v, juliaIm: baseC()[1] }); this.syncJuliaReadout(); },
+      }));
+      const imRow = this.makeRow('Im', this.numberField({
+        key: 'attractorJuliaIm', step: 0.0001,
+        get: () => baseC()[1],
+        set: v => { this.controls.setJulia({ juliaRe: baseC()[0], juliaIm: v }); this.syncJuliaReadout(); },
+      }));
+      box.appendChild(reRow);
+      box.appendChild(imRow);
+      this.juliaConstRows = [reRow, imRow];
+      const btns = document.createElement('div');
+      btns.className = 'sl-vfx-row';
+      const resetView = document.createElement('button');
+      resetView.className = 'sl-btn sl-btn-sm';
+      resetView.textContent = 'Reset View';
+      resetView.title = 'Show the whole Mandelbrot set again (the zoom is a view only and is never saved).';
+      resetView.setAttribute('aria-label', 'Reset map view');
+      resetView.addEventListener('click', () => map.resetView());
+      const presetC = document.createElement('button');
+      presetC.className = 'sl-btn sl-btn-sm';
+      presetC.style.marginLeft = '6px';
+      presetC.textContent = 'Preset’s Constant';
+      presetC.title = 'Return to the constant this attractor preset was made with.';
+      presetC.setAttribute('aria-label', 'Restore the preset’s constant');
+      presetC.addEventListener('click', () => {
+        this.controls.setJulia({ juliaRe: null, juliaIm: null });
+        this.syncKey('attractorJuliaRe');
+        this.syncKey('attractorJuliaIm');
+        this.syncJuliaReadout();
+      });
+      btns.appendChild(resetView);
+      btns.appendChild(presetC);
+      box.appendChild(btns);
+      this.juliaPresetCButton = presetC;
+      // The readout: ONE element, its text set from the live state in `syncJuliaReadout()` (a computed string — the
+      // constant and its family — so it is not inline copy). The three precondition notes are literals, set once,
+      // `display` toggled (`tipcheck` §I).
+      const readout = document.createElement('p');
+      readout.className = 'sl-tab-desc';
+      readout.setAttribute('aria-label', 'Julia constant readout');
+      this.juliaReadout = readout;
+      box.appendChild(readout);
+      const tourNote = document.createElement('p');
+      tourNote.className = 'sl-tab-desc';
+      tourNote.textContent = 'The tour moves the constant, so the map shows its path and does not take clicks.';
+      this.juliaTourNote = tourNote;
+      box.appendChild(tourNote);
+      const winNote = document.createElement('p');
+      winNote.className = 'sl-tab-desc';
+      winNote.textContent = 'The rectangle is this Mandelbrot preset’s view window; the map is read-only here.';
+      this.juliaWindowNote = winNote;
+      box.appendChild(winNote);
+      this.juliaPanel = box;
+      tgt.appendChild(box);
+    }
+    const jRow = (label: string, el: HTMLElement, when: (m: JuliaMotion) => boolean): HTMLElement => {
+      const r = this.makeRow(label, el);
+      this.juliaMotionRows.push({ row: r, when });
+      tgt.appendChild(r);
+      return r;
+    };
+    jRow('Motion', this.select({
+      key: 'attractorMotion',
+      options: JULIA_MOTIONS.map(m => [m, JULIA_MOTION_LABELS[m]] as [string, string]),
+      // Loop is offered only where the constant lies in a family — or where it is the stored value (never conceal
+      // what the preset carries; the note below then says why it does not move).
+      dynamicOptions: () => JULIA_MOTIONS
+        .filter(m => m !== 'loop' || this.juliaFamily() !== null || jm().motion === 'loop')
+        .map(m => [m, JULIA_MOTION_LABELS[m]] as [string, string]),
+      get: () => jm().motion,
+      set: v => {
+        const found = JULIA_MOTIONS.find(m => m === v);
+        if (found) this.controls.setJulia({ motion: found });
+        this.syncVisibility();
+      },
+    }), () => true);
+    {
+      const note = document.createElement('p');
+      note.className = 'sl-tab-desc';
+      note.textContent = 'This constant lies in no family within period 4, so Loop cannot move it. Use Circle or a Tour.';
+      this.juliaNoFamilyNote = note;
+      tgt.appendChild(note);
+    }
+    jRow('Loop Time', this.slider({
+      key: 'attractorLoopTime', min: 4, max: 600, step: 1, decimals: 0, rereadAfterSet: true,
+      get: () => jm().loopTime,
+      set: v => { this.controls.setJulia({ loopTime: v }); this.syncJuliaReadout(); },
+      fmt: v => `${v.toFixed(0)} s`,
+    }), m => m === 'loop' || m === 'circle');
+    jRow('Edge', this.slider({
+      key: 'attractorEdge', min: 0, max: 0.984375, step: 0.0078125, decimals: 2, rereadAfterSet: true,
+      get: () => jm().edge,
+      set: v => this.controls.setJulia({ edge: v }),
+    }), m => m === 'loop');
+    jRow('Edge Breath', this.slider({
+      key: 'attractorEdgeDepth', min: 0, max: 0.5, step: 0.0078125, rereadAfterSet: true,
+      get: () => jm().edgeDepth,
+      set: v => this.controls.setJulia({ edgeDepth: v }),
+      fmt: v => (v === 0 ? 'Off' : `±${v.toFixed(2)}`),
+    }), m => m === 'loop');
+    jRow('Edge Rate', this.slider({
+      key: 'attractorEdgeRate', min: 4, max: 600, step: 1, decimals: 0, rereadAfterSet: true,
+      get: () => jm().edgeRate,
+      set: v => this.controls.setJulia({ edgeRate: v }),
+      fmt: v => `${v.toFixed(0)} s`,
+    }), m => m === 'loop');
+    jRow('Circle Radius', this.slider({
+      key: 'attractorCircleRadius', min: 0.0009765625, max: 0.5, step: 0.0009765625, decimals: 3, rereadAfterSet: true,
+      get: () => jm().circleRadius,
+      set: v => this.controls.setJulia({ circleRadius: v }),
+    }), m => m === 'circle');
+    jRow('Tour', this.select({
+      key: 'attractorTour',
+      options: JULIA_TOURS.map(t => [t.key, t.label] as [string, string]),
+      get: () => jm().tour,
+      set: v => { if (JULIA_TOUR_BY_KEY[v]) this.controls.setJulia({ tour: v }); this.syncJuliaReadout(); },
+    }), m => m === 'tour');
+    jRow('Tour Time', this.slider({
+      key: 'attractorTourTime', min: 10, max: 900, step: 1, decimals: 0, rereadAfterSet: true,
+      get: () => jm().tourTime,
+      set: v => { this.controls.setJulia({ tourTime: v }); this.syncJuliaReadout(); },
+      fmt: v => `${v.toFixed(0)} s`,
+    }), m => m === 'tour');
+    {
+      const r1 = this.makeRow('Root Motion', this.select({
+        key: 'attractorRootMotion',
+        options: [['off', 'Off'], ['rotate', 'Rotate'], ['breathe', 'Breathe']],
+        get: () => jm().rootMotion,
+        set: v => {
+          this.controls.setJulia({ rootMotion: v === 'rotate' || v === 'breathe' ? v : 'off' });
+          this.syncVisibility();
+        },
+      }));
+      const r2 = this.makeRow('Root Speed', this.slider({
+        key: 'attractorRootSpeed', min: 4, max: 240, step: 1, decimals: 0, rereadAfterSet: true,
+        get: () => jm().rootSpeed,
+        set: v => this.controls.setJulia({ rootSpeed: v }),
+        fmt: v => `${v.toFixed(0)} s`,
+      }));
+      tgt.appendChild(r1);
+      tgt.appendChild(r2);
+      this.newtonRows = [r1, r2];
+    }
     /*
      * ⚠️⚠️ **THE ATTRACTOR `Flow` ROW WAS REMOVED FROM THIS TAB ON 2026-11-01 (owner) AND THE ENGINE PATH
      * WAS DELIBERATELY KEPT.** The row offered `33.4`'s two escape-field flows — *Contours (around the
@@ -3862,6 +4208,13 @@ export class VisualFxTab implements TabModule {
         .filter(d => d !== 'escape'
           || this.controls.escapeFieldLive()
           || this.controls.getChannels().driver === 'escape')
+        // Phase 47 — the same rule for the two new drivers, on the generator's own availability answer.
+        .filter(d => (d !== 'trap' && d !== 'basin')
+          || this.controls.attractorFieldAvailable(d)
+          || this.controls.getChannels().driver === d)
+        .filter(d => (d !== 'scale' && d !== 'flameColour')
+          || this.controls.figureFieldAvailable(d)
+          || this.controls.getChannels().driver === d)
         .map(d => [d, CHANNEL_DRIVER_LABELS[d]] as [string, string]),
       get: () => this.controls.getChannels().driver,
       // ⚠️ VALIDATED against the enumeration rather than cast. A cast here is the precise shape that let
@@ -5017,6 +5370,7 @@ export class VisualFxTab implements TabModule {
     section.appendChild(this.makeRow('Map', this.select({
       key: 'overlayPaletteMapping',
       options: PALETTE_MAPPING_ORDER.map(m => [m, PALETTE_MAPPING_LABELS[m]] as [string, string]),
+      dynamicOptions: () => this.paletteMappingOptions(),   // Phase 47 — the field mappings where they have data
       // The resolved mapping, for the `Palette` row's reason. It is always one of the seven: the resolver
       // falls back to the look's mapping and then to `'depth'`, so there is no empty state to show.
       get: () => this.controls.getPaletteSelection().mapping,
@@ -5026,6 +5380,43 @@ export class VisualFxTab implements TabModule {
       },
     })));
 
+    // Phase 47 (`47.6`) — the orbit trap, shown only under its mapping: a POINT for `trapPoint`, an AXIS for `trapAxis`.
+    {
+      const jt = () => this.controls.getJulia();
+      const re = this.makeRow('Trap Re', this.numberField({
+        key: 'paletteTrapRe', step: 0.01, get: () => jt().trapRe, set: v => this.controls.setJulia({ trapRe: v }),
+      }));
+      const im = this.makeRow('Trap Im', this.numberField({
+        key: 'paletteTrapIm', step: 0.01, get: () => jt().trapIm, set: v => this.controls.setJulia({ trapIm: v }),
+      }));
+      const axis = this.makeRow('Trap Axis', this.select({
+        key: 'paletteTrapAxis',
+        options: [['horizontal', 'Horizontal'], ['vertical', 'Vertical']],
+        get: () => (jt().trapVertical ? 'vertical' : 'horizontal'),
+        set: v => this.controls.setJulia({ trapVertical: v === 'vertical' }),
+      }));
+      for (const r of [re, im]) { section.appendChild(r); this.trapRows.push({ row: r, kind: 'point' }); }
+      section.appendChild(axis);
+      this.trapRows.push({ row: axis, kind: 'axis' });
+      // Phase 51 — Colour Travels and its rate, shown under a fractal field mapping; on the set the switch is disabled
+      // with the reason (there is no flow to travel along) — set ONCE, `display` toggled (`tipcheck` §I).
+      const travel = this.makeRow('Colour Travels', this.check({
+        key: 'paletteTravel', get: () => jt().travel,
+        set: v => { this.controls.setJulia({ travel: v }); this.updatePaletteRows(); },
+      }));
+      const rate = this.makeRow('Colour Travel Rate', this.slider({
+        key: 'paletteTravelRate', min: 0.25, max: 20, step: 0.25, decimals: 2, rereadAfterSet: true,
+        get: () => jt().travelRate, set: v => this.controls.setJulia({ travelRate: v }),
+        fmt: v => `${v.toFixed(2)} cycles`,
+      }));
+      const note = document.createElement('p');
+      note.className = 'sl-tab-desc';
+      note.textContent = 'On the set has no flow to travel along, so the colour stays where it is. Use the Cloud layout.';
+      section.appendChild(travel);
+      section.appendChild(rate);
+      section.appendChild(note);
+      this.travelRows = { travel, rate, note };
+    }
     section.appendChild(this.buildIndexColourPanel());
     return section;
   }
@@ -5149,16 +5540,159 @@ export class VisualFxTab implements TabModule {
    * block) materialises that look's palette into the override. A handler that wrote the override and did not
    * come through here would leave the row showing the previous palette while the figure had changed.
    */
+  // ---- Phase 47: the escape-time figure's rows ---------------------------------------------------------------------
+
+  private juliaMap: JuliaMap | null = null;
+  private juliaPanel: HTMLElement | null = null;
+  private juliaConstRows: HTMLElement[] = [];
+  private juliaPresetCButton: HTMLButtonElement | null = null;
+  private juliaReadout: HTMLElement | null = null;
+  private juliaTourNote: HTMLElement | null = null;
+  private juliaWindowNote: HTMLElement | null = null;
+  private juliaNoFamilyNote: HTMLElement | null = null;
+  private juliaMotionRows: { row: HTMLElement; when: (m: JuliaMotion) => boolean }[] = [];
+  private newtonRows: HTMLElement[] = [];
+  private trapRows: { row: HTMLElement; kind: 'point' | 'axis' }[] = [];
+  /** Phase 51 — the Colour Travels rows (built with the palette section). */
+  private travelRows: { travel: HTMLElement; rate: HTMLElement; note: HTMLElement } | null = null;
+
+  /** The family of the BASE constant (edited or the table's), or `null`; only on a live Julia figure. */
+  private juliaFamily(): JuliaFamily | null {
+    const f = this.controls.getEscapeFigure();
+    if (!f || f.type !== 'julia' || !f.tableC) return null;
+    const j = this.controls.getJulia();
+    return findFamily(j.juliaRe ?? f.tableC[0], j.juliaIm ?? f.tableC[1]);
+  }
+
+  /**
+   * The readout under the map — the constant DRAWN now, its family and one period of the motion. ⚠️ Gated on every
+   * early return upstream of it (invariant 25): no figure, or not a Julia figure, and it says nothing.
+   */
+  private syncJuliaReadout(): void {
+    const el = this.juliaReadout;
+    if (!el) return;
+    const f = this.controls.getEscapeFigure();
+    if (!f || f.type !== 'julia' || !f.tableC) { el.style.display = 'none'; return; }
+    el.style.display = '';
+    const j = this.controls.getJulia();
+    // Motion Off: the BASE constant (edited or the table's) — a click changes it at once, before the next frame draws.
+    // Moving: the constant drawn on the last frame.
+    const base: [number, number] = [j.juliaRe ?? f.tableC[0], j.juliaIm ?? f.tableC[1]];
+    const c = j.motion === 'off' ? base : (f.effective ?? base);
+    const fam = findFamily(c[0], c[1]);
+    const famText = fam ? `family: ${fam.name} (period ${fam.period})` : 'no family within period 4';
+    const motionText = j.motion === 'loop' ? `one loop ${j.loopTime.toFixed(0)} s`
+      : j.motion === 'circle' ? `one circle ${j.loopTime.toFixed(0)} s`
+        : j.motion === 'tour' ? `one tour ${j.tourTime.toFixed(0)} s` : 'still';
+    const im = c[1];
+    el.textContent = `c = ${c[0].toFixed(4)} ${im < 0 ? '−' : '+'} ${Math.abs(im).toFixed(4)}i · ${famText} · ${motionText}`;
+  }
+
+  /** Visibility of every Phase-47 row, from the live figure — called from `syncVisibility()`. */
+  private syncJuliaRows(): void {
+    const show = (elem: HTMLElement | null, visible: boolean): void => { if (elem) elem.style.display = visible ? '' : 'none'; };
+    const f = this.controls.getEscapeFigure();
+    const julia = f?.type === 'julia';
+    const j = this.controls.getJulia();
+    show(this.juliaPanel, julia || f?.type === 'mandelbrot');
+    for (const r of this.juliaConstRows) show(r, julia);
+    show(this.juliaPresetCButton, julia);
+    show(this.juliaTourNote, julia && j.motion === 'tour');
+    show(this.juliaWindowNote, f?.type === 'mandelbrot');
+    for (const { row, when } of this.juliaMotionRows) show(row, julia && when(j.motion));
+    show(this.juliaNoFamilyNote, julia && j.motion === 'loop' && this.juliaFamily() === null);
+    for (const r of this.newtonRows) show(r, f?.type === 'newton');
+    show(this.newtonRows[1] ?? null, f?.type === 'newton' && j.rootMotion !== 'off');
+    this.syncJuliaReadout();
+    this.juliaMap?.sync();
+  }
+
+  /**
+   * Phase 47 — **a number field as a descriptor** (the `select`/`slider` shape: registered, synced, tooltip from
+   * `CONTROL_TIPS[key]`). ⚠️ Never overwritten while it has focus (it would eat the typing); every key is
+   * `stopPropagation()`ed so `main.ts`' document shortcuts never see digits typed here.
+   */
+  private numberField(spec: NumberSpec): HTMLInputElement {
+    const c: NumberControl = { ...spec, kind: 'number', el: null };
+    const field = document.createElement('input');
+    field.type = 'number';
+    field.className = 'sl-vfx-count';
+    field.step = String(c.step);
+    const tip = tipFor(c);
+    if (tip) field.title = tip;
+    field.setAttribute('aria-label', c.key === 'attractorJuliaRe' ? 'Julia constant, real part'
+      : c.key === 'attractorJuliaIm' ? 'Julia constant, imaginary part'
+        : c.key === 'paletteTrapRe' ? 'Trap point, real part'
+          : c.key === 'paletteTrapIm' ? 'Trap point, imaginary part'
+            : c.key === 'attractorBlendExact' ? 'Attractor Blend, exact' : c.key);
+    field.value = String(c.get());
+    field.addEventListener('keydown', (e) => e.stopPropagation());
+    field.addEventListener('change', () => {
+      const raw = Number(field.value);
+      if (Number.isFinite(raw) && field.value.trim() !== '') c.set(raw);
+      field.value = String(c.get());
+    });
+    c.el = field;
+    this.controlList.push(c);
+    return field;
+  }
+
+  /**
+   * Phase 47 — the `Map` row's live list: the escape-time field mappings appear only where the figure has the data
+   * (the generator's own answer), or where the mapping is the one in force (never conceal it — it then degrades).
+   */
+  private paletteMappingOptions(): [string, string][] {
+    return PALETTE_MAPPING_ORDER
+      .filter(m => {
+        if (m === 'word' || m === 'scale' || m === 'flameColour') {
+          return this.controls.figureFieldAvailable(m) || this.controls.getPaletteSelection().mapping === m;
+        }
+        const ch = m === 'escape' ? 'escape' : (m === 'trapPoint' || m === 'trapAxis') ? 'trap'
+          : m === 'basin' ? 'basin' : m === 'branch' ? 'branch' : m === 'escapeAngle' ? 'angle' : null;
+        return ch === null || this.controls.attractorFieldAvailable(ch) || this.controls.getPaletteSelection().mapping === m;
+      })
+      .map(m => [m, PALETTE_MAPPING_LABELS[m]] as [string, string]);
+  }
+
   private updatePaletteRows(): void {
     const sel = this.controls.getPaletteSelection();
     const show = (elem: HTMLElement | null, visible: boolean): void => {
       if (elem) elem.style.display = visible ? '' : 'none';
     };
 
+    // Phase 52 (`52.D2`) — an embedded gradient (an imported flame's) is not in the static list: offer it, labelled.
+    const palCtl = this.controlList.find((x) => x.key === 'overlayPalette');
+    if (palCtl && palCtl.kind === 'select' && palCtl.el) {
+      const el = palCtl.el;
+      for (const o of Array.from(el.options)) if (isGradientPalette(o.value) && o.value !== sel.name) o.remove();
+      if (isGradientPalette(sel.name) && !Array.from(el.options).some((o) => o.value === sel.name)) {
+        const o = document.createElement('option');
+        o.value = sel.name;
+        o.textContent = 'From the flame';
+        el.insertBefore(o, el.options[1] ?? null);
+      }
+    }
     this.syncKey('overlayPalette');
     this.syncKey('overlayPaletteMapping');
 
     show(this.indexColourPanel, sel.mapping === 'index');
+    // Phase 47 — the trap rows follow the resolved mapping (two sources: the override and the look).
+    for (const { row, kind } of this.trapRows) {
+      show(row, kind === 'point' ? sel.mapping === 'trapPoint' : sel.mapping === 'trapAxis');
+    }
+    // Phase 51 — Colour Travels shows under a fractal field mapping the figure has (Branch excluded: On the set
+    // has no flow); the rate only while it is on; the On-the-set note where the layout makes the switch inert.
+    if (this.travelRows) {
+      const fieldMap = sel.mapping === 'escape' || sel.mapping === 'escapeAngle' || sel.mapping === 'trapPoint'
+        || sel.mapping === 'trapAxis' || sel.mapping === 'basin';
+      const onset = this.controls.attractorFieldAvailable('branch');
+      const figureHasIt = this.controls.getEscapeFigure() !== null;
+      show(this.travelRows.travel, fieldMap && figureHasIt);
+      show(this.travelRows.rate, fieldMap && figureHasIt && !onset && this.controls.getJulia().travel);
+      show(this.travelRows.note, fieldMap && figureHasIt && onset);
+      const box = this.travelRows.travel.querySelector('input');
+      if (box) box.disabled = onset;
+    }
     // Everything below only describes the `index` mapping, and sampling the generator is not free.
     if (sel.mapping !== 'index') return;
 

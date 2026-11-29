@@ -15,10 +15,11 @@ pipeline stage by stage, the mathematics, the algorithms — that is a separate 
 
 **Part I — Foundations**
 
-- [1. The Two Kinds of Figure](#1-the-two-kinds-of-figure)
+- [1. The Kinds of Figure](#1-the-kinds-of-figure)
   - [The idea in one picture](#the-idea-in-one-picture)
   - [Adding the third dimension](#adding-the-third-dimension)
   - [The second kind: self-similar curves](#the-second-kind-self-similar-curves)
+  - [Two more: limit sets and flames](#two-more-limit-sets-and-flames)
   - [How PSSS uses them](#how-psss-uses-them)
 - [2. What PSSS Does](#2-what-psss-does)
   - [The particle half](#the-particle-half)
@@ -58,6 +59,8 @@ pipeline stage by stage, the mathematics, the algorithms — that is a separate 
     - [The top of the tab](#the-top-of-the-tab)
     - [Framing & Preview — the one closed header](#framing--preview--the-one-closed-header)
     - [The curve controls](#the-curve-controls)
+    - [The limit set controls](#the-limit-set-controls)
+    - [The flame controls](#the-flame-controls)
     - [A wave slot, control by control](#a-wave-slot-control-by-control)
     - [The seven values on every axis](#the-seven-values-on-every-axis)
     - [The readout line](#the-readout-line)
@@ -117,7 +120,7 @@ pipeline stage by stage, the mathematics, the algorithms — that is a separate 
 
 # Part I — Foundations
 
-## 1. The Two Kinds of Figure
+## 1. The Kinds of Figure
 
 ### The idea in one picture
 
@@ -192,6 +195,21 @@ Two more properties matter in practice:
 - **Position along the curve means something.** Because the stroke visits each region of space as one
   unbroken run, colouring by particle index gives a smooth gradient through the figure's volume, and on
   a branching rule it bands by branch.
+
+### Two more: limit sets and flames
+
+Two more kinds of figure come from a third idea: **apply a few maps over and over, and keep only where the points
+pile up.**
+
+A **limit set** is the classic picture this produces with circle-preserving maps. PSSS draws three: a **necklace**
+of tangent circles whose pearls nest into ever finer pearls, the **Apollonian gasket** of touching circles, and a
+3-D **sphere dust** caught between mirrored spheres. Like a self-similar curve, a limit set is drawn as **one
+continuous stroke**, so everything that follows a stroke works on it.
+
+A **fractal flame** is the same idea with looser maps: each one moves, scales and turns the plane and then bends it
+by a *variation* — a swirl, a sphere, a julia. Where the points settle are glowing filaments, the look the flame
+editors Apophysis, JWildfire and Fractorium are known for, and PSSS reads their files. A flame has **no stroke
+order**: its particles are a cloud over the filaments, which is why it suits the point and splat renderings.
 
 ### How PSSS uses them
 
@@ -458,9 +476,9 @@ the direction. This changes only the order you see; it does not change the libra
 
 | Group | Examples of what you can pick |
 |---|---|
-| **Figure** | how many waves are live, flat or 3D, open or closed, the design aspect |
+| **Figure** | how many waves are live, flat or 3D, open or closed, the design aspect, the figure type (self-similar curve, limit set, flame) |
 | **Particles & Trails** | render mode, ribbon rendering |
-| **Colour & Grade** | film look, colour palette, palette mapping |
+| **Colour & Grade** | film look, colour palette (including *From the flame*), palette mapping |
 | **Materials** | which material, or *No material* |
 | **Motion & Fields** | turbulence, flow, buoyancy and the other fields |
 | **Populations** | sparks, crystals, liquid, dye |
@@ -480,7 +498,7 @@ of chips, so a filter you learn once works in both places.
 | **▶ Play** | plays the **main reel** full screen — one preset after another, chosen in the Reel tab (§6.1). **Escape** stops it. It is the blue button, and the only emphasised one, because it is what a first-time viewer is meant to find |
 | **Rename** | renames the selected preset. The box at the top left becomes the name field while you do it |
 | **Export All** | saves the entire library to one file, ready to drop into a build — see §7.4 |
-| **Import** | loads a preset from a `.json` file you have saved |
+| **Import** | loads a preset from a `.json` file you have saved — or the flames of a `.flame` / `.flam3` file, through a picker (see *Importing a flame file* in §6.4) |
 | **Lab** | opens the Synthesis Lab, where presets are edited. The grid and the Lab are two views of the same panel, so opening one hides the other |
 
 ![The preview grid](manual-images/ui-grid-panel.png)
@@ -526,7 +544,7 @@ exploration.** The Lab opens on the first one.
 | **Snapshot** | saves the current state to the History tab, so you can come back to it |
 | **Rename** | renames the preset you are working on |
 | **Export** | saves the current preset to a `.json` file |
-| **Import** | loads one |
+| **Import** | loads one — or flames from a `.flame` / `.flam3` file |
 | **Grid** | goes back to the preview grid |
 | **Find a setting…** | the search field at the right — see *Finding a setting* below |
 
@@ -679,12 +697,12 @@ from is chosen, then the whole thing is bent, then — if you want — replaced 
 ![The Figure group open, showing Framing & Timing and Curve Basis](manual-images/lab-visual-fx-figure.png)
 
 *The **Figure** group, opened. The picture reaches the first two of its four sections — all of
-**Framing & Timing**, and **Curve Basis** as far as **Flare**. **Deformation**, itself a header you
+**Framing & Timing**, and **Curve Basis** as far as **Grow Wobble**. **Deformation**, itself a header you
 open, and **Attractor** are below the foot of the panel; **the second picture of this group, under
 Deformation further down, is the same group scrolled to its foot and shows both.***
 
-*Many rows here are **triplets**: one row, three sliders. **Rotation**, **Travel**, **Stretch**,
-**Stretch Rate**, **Offset**, **Sway**, **Sway Rate**, **Grow** and **Flare** are all one slider per
+*Many rows here are **triplets**: one row, three sliders. **Rotation**, **Travel**, **Travel Wobble**,
+**Travel Rate**, **Offset**, **Offset Wobble**, **Offset Rate**, **Grow** and **Grow Wobble** are all one slider per
 **axis**, captioned X, Y and Z.*
 
 *⚠️ **`Sharpness` is a triplet too — and its three cells are LEVELS, not axes.** Its captions read
@@ -716,14 +734,14 @@ the drifting. These are saved with the preset.
 |---|---|---|
 | **Figure Scale** | 0.2×–5× | Multiplies the automatic canvas fit. The fit keeps the preset's authored aspect ratio, so a wide window letterboxes rather than stretching — raise this to fill the screen, or go past 1× to frame part of a large figure |
 | **Speed** | 0.01×–5× | Master time multiplier. It scales the wave motion *and* every rotation rate together, so the figure keeps its exact shape and only its tempo changes. At **0** the figure freezes in its current pose, which is how to study a still frame |
-| **Particle Number** | 1–50 000 | How many particles trace the curve. More fills the curve into a continuous surface; fewer leaves it as discrete points and costs less per frame. The slider moves in steps of 100; the field beside it takes any whole number (type it and press Enter) — Arrange copies on the Composer tab needs exact counts |
+| **Particle Number** | 1–200 000 | How many particles trace the curve. More fills the curve into a continuous surface; fewer leaves it as discrete points and costs less per frame. The slider covers 1–50 000 in steps of 100; the field beside it takes any whole number up to 200 000 (type it and press Enter) — above 50 000 the slider rests at its end and the field shows the real count. Arrange copies on the Composer tab needs exact counts; the flame figures use 120 000–150 000 |
 | **Rotation X / Y / Z** | ±10 rpm | Full turns per minute, one slider per axis. Left of centre is clockwise, right counter-clockwise, centre none. X and Y tumble the figure toward and across the camera; Z spins it in the picture plane |
 | **Travel X / Y / Z** | ±1.00 half-extent | Slides the figure steadily along each axis **as it is drawn**, so instead of a closed loop you get an open arc — a spring, a conical spiral, a barber-pole stripe. One slider per axis, centre is off and the slider snaps to it |
-| **Stretch X / Y / Z** | ±1.00 half-extent | Makes **Travel** breathe, so the open arc extends and retracts instead of sitting at one length. One slider per axis |
-| **Stretch Rate X / Y / Z** | `Off`, then about 2 s to 300 s | How fast each axis of Travel breathes. The readout is the time for one full extend-and-retract cycle, **per axis** |
+| **Travel Wobble X / Y / Z** | ±1.00 half-extent | Makes **Travel** breathe, so the open arc extends and retracts instead of sitting at one length. One slider per axis |
+| **Travel Rate X / Y / Z** | `Off`, then about 2 s to 300 s | How fast each axis of Travel breathes. The readout is the time for one full extend-and-retract cycle, **per axis** |
 | **Offset X / Y / Z** | ±2.00 half-extent | Moves the whole figure **off centre**, by a fraction of the design box's half-width. One slider per axis, centre is off and the slider snaps to it. **Its real point is motion — see below** |
-| **Sway X / Y / Z** | ±2.00 half-extent | Makes **Offset** breathe, so the figure **drifts** rather than sitting off centre. One slider per axis |
-| **Sway Rate X / Y / Z** | `Off`, then about 2 s to 300 s | How fast each axis of Offset drifts. **Three different rates is what makes it wander rather than shuttle** |
+| **Offset Wobble X / Y / Z** | ±2.00 half-extent | Makes **Offset** breathe, so the figure **drifts** rather than sitting off centre. One slider per axis |
+| **Offset Rate X / Y / Z** | `Off`, then about 2 s to 300 s | How fast each axis of Offset drifts. **Three different rates is what makes it wander rather than shuttle** |
 
 > **Rotation numbers are nominal.** **Speed** multiplies the actual rate, so at 0.5× a 2 rpm spin
 > really takes two minutes. **The same is true of every Rate row in the Lab**: the printed seconds are
@@ -779,9 +797,9 @@ the drifting. These are saved with the preset.
 > way. All of them sit at the very end of the library list.
 
 > **Worked examples for the breathing pairs.** `Pipes Sweep Breath` is the one preset that ships **all
-> three breaths at once** — **Stretch** (the figure extends and collapses back through zero travel, which
-> is the identity), **Sway** (an Offset breath over bases at zero) and **Temper** (Sharpness breathing).
-> ⚠️ **Each breath has a depth AND a rate PER AXIS**, and three different rates are what make a Sway
+> three breaths at once** — **Travel Wobble** (the figure extends and collapses back through zero travel, which
+> is the identity), **Offset Wobble** (an Offset breath over bases at zero) and **Sharpness Wobble** (Sharpness breathing).
+> ⚠️ **Each breath has a depth AND a rate PER AXIS**, and three different rates are what make an Offset Wobble
 > wander rather than shuttle: one rate for all three axes could only give a straight line back and forth.
 > **Set the three rates equal and watch the wander collapse into a diagonal** — that is the A/B, and it
 > takes two drags.
@@ -800,11 +818,11 @@ smooth waves or from straight faceted segments, and whether its size holds along
 | Control | Range | Effect |
 |---|---|---|
 | **Sharpness** (Body / Structure / Detail) | 0 to 1 each | Rebuilds the figure from **straight segments meeting at sharp corners** instead of smooth curves — a wireframe armature rather than a neon tube. **One slider per wave level**, so you can facet the broad shape and leave the fine detail smooth, or the reverse. The readout says `Off`, then a percentage, then `faceted` at the top |
-| **Temper** | ±0.50 blend | Makes **Sharpness** breathe, so the figure crystallises and melts continuously. **One depth for all three levels** — they breathe together on one cycle |
-| **Temper Rate** | `Off`, then about 2 s to 300 s | How fast it breathes. The readout is the time for one full crystallise-and-melt cycle |
+| **Sharpness Wobble** | ±0.50 blend | Makes **Sharpness** breathe, so the figure crystallises and melts continuously. **One depth for all three levels** — they breathe together on one cycle |
+| **Sharpness Rate** | `Off`, then about 2 s to 300 s | How fast it breathes. The readout is the time for one full crystallise-and-melt cycle |
 | **Grow X / Y / Z** | −1.00 to +3.00 | Ramps the figure's size **along the curve as it is drawn**, so the stroke opens out or closes down from one end to the other — a circle becomes a cone, a helix a conical spiral. ⚠️ **`Off` means no change: the number is a ramp, not a multiplier** |
-| **Flare X / Y / Z** | ±2.00 ramp | Makes **Grow** breathe, so the stroke tapers and flares. One slider per axis |
-| **Flare Rate X / Y / Z** | `Off`, then about 2 s to 300 s | How fast each axis of Grow breathes, per axis |
+| **Grow Wobble X / Y / Z** | ±2.00 ramp | Makes **Grow** breathe, so the stroke tapers and flares. One slider per axis |
+| **Grow Rate X / Y / Z** | `Off`, then about 2 s to 300 s | How fast each axis of Grow breathes, per axis |
 
 > **The figure keeps its exact knot.** Sharpness cannot change *which* shape the figure is — only how it
 > is drawn. Whatever it was tangled into, it stays tangled into, at every setting of all three sliders.
@@ -848,18 +866,19 @@ smooth waves or from straight faceted segments, and whether its size holds along
 > **Grow ramps the wave only.** Travel and Offset still move the figure by the same amount wherever the
 > ramp has taken it, so a cone's axis stays straight and only its mouth opens.
 
-> **Crossing zero is worth setting up on Flare.** Zero is the identity, so a breath that passes through
+> **Crossing zero is worth setting up on Grow Wobble.** Zero is the identity, so a breath that passes through
 > it shows the figure's own unmodified shape once per cycle — which is the one thing that makes an
 > amplitude ramp read as an *operator* rather than as a figure that happens to be a different shape.
 
 > ⚠️⚠️ **A BREATHING CONTROL THAT PAUSES AT ONE END IS WORKING, NOT STUCK.** Every breath here is held
-> inside its own range, so a swing that would pass an end **stops there and dwells** — for Temper the
-> motion is crystallise, hold, melt, hold. **The readout prints `(clipped)` whenever a dwell is
+> inside its own range, so a swing that would pass an end **stops there and dwells** — for Sharpness Wobble
+> the motion is crystallise, hold, melt, hold. **The readout prints `(clipped)` whenever a dwell is
 > active**, which is how to tell a dwell from a jammed slider. To remove the pause, move the base value
 > away from the end of its range rather than reaching for the depth.
 
-> ⚠️ **A Rate with its depth at `Off` does nothing**, and that is true of all four pairs: Temper Rate
-> needs Temper, Stretch Rate needs Stretch, Sway Rate needs Sway, Flare Rate needs Flare — per axis
+> ⚠️ **A Rate with its depth at `Off` does nothing**, and that is true of all four pairs: Sharpness
+> Rate needs Sharpness Wobble, Travel Rate needs Travel Wobble, Offset Rate needs Offset Wobble, Grow Rate needs
+> Grow Wobble, and the same for Twist, Taper and Bend — per axis
 > where the depth is per axis. Set the depth first.
 
 > **Worked examples.** For Sharpness: `Quader Faceted` and `Cylinder Chamfered` are one change each from
@@ -869,29 +888,30 @@ smooth waves or from straight faceted segments, and whether its size holds along
 > smooth** — read the first beside `Quader Faceted` and the pair shows that per-level is not merely
 > "less sharpness". ⚠️ **Every preset that ships a non-uniform set leaves the Detail level at zero, so
 > the Detail cell is the one to drag yourself** — and on a figure with no Detail wave at all it is
-> disabled, with the reason on hover. `Pipes Sweep Breath` is Temper. For Grow: `Pipes Conical Vortex`
+> disabled, with the reason on hover. `Pipes Sweep Breath` is Sharpness Wobble. For Grow: `Pipes Conical Vortex`
 > opens into a cone, `Pipes Taper Comet` sits at the very bottom of the range where the stroke tapers to
-> a point, and `Multiple Faceted Core` carries the Flare breath. All of them are at the end of the
+> a point, and `Multiple Faceted Core` carries the Grow Wobble. All of them are at the end of the
 > library list with the other demos.
 
 ##### Deformation
 
-![The foot of the Figure group: the end of Curve Basis, all of Deformation, and all of Attractor](manual-images/lab-visual-fx-figure-2.png)
+![The foot of the Figure group: the lower half of Deformation and all of Attractor](manual-images/lab-visual-fx-figure-2.png)
 
 *The same **Figure** group, scrolled to its foot — the view the picture above runs out of room for. From
-the top: the tail of **Curve Basis** (**Temper Rate** on the top edge, then **Grow**, **Flare** and
-**Flare Rate**), then **Deformation** with its own ▾ header open, then **Attractor**. The four closed
-group heads at the bottom — **Particles**, **Colour**, **Image**, **Fields** — are the rest of the tab
-waiting underneath; the **Figure** head itself is off the top of this frame.*
+the top: **Twist Rate**, the last of Twist's three rows, then **Taper**, **Taper Wobble**, **Taper Rate**, **Bend**,
+**Bend Wobble** and **Bend Rate**, then **Fold**, **Inversion**, **Fractal Fold** and **4D Extent** — the lower half
+of **Deformation** — and then **Attractor**. The four closed group heads at the bottom — **Particles**, **Colour**,
+**Image**, **Fields** — are the rest of the tab waiting underneath. The top of Deformation (Symmetry, 3-D Symmetry,
+Twist and Twist Wobble) is in the 3-D Symmetry picture further down.*
 
-*Seven of **Deformation**'s rows are showing and the rest are not in the panel at all: **Mirror**,
-**Cell Size**, **Fold Scale**, **Sphere**, **4D Spin** and **4D Winding** each appear only once the
-operator they belong to is above its identity, and on this preset every operator reads **Off**. The grey
-paragraph under **Inversion** is the one piece of prose in the section — it says what that operator does
-and where its image-domain namesake lives, not what the slider is set to.*
+*Several of **Deformation**'s rows are not in the panel at all: **Mirror**, **Cell Size**, **Fold Scale**,
+**Sphere**, the Fractal Fold's own rows, **4D Spin** and **4D Winding** each appear only once the operator they belong
+to is above its identity, and on this preset every operator reads **Off**. The grey paragraph under **Inversion** is
+the one piece of prose in the section — it says what that operator does and where its image-domain namesake lives,
+not what the slider is set to.*
 
-*In **Attractor**, **Preset** is **Off**, so the figure is the curve rather than a fractal; **Blend**
-keeps its stored value and is read the moment a preset is chosen. Those two rows are the whole section.*
+*In **Attractor**, **Preset** is **Off**, so the figure is the curve rather than a fractal; **Blend** keeps its
+stored value and is read the moment a preset is chosen, and **Layout** (*Cloud*) the moment an escape-time one is.*
 
 Everything above this bends the *picture*. These bend **space**, before the figure is turned toward the
 camera — so the result reads as a solid object being deformed rather than as an image being distorted. They
@@ -914,6 +934,10 @@ are functions **of** where a point is, unlike the flow and turbulence controls f
 | **Twist** (X / Y / Z) | Wrings the figure about each axis, by an angle proportional to how far along that axis a point sits — so the near and far ends turn opposite ways. One full turn from the centre to the edge of the figure's own box per 1.00. **Needs a figure with depth**: on a flat one it correctly does nothing. |
 | **Taper** (X / Y / Z) | Scales the figure's cross-section along each axis, so it **flares open at one end and pinches shut at the other** — a tube becomes a cone, a trumpet or a spindle. The readout says *flare* or *pinch* because the sign is the gesture. Centre is off, and the slider snaps to it |
 | **Bend** (X / Y / Z) | **Curves the figure's axis**, like bending a pipe into an arc. The readout also prints `r`, the radius of curvature, because that is the quantity the limit is about — the range stops short of the point where the figure would turn inside out |
+| **Twist Wobble** (X / Y / Z) | Makes **Twist** breathe: each axis swings either side of its Twist setting, so the figure winds and unwinds. A swing through 0 passes through the untwisted figure, and with Twist at 0 a still figure twists back and forth by itself. Off holds it still |
+| **Twist Rate** (X / Y / Z) | How fast each axis of Twist breathes — the readout is the time for one full cycle. Off never cycles |
+| **Taper Wobble**, **Taper Rate** (X / Y / Z) | The same for **Taper**: the figure flares and pinches in turn |
+| **Bend Wobble**, **Bend Rate** (X / Y / Z) | The same for **Bend**: the figure curls and straightens |
 | **Fold** | Reflects the figure back inside an invisible box whenever it strays outside, so the curve becomes architecture — mirrored chambers and corridors with the trail still sweeping through them. Off hides the two rows below. ⚠️ **2, 3 and 4 usually do nothing on their own** — see the note below. |
 | **Cell Size** | How big that invisible box is, as a share of the figure's own design box. Nothing folds while the whole figure fits inside, so turn it **down** until the outer parts start reflecting. |
 | **Fold Scale** | Shrinks or grows the figure between one fold and the next, which turns repeated folds into self-similar nesting rather than the same reflection twice. |
@@ -922,8 +946,8 @@ are functions **of** where a point is, unlike the flow and turbulence controls f
 | **Fractal Fold** | Folds the figure back into itself again and again and pulls every fold back toward where each point started, so a smooth figure turns into nested, self-similar structure — rings within rings, layered shells, a boxy frame. 1 to 3 folds; **Off** changes nothing and hides the rows below. It folds across the screen only: near and far are never swapped, so depth shading stays right. The figure keeps its own size |
 | **Fractal Cell** | The size of the invisible box the figure is folded into, as a share of the figure's own size. It picks the family of shapes: small cells shatter, then come layered sheets, a frame, and at the largest a lobed ring. Small changes morph smoothly |
 | **Fractal Scale** | How strongly each fold stretches the figure. Negative values turn it inside out as well and often give the most striking shapes. At **0** the fold does nothing, and a note under the row says so |
-| **Cell Breath**, **Cell Rate** | Make the cell size swing either side of its setting, and how fast. Off holds it still |
-| **Scale Breath**, **Scale Rate** | The same for the fold strength; a swing through 0 passes through the unfolded figure |
+| **Cell Wobble**, **Cell Rate** | Make the cell size swing either side of its setting, and how fast. Off holds it still |
+| **Scale Wobble**, **Scale Rate** | The same for the fold strength; a swing through 0 passes through the unfolded figure |
 | **4D Extent** | Treats the figure as a slice of a *four*-dimensional object, using each particle's place along the curve as its fourth coordinate, and sets how far it reaches into that direction. On its own it makes one end of the curve nearer than the other. Off is exact and hides the row below. |
 | **4D Spin** (X-W / Y-W / Z-W) | Rotates the figure *through* the fourth dimension. These are rotations with no three-dimensional equivalent. The ordinary three-axis rotation is **Rotation** near the top of the tab — it is not repeated here. |
 | **4D Winding** | How many times the fourth coordinate reverses as you walk along the curve, 1 to 8. **This is what makes 4D Spin more than a stretch**: at 1 the figure simply leans into the fourth direction, while higher values push successive stretches of it in opposite directions so the strands sweep through one another. Try 3 to 6. |
@@ -938,15 +962,15 @@ are functions **of** where a point is, unlike the flow and turbulence controls f
 ![The Deformation section with Fractal Fold switched on: Fractal Cell, Fractal Scale and the breathing rows](manual-images/lab-visual-fx-fractalfold.png)
 
 *The **Deformation** section on `Fractal Butterfly`: **Fractal Fold** at 2, and its rows appear below it —
-**Fractal Cell**, **Fractal Scale** at −1.75, **Cell Breath** with its **Cell Rate** (a period that follows the
-figure's speed), and **Scale Breath** and **Scale Rate**, both Off here.*
+**Fractal Cell**, **Fractal Scale** at −1.75, **Cell Wobble** with its **Cell Rate** (a period that follows the
+figure's speed), and **Scale Wobble** and **Scale Rate**, both Off here.*
 
 > **Symmetry divides the particles between the arms** — each arm carries 1/n of the density. After
 > raising it, raise **Particle Number** to compensate, or the figure thins out.
 
 > **3-D Symmetry divides them between the copies.** The line under the rows multiplies it out — for
 > example *6 positions × 4 = 24 copies, about 2,083 particles each* — and from 24 copies it adds that the
-> figure thins. Particle Number tops out at 50 000, so keep the total modest for a dense figure: a ring of 3
+> figure thins. Particle Number's slider ends at 50 000 (the field beside it goes to 200 000, at a cost per frame), so keep the total modest for a dense figure: a ring of 3
 > or a cube's 6 faces already reads as a sculpture. **Worked examples**, each a figure that animates by
 > itself: `Breathing Crown` (a ring of 6 with 3 copies at each — plants growing and receding), `Morph
 > Wreath` (a ring of 3 mirrored pairs, close in), `Subdivide Sphere` (a sphere of 7 — a count no solid has), `Thicket Globe` (the icosahedron's 12
@@ -972,7 +996,8 @@ figure's speed), and **Scale Breath** and **Scale Rate**, both Off here.*
 at Each**, **3-D Radius**, **Facing** and **Grow from** — greyed here, as the figure is a wave, not a curve (the two
 Positions rows are absent, as they belong to the Ring and the Sphere, and **3-D Mirrors** waits for a second copy at
 each position) — and the line under them multiplies the
-copies out: *8 positions × 1 = 8 copies*. The section's badge counts it as one active operator.*
+copies out: *8 positions × 1 = 8 copies*. The section's badge counts it as one active operator. Below the line come
+**Twist**, **Taper** and **Bend**, each followed by its **Wobble** and **Rate** rows, all Off here.*
 
 ![3-D Symmetry on Plant Burst: Icosahedron, Facing Outward and Grow from Curve start](manual-images/lab-visual-fx-sym3d-growfrom.png)
 
@@ -995,6 +1020,12 @@ out of one point.*
 > differently under it. **Translation Map has a style called `Inverse 1/z` that is the same shape applied to
 > the finished picture instead** — that one leaves depth alone. If you want the look and not the depth
 > change, use that one.
+
+> **Twist, Taper and Bend breathe within their own limits.** A swing that would pass a limit rests there for a
+> moment and the readout says *clipped* — for Taper and Bend those limits are what keep the figure from collapsing
+> or turning inside out, so the pause is the limit at work, not a stuck slider. Each Rate does nothing while its
+> Wobble is Off. On a **self-similar curve**, a line under Twist's rows points to the curve's own **Copy Twist** and
+> **Copy Stretch** in the Composer — different operators, which turn and lengthen the curve's copies.
 
 > ⚠️ **All five of these read a coordinate, so an axis the figure has no extent on does nothing.** 68
 > of the library's presets are flat in z, and on those the Z sliders are correctly and invisibly inert.
@@ -1025,15 +1056,20 @@ out of one point.*
 
 | Control | Effect |
 |---|---|
-| **Preset** | Replaces the sine-wave curve with a **strange attractor**, keeping the current rendering and grading. Thirty-five are offered, from the Clifford, De Jong, Lorenz, Rössler, Thomas, Halvorsen, Aizawa and Nosé-Hoover families, plus a long list of Julia and Mandelbrot windows. *Off* restores the preset's own waves |
-| **Blend** | How far to move from the wave figure toward the attractor: 0 is the preset untouched, 1 the attractor alone |
-| **Layout** | How the attractor's particles are arranged. **Cloud** spreads them over many unrelated orbits, for even coverage. **Strand** follows ONE trajectory, so neighbouring particles are neighbouring points along the path: the figure becomes a single moving stroke with two free ends. Only the six flows (Lorenz, Rössler, Thomas, Halvorsen, Aizawa, Nosé-Hoover) have a trajectory to follow; on the others the row says so and the cloud draws |
+| **Preset** | Replaces the sine-wave curve with a **strange attractor**, keeping the current rendering and grading. Thirty-eight are offered, from the Clifford, De Jong, Lorenz, Rössler, Thomas, Halvorsen, Aizawa and Nosé-Hoover families, plus a long list of Julia and Mandelbrot windows and three Newton figures. *Off* restores the preset's own waves |
+| **Blend** | How far to move from the wave figure toward the attractor: 0 is the preset untouched, 1 the attractor alone. The slider moves in steps of 0.05; the **number field** beside it takes any value, for the fine steps near 1 the slider skips (0.97, 0.985) |
+| **Layout** | How the attractor's particles are arranged. **Cloud** spreads them over many unrelated orbits, for even coverage. **Strand** follows ONE trajectory, so neighbouring particles are neighbouring points along the path: the figure becomes a single moving stroke with two free ends. Only the six flows (Lorenz, Rössler, Thomas, Halvorsen, Aizawa, Nosé-Hoover) have a trajectory to follow; on the others the row says so and the cloud draws. **On the set** (Julia only) puts every particle on the Julia set itself — see below |
 | **Strand Length** | How much of the trajectory the strand shows, in multiples of the attractor's size. Around 48 shows most of the shape; longer strands pile up where the path retraces itself and wash towards white. Thomas and Aizawa never fill in the way their clouds do, because one orbit does not visit all of them |
 | **Strand Speed** | How fast the strand travels along its trajectory, in new points per frame. 0 freezes it |
 | **Length Breath**, **Length Rate**, **Speed Breath**, **Speed Rate** | Make the length or the speed swell and settle over time. The length breathes by stretching the strand, not by redrawing it. 0 holds it still |
 
 Use **Blend** rather than switching outright — a mid value gives an attractor that still has some of
-the preset's character in it. Blend also fades the Translation Map warp as it rises.
+the preset's character in it.
+
+> **Blend also fades the Translation Map warp, by the same amount.** At Blend 0.8 every warp layer works at a fifth
+> of its strength; at **1.0 they are faded out completely** — enabling *Wave Shift* or *Fractal Feedback* then changes
+> nothing. The one exception is **Fluid Feedback**, which is driven by the particles' own motion and keeps working.
+> To keep a little warp on an attractor, type a value just below 1 into Blend's number field.
 
 **A strand changes what colour and motion mean.** With the palette mapped by **particle index**, the colour
 runs as a gradient along the stroke instead of as noise. The **velocity** colour and stretch measure how
@@ -1055,6 +1091,73 @@ points per frame, its breathing Off. On **Cloud** the six strand rows are hidden
 > tile shows the right figure but a thinner sample of it than the main view. Judge the detail in the main view.
 
 > Some attractor families flicker slightly by their nature. That is the mathematics, not a fault.
+
+##### A fractal that moves — the Julia map, Motion and Root Motion
+
+On a **Julia** attractor the section gains a **Julia Map**: the Mandelbrot set drawn as a map of constants.
+Every point of the map is a Julia constant, and every constant draws a different Julia set — the dark body of
+the map gives connected figures, the space outside it breaks them into dust, and the most intricate figures
+live close to the edge of the body.
+
+| Control | Effect |
+|---|---|
+| **The map** | **Click** sets the constant; **drag** moves it and the figure follows as you drag. The **mouse wheel** zooms about the cursor (the zoom is a view only and is never saved). The marker is the constant drawn right now; the path of the current motion is drawn on the map |
+| **Re**, **Im** | The constant as two exact numbers |
+| **Reset View** | Shows the whole Mandelbrot set again |
+| **Preset's Constant** | Returns to the constant the attractor preset was made with |
+| *readout* | The constant, the **family** it lies in (*the main cardioid*, *the basilica*, *the rabbit*, *the co-rabbit*, *the airplane*, *a period-4 family*, or *no family within period 4*) and one period of the motion |
+| **Motion** | *Off* keeps the constant still. **Loop in its family** circles inside the constant's family, so the figure keeps its character and breathes. **Circle** moves round the constant at a set radius and can change the figure's kind on the way. **Tour** follows a prepared path through several families |
+| **Loop Time** | Seconds for one loop (Loop) or one circle (Circle) |
+| **Edge** | How far the loop runs from the calm centre of its family towards its fluffy edge (Loop) |
+| **Edge Breath**, **Edge Rate** | Make Edge swell and settle, so calm and wild turns alternate (Loop) |
+| **Circle Radius** | The radius of the circle (Circle). Small circles change the figure gently; larger ones can cross the edge of the set, where the figure breaks into dust and re-forms |
+| **Tour** | *Loop to Basilica*, *Basilica to Rabbit*, *Rabbit and Co-rabbit* or *Grand Tour of the Families*. Every tour returns to its start, so it loops seamlessly |
+| **Tour Time** | Seconds for one round of the tour |
+
+> **Loop needs a family.** A constant that lies in no family within period 4 (the dendrite at *c = i*, the
+> spirals, the dusts) has no loop to run; the row says so, and **Circle** or a **Tour** still move it.
+
+> **During a Tour the tour owns the constant**, so the map shows the tour's path and the moving marker and
+> does not take clicks.
+
+> **The figure follows the constant about a second behind.** While the constant moves, the flow is rebuilt in the
+> background and blended in smoothly, so the marker on the map runs slightly ahead of the figure. With the
+> constant still, the two agree exactly.
+
+![The Attractor section on Julia Trap Bloom: Preset Julia Electric, Blend 1 with its number field, Layout Cloud, the Julia Map with the marker on the Mandelbrot set, the Re and Im fields, Reset View, Preset's Constant, the readout and Motion Off](manual-images/lab-visual-fx-julia-map.png)
+
+*The **Attractor** section on `Julia Trap Bloom`: **Preset** *Julia Electric*, **Blend** 1 with its number field beside
+the slider, the **Julia Map** with the marker at the constant, **Re** −0.7 and **Im** 0.27015, and the readout
+*c = −0.7000 + 0.2702i · no family within period 4 · still*. **Motion** is *Off*, so its rows are hidden.*
+
+![The same section on Julia Grand Tour: Preset Julia Douady Rabbit, the tour's path drawn over the Mandelbrot set with the moving marker, the readout naming the main cardioid, the note that the tour moves the constant, and Motion Tour with Tour and Tour Time below](manual-images/lab-visual-fx-julia-tour.png)
+
+*During a **Tour** (`Julia Grand Tour`): the tour's path runs round the main cardioid and into its bulbs, the marker
+travels along it, the readout names the family the constant is in now, and a note says the map does not take clicks
+while the tour moves the constant.*
+
+**On the set** is a third **Layout**, for Julia attractors only. **Cloud** shows the flow around the set —
+particles sliding along its contours. **On the set** puts every particle on the Julia set itself, a fine
+lace, and keeps it there as the constant moves; with the constant still, the lace is perfectly still.
+
+On a **Mandelbrot** attractor the map shows the preset's view window as a rectangle and is read-only — the
+Mandelbrot set is the map of all constants, so it has no constant of its own to move. A window larger than
+the default view (the whole set) is framed by the map; a small one is drawn where it lies in the set.
+
+![The Attractor section on Mandelbrot Escape Angle: Preset Mandelbrot Full Set, Blend 0.99, the map with the view window drawn as a rectangle round the whole set, Reset View, and the note that the map is read-only](manual-images/lab-visual-fx-mandelbrot-map.png)
+
+*On a Mandelbrot attractor (`Mandelbrot Escape Angle`, *Mandelbrot Full Set* at **Blend** 0.99): the rectangle is the
+preset's view window, here the whole set, and the note under the map says it is read-only.*
+
+**Newton** attractors draw the basins of Newton's method for three, four or five roots: the particles gather
+along the braided borders between basins.
+
+| Control | Effect |
+|---|---|
+| **Root Motion** | *Off*, **Rotate** (all roots turn about their centre) or **Breathe** (each root moves in and out along its radius). The basin borders follow |
+| **Root Speed** | Seconds for one turn (Rotate) or one breath (Breathe) |
+
+> The preview tiles run the motion too, on a coarser grid, so a moving demo moves in its tile.
 
 #### 6.2.3 Particles — how each particle is drawn
 
@@ -1169,7 +1272,7 @@ particle's size, brightness and solidity individually.
 
 | Control | What it does |
 |---|---|
-| **Driver** | Which ordering the three rows below read: *Along the curve*, *Speed*, *Depth*, *Colour cycle* — and, on a fractal, *Escape time (distance from the set)*. All three share this one choice, so the same particles end up large, bright and solid together |
+| **Driver** | Which ordering the three rows below read: *Along the curve*, *Speed*, *Depth*, *Colour cycle* — and, on a fractal, *Escape time (distance from the set)*, *Orbit trap* (Julia and Mandelbrot) and *Basin (which root)* (Newton). All three share this one choice, so the same particles end up large, bright and solid together |
 | **Lightness** | Makes some particles brighter than others. Centre is neutral; right brightens the high end of the ordering, left swaps them |
 | **Size Spread** | Makes some particles bigger than others. At the extremes the smallest nearly vanish while the largest double |
 | **Opacity Spread** | Makes some particles more solid than others. Clearest on a preset with a visible trail or a material |
@@ -1353,8 +1456,12 @@ The last two of that group give the figure a surface rather than leaving it as e
 
 | Control | Effect |
 |---|---|
-| **Palette** | The gradient in force, whatever supplied it. It replaces per-particle colour. There are over forty, in four families — *Cosine*, *Cycle*, *Classic* and *Material* — plus **None**, which means no palette at all |
-| **Map** | Which per-particle quantity is looked up in the gradient: *Depth*, *Phase*, *Velocity*, *Position*, *Age*, *Temperature* or *Particle index* |
+| **Palette** | The gradient in force, whatever supplied it. It replaces per-particle colour. There are over forty, in four families — *Cosine*, *Cycle*, *Classic* and *Material* — plus **None**, which means no palette at all, and **From the flame** while an artist or imported flame brings its own gradient |
+| **Map** | Which per-particle quantity is looked up in the gradient: *Depth*, *Phase*, *Velocity*, *Position*, *Age*, *Temperature* or *Particle index* — and, on a fractal attractor, *Escape time*, *Escape angle*, *Orbit trap (point)*, *Orbit trap (axis)*, *Basin (which root)* and *Branch*; on a limit set *Word (first map)* and *Scale (nesting depth)*; on a flame *Flame colour* |
+| **Trap Re**, **Trap Im** | The orbit trap's point (shown under *Orbit trap (point)*) |
+| **Trap Axis** | *Horizontal* or *Vertical* — the line the trap measures to (shown under *Orbit trap (axis)*) |
+| **Colour Travels** | Makes the colour move with the particles: each takes the colour of the fractal where it starts and shifts it as it travels, so colour bands run along the flow (shown under a fractal mapping) |
+| **Colour Travel Rate** | How fast the colour changes as a particle travels — palette cycles per half the figure travelled. Low values give long, slow colour streams; high values short bands (shown while Colour Travels is on) |
 
 The **Map** is worth experimenting with before the palette itself — the same gradient mapped by *depth*
 reads as atmosphere, and mapped by *particle index* reads as a rainbow laid along the figure.
@@ -1363,8 +1470,37 @@ reads as atmosphere, and mapped by *particle index* reads as a rainbow laid alon
 > to do nothing, because they are being overwritten rather than ignored. Set the palette to **None** to
 > get them back.
 
+> **On a limit set and a flame, three more mappings colour by the figure itself.** *Word (first map)* gives each of
+> a limit set's primary branches its own colour; *Scale (nesting depth)* colours it by size, big pearls to fine dust;
+> *Flame colour* paints each flame particle by the transforms it passed through last — the flame's sub-copies.
+> **On a flame, *Particle index* follows the structure too**: the index colour controls act on the flame's
+> sub-copies rather than on the order of the particles. ⚠️ A *Cosine* or *Cycle* palette wraps round, so on a flame
+> whose transforms sit at colours 0, ½ and 1 whole-number **Cycles** give those branches one colour — use a
+> fractional Cycle, some **Drift**, or a gradient such as **From the flame**.
+
 > **Two mappings have conditions.** *Temperature* needs a material to read temperatures from. *Depth*
 > gives one flat colour on a figure with no rotation, because every particle is then at the same depth.
+
+> **The six fractal mappings colour by the fractal itself.** *Escape time* by how quickly each particle's
+> point leaves the set, in bands by distance from it; *Escape angle* by the angle at which the point's orbit
+> leaves (Julia, Mandelbrot) or the direction from which it reaches its root (Newton), which paints petals and
+> rays; *Orbit trap (point)* by how close its orbit comes to the trap point, which paints rings; *Orbit trap
+> (axis)* by how close it comes to an axis, which paints stripes; *Basin* by which root a Newton figure's point
+> converges to; *Branch* by which piece of the Julia set a particle sits on (Layout **On the set**). Each is
+> listed only where the figure has it, and spread over the whole gradient by the figure's own range. They colour
+> the **particles** only — ribbons and neon lines take *Depth* instead.
+
+> **Without Colour Travels these colours stay in place.** They are a pattern laid over the picture: a particle
+> passing through takes the colour of where it is, so the colours themselves do not move (on a Cloud, a particle
+> following a contour of escape time keeps one colour for good). **Colour Travels** makes the colour move with the
+> particles instead. It works on the **Cloud** layout — **On the set** has no flow to travel along, and the row
+> says so there. On a gradient that does not cycle, the travelling colour runs up the gradient and back down
+> instead of jumping from its last colour to its first. The preview tiles show the colours without the travel.
+
+![The Colour Palette section on Julia Rabbit Travelling Colours: Palette Cosine Prismatic, Map Escape angle, Colour Travels ticked and Colour Travel Rate at 2.50 cycles](manual-images/lab-visual-fx-colour-travels.png)
+
+*The **Colour Palette** section on `Julia Rabbit Travelling Colours`: **Palette** *Prismatic*, **Map** *Escape angle*,
+**Colour Travels** on and **Colour Travel Rate** 2.50 cycles.*
 
 > **Particle index is the odd one out**, and usefully so: it is computed on the processor rather than
 > the graphics card, which means it reaches *every* render mode — including ribbons and neon lines,
@@ -2097,9 +2233,11 @@ The row at the very top chooses which **kind** of figure the preset draws:
 |---|---|
 | **Waves** | Up to three sine waves added together per axis. The original figure, and what most presets use. |
 | **Self-similar curve** | One continuous stroke built by repeating a rule — a space-filling lattice, a coastline, a branching tree. |
+| **Limit set** | A Kleinian necklace, the Apollonian gasket or 3-D sphere dust — one continuous stroke through a fractal set. |
+| **Flame** | A fractal flame: glowing filaments from a few transforms and their variations. |
 
-The rest of the tab changes with this choice, because the two kinds have nothing in common to edit: a
-wave slot cannot affect a curve, and a turn angle cannot affect a wave.
+The rest of the tab changes with this choice, because the kinds have nothing in common to edit: a
+wave slot cannot affect a curve, a turn angle cannot affect a wave, and a flame's transforms belong to it alone.
 
 **Switching is safe to explore, and that is worth knowing before you try it.** Changing the type does
 **not** clear the settings of the other kind — they are kept, and switching back restores that figure
@@ -2190,7 +2328,7 @@ inside. The **reach** figure on the right is the widest the curve gets, in model
 > to agree.
 >
 > ⚠️ **Their breathing is not, and cannot be.** The Score shows no instant in time — that is why it takes
-> no rotation and no grading either — so **Temper**, **Stretch**, **Sway** and **Flare** are absent and
+> no rotation and no grading either — so **Sharpness Wobble**, **Travel Wobble**, **Offset Wobble** and **Grow Wobble** are absent and
 > the diagram draws the figure at each operator's base value. That is exactly the figure the engine
 > renders at the start of a cycle, not an approximation of one.
 >
@@ -2210,14 +2348,15 @@ again.
 #### The curve controls
 
 When the figure type is **Self-similar curve**, the three wave slots are replaced by a single **Curve**
-section. Every row here except **Rule** and **Smoothness** is a **triple** — the value, plus a **Depth**
-and a **Rate** that make it wobble over time, exactly as the wave rows work.
+section. Every row here except **Rule** and **Smoothness** is a **triple** — the value, plus a **Wobble**
+(how far it swings either side) and a **Rate** (how fast, shown as the period of one cycle) that make it move over
+time: **Yaw Wobble** and **Yaw Rate**, **Copy Twist Wobble** and **Copy Twist Rate**, and so on.
 
 ![The Composer on a curve preset: the Shape diagram, Framing & Preview open, and the Curve section](manual-images/lab-composer-curve.png)
 
 *`Curve Morph` in the Composer: the **Shape** diagram of the curve in its three planes, **Framing &
 Preview** opened, then the **Curve** section — the **Rule** (Koch quadratic), the line naming its published
-angle and recursion range, and the Recursion and Yaw rows with their wobble pairs.*
+angle and recursion range, **Recursion** with its **Recursion Wobble** and **Recursion Rate**, and **Yaw**.*
 
 | Row | What it does |
 |---|---|
@@ -2225,12 +2364,13 @@ angle and recursion range, and the Recursion and Yaw rows with their wobble pair
 | **Recursion** | How many times the rule is applied. Fractional values blend two levels, so the curve **subdivides smoothly** — new detail appears *between* existing strokes rather than the whole figure growing. |
 | **Yaw** | The turn angle, left and right. **The rule's published angle is a landmark, not a limit:** other angles give other named fractals, and sweeping this is the point of the whole type. |
 | **Pitch**, **Roll** | The other two turn axes. They appear only for a rule whose pattern actually uses them — most rules are flat and turn in one plane only, so on those two rows are simply absent. |
-| **Twist** | Rotates chosen copies of the curve about their own axis, at every level at once, so a flat curve opens into three dimensions. On **Dragon**, 180° *is* the Lévy C curve (and on **Lévy C**, the dragon): one slider folds one named fractal into the other. On **Plant** it turns the branches about the trunk; on **Hilbert 2D** and **Peano** the square lattice opens out. Shown only on rules that have copies to twist. |
-| **Stretch** | Grows or shrinks the branches at every level at once, while the trunk keeps its length. 1× is the rule as published. Shown only on a rule with branches (**Plant**). |
+| **Copy Twist** | Rotates chosen copies of the curve about their own axis, at every level at once, so a flat curve opens into three dimensions. On **Dragon**, 180° *is* the Lévy C curve (and on **Lévy C**, the dragon): one slider folds one named fractal into the other. On **Plant** it turns the branches about the trunk; on **Hilbert 2D** and **Peano** the square lattice opens out. Shown only on rules that have copies to twist. |
+| **Copy Stretch** | Grows or shrinks the branches at every level at once, while the trunk keeps its length. 1× is the rule as published. Shown only on a rule with branches (**Plant**). |
+|  | ⚠️ **Copy Twist and Copy Stretch act on the curve's own copies.** Visual FX's **Twist** is a different operator — it wrings the finished figure of any type — and on a curve its Deformation section says so. |
 | **Descend** | Travels *into* the curve, revealing finer structure as you go. It is **not** Figure Scale: the figure does not get bigger, it gets deeper. Available on **Hilbert 2D**, **Hilbert 3D** and **Peano** — the rules whose structure can be indexed backwards — and absent on the rest. On Peano each step into the curve is a factor of three rather than two. |
 | **Smoothness** | Rounds the curve's corners toward a spline. At 0 the stroke is exactly as the rule draws it. Raising it also makes deeper recursions readable instead of solid. |
 | **Growth** | Animates the curve growing (see *Growth, plants and the tetrahedra* below). **Off** — the curve is simply there. **Grow once** — it grows from a seed to its Recursion and stays grown. **Loop** — it grows, holds, withers back and starts again. **Loop, new plant each time** — every regrowth is a new specimen (offered on plants). |
-| **Growth time**, **Pause** | How long one growth takes (and the wither), and how long the curve rests fully grown — and again as a seed — before turning round. Shown while Growth is on. |
+| **Growth Time**, **Pause** | How long one growth takes (and the wither), and how long the curve rests fully grown — and again as a seed — before turning round. Shown while Growth is on. |
 | **Taper** | Makes the particles smaller from the trunk towards the tips, like a real plant's branches. 0 is off. Shown on the branching rules. It shows on the particle and splat renderings only; under Neon Lines or Ribbons the plant stays even. |
 | **Seed** | Which specimen of the **Wild Plant** you see. The same number always gives the same plant; **New** picks a random sibling. Shown on the Wild Plant only. |
 
@@ -2242,14 +2382,14 @@ wobbling angle rebuilds this rule's curve every frame.*
 
 **Two things that are easy to be surprised by:**
 
-- **Picking a rule resets its shape.** Recursion, Yaw, Pitch, Roll, Twist and Stretch all go back to
+- **Picking a rule resets its shape.** Recursion, Yaw, Pitch, Roll, Copy Twist and Copy Stretch all go back to
   the new rule's own starting point, with no wobble. Each rule has a different useful range, so carrying
   a 120° angle onto a rule whose range stops at 60° would silently clamp it and give you a figure that is
   neither. Smoothness and Descend are kept.
-- **On Hilbert 2D and Peano, Twist and Yaw take turns.** Twist works on these two only at the lattice
-  angle, so while Twist is in use the Yaw rows are greyed out, and while Yaw is away from its landmark the
-  Twist rows are. A note under the rows says which to set back.
-- **Descend and Twist do not combine.** While the curve is descending, Twist and Stretch have no effect;
+- **On Hilbert 2D and Peano, Copy Twist and Yaw take turns.** Copy Twist works on these two only at the lattice
+  angle, so while Copy Twist is in use the Yaw rows are greyed out, and while Yaw is away from its landmark the
+  Copy Twist rows are. A note under the rows says which to set back.
+- **Descend and Copy Twist do not combine.** While the curve is descending, Copy Twist and Copy Stretch have no effect;
   set Descend back to 1× to use them.
 - **On a few rules a wobbling angle is noticeably more expensive**, and the tab says so in a note when
   it applies. The space-filling rules — Hilbert, Moore, Peano — and the Twindragon have to rebuild the whole
@@ -2272,7 +2412,7 @@ preset is seen growing. The preview grid shows growing presets **fully grown**, 
 - Growth pauses while **Descend** is above 1×: the zoom and the growth both drive the recursion. The tab says so.
 - The **Speed** setting slows growth with everything else.
 
-![The Growth section on Plant Wild: Loop, new plant each time, Growth time, Pause, Taper and Seed](manual-images/lab-composer-growth.png)
+![The Growth section on Plant Wild: Loop, new plant each time, Growth Time, Pause, Taper and Seed](manual-images/lab-composer-growth.png)
 
 *`Plant Wild` in the Composer: the **Wild Plant** rule, and below the curve rows the **Growth** section — **Loop,
 new plant each time**, 12 s to grow, a 2 s pause before it regrows, a **Taper** of 0.60 so the twigs are finer
@@ -2289,7 +2429,7 @@ reading of that bush, kept because the preset `Growing Corals` is built on it. L
 half size — the middle stays empty, so it is a lacy shell of nested pyramids rather than a solid. Seen straight down
 one of its axes it reads as a square lattice. The **Hill Tetrahedron** is the tetrahedron that *can* fill space —
 one sixth of a cube — and its curve is a single continuous line through all of its pieces. Both are built from
-tetrahedra placed in 3-D, so they have no Yaw, Pitch, Roll or Twist rows and cannot be customized, and neither has
+tetrahedra placed in 3-D, so they have no Yaw, Pitch, Roll or Copy Twist rows and cannot be customized, and neither has
 Descend.
 
 ![The Composer on Curve Tetra Pyramids: the Sierpinski Tetrahedron in the three Shape planes and its curve rows](manual-images/lab-composer-tetra.png)
@@ -2352,7 +2492,7 @@ the generator editor (above) cannot describe Fork Tree: no single shape is repea
 - **Growth: Loop, new plant each time** grows the plant **by branch order**, following the brackets. Everything
   outside any bracket is the trunk and grows first; then every branch one bracket deep; then the branches inside
   those; and so on. At level 6 Fork Tree's drawn branches reach five brackets deep, so it grows in six steps. With
-  **Growth time** 12 s each order gets about 2 s, and then the plant withers back tips first.
+  **Growth Time** 12 s each order gets about 2 s, and then the plant withers back tips first.
 - **Taper 0.6** thins each branch order in turn: the trunk keeps its full size, and the deepest twigs keep 40 % of
   it.
 - In the demo, **3-D Symmetry** then repeats the whole plant around the centre, two copies on each corner of a
@@ -2389,7 +2529,7 @@ Under the rows, a **Generator** table lists the steps, one per row:
 ![The Customize editor on Curve Rosette Chain: the curve rows, the Generator table with three moves, and the status line](manual-images/lab-composer-customize.png)
 
 *`Curve Rosette Chain`, one of the two presets made under **Customize** (the other is `Chaos to Order`): the line under the Rule says *Custom
-generator · 3 pieces*, the **Twist** rows exist because every step is marked for Twist, and the **Generator**
+generator · 3 pieces*, the **Copy Twist** rows exist because every step is marked for Copy Twist, and the **Generator**
 table shows its three moves (turns +1, −1, −1, the second reversed). Under the table: **+ Move**, **+ Retrace**,
 **Show lift**, **Starting shape**, the status line and the density readout.*
 
@@ -2402,7 +2542,7 @@ table shows its three moves (turns +1, −1, −1, the second reversed). Under t
 | **Length** | The step's length relative to the others. Unequal lengths are fine. |
 | **Reverse** | Walk this piece's copy backwards. |
 | **Orient** | Rotate this piece about its own direction: 180° mirrors it, 90° and 270° turn it out of the plane. |
-| **Twist**, **Stretch** | Let the **Twist** / **Stretch** rows act on this piece. Those rows appear as soon as one piece is marked. |
+| **Twist**, **Stretch** | Let the **Copy Twist** / **Copy Stretch** rows act on this piece. Those rows appear as soon as one piece is marked. |
 | **↑ ↓ ✕** | Move the step earlier or later, or remove it. Removing a move also removes the retrace that walks back along it. |
 
 **Reading a generator — Terdragon as the example.** Choose Customize on **Terdragon** and the table shows
@@ -2511,19 +2651,19 @@ share (33 %, 33 %, 34 %) — the **Seed** row above picks which specimen grows.*
 > | **Recursion** subdividing | `Curve Subdivide` — new detail appearing between existing strokes, not the figure growing |
 > | **Descend** travelling into the curve | `Curve Descent` and `Curve Volume` in three dimensions, `Curve Plane Dive` flat, where the zoom is easiest to read |
 > | **Pitch** and **Roll**, the two rows most rules do not have | `Curve Tilt` |
-> | **Twist** folding one named fractal into another | `Curve Fold` — the dragon folding into the Lévy C curve and back |
-> | the fold as a **Mixer** crossfade | `Curve Fold A` and `Curve Scroll` — the dragon and, at a half-turn of Twist, the Lévy C curve: load them as Deck A and Deck B and drag the crossfader |
-> | **Twist** opening a lattice | `Curve Hilbert Opening` and `Curve Peano Fold` |
-> | **Twist** on a branching plant | `Curve Spiral Thicket` — the branches turning about the trunk |
-> | **Stretch** | `Curve Breathing Thicket` — the branches growing and receding at every level at once |
+> | **Copy Twist** folding one named fractal into another | `Curve Fold` — the dragon folding into the Lévy C curve and back |
+> | the fold as a **Mixer** crossfade | `Curve Fold A` and `Curve Scroll` — the dragon and, at a half-turn of Copy Twist, the Lévy C curve: load them as Deck A and Deck B and drag the crossfader |
+> | **Copy Twist** opening a lattice | `Curve Hilbert Opening` and `Curve Peano Fold` |
+> | **Copy Twist** on a branching plant | `Curve Spiral Thicket` — the branches turning about the trunk |
+> | **Copy Stretch** | `Curve Breathing Thicket` — the branches growing and receding at every level at once |
 > | **Yaw** between two named fractals on one rule | `Curve Koch Cesaro` — the Koch curve at 60° opening into the Cesàro curve at 85° |
 > | **Descend** on a rule that divides by three | `Curve Peano Descent` |
 > | a rule that **closes into a loop** | `Curve Weave` (Moore), `Curve Snowflake` (the Koch curve round a triangle, its recursion breathing so the flake subdivides), `Curve Pentigree` (the only five-fold figure), `Curve Twindragon` (two dragons back to back, a tile) and `Curve Fudgeflake` (three terdragons round a triangle) |
-> | a **Customize** generator, edited in the table | `Curve Rosette Chain` — three steps no named rule has, a chain of hexagonal rosettes opening into 3-D as its Twist breathes |
+> | a **Customize** generator, edited in the table | `Curve Rosette Chain` — three steps no named rule has, a chain of hexagonal rosettes opening into 3-D as its Copy Twist breathes |
 > | a **Customize** curve no named rule draws | `Curve Golden Dragon` — the golden dragon, two steps of unequal length (1 and 0.75) at about 80°, curling into a chain of spirals |
 > | the **same Customize steps with one copy reversed** | `Curve Golden Lightning` — the golden dragon's two steps with the second walked backwards: the spirals become a branching, lightning-like dendrite |
 > | a **Customize** coastline under **3-D Symmetry** | `Curve Zigzag Cross` — six unit steps at right angles (turns 0, +1, −1, −1, +1, 0) breathing their angle, repeated round the vertices of a tetrahedron |
-> | a **Customize** starting from a 3-D rule | `Chaos to Order` — the Hilbert 3-D lattice under Customize, drawn as cells, its Twist breathing so the lattice folds out of disorder into order and back |
+> | a **Customize** starting from a 3-D rule | `Chaos to Order` — the Hilbert 3-D lattice under Customize, drawn as cells, its Copy Twist breathing so the lattice folds out of disorder into order and back |
 > | a **plant's productions**, edited | `Plant Custom Fork` (a third branch in Fork Tree's X), `Plant Custom Wild` (new weights and a fourth random alternative) and `Plant Custom Bloom` (a six-petal flower) |
 > | **Coral Bush** breathing, as a surface | `Growing Corals` — the coral bush with its Recursion breathing, so branches sprout and recede, drawn as Liquid under a 3-D Symmetry of overlapping copies |
 > | a **plant growing** from its trunk, a new specimen each time | `Plant Fork Tree` (pairs on a tetrahedron's corners, held by the figure centre, so the copies grow in through each other) |
@@ -2532,6 +2672,146 @@ share (33 %, 33 %, 34 %) — the **Seed** row above picks which specimen grows.*
 > | copies **growing out of the centre** (3-D Symmetry, **Grow from: Curve start**) | `Plant Burst`, `Plant Corner Cube`, `Plant Rosette` and `Curve Dragon Burst`; and the plants `Plant Wild` (the random plant — each regrowth a sibling — in pairs on the icosahedron's 20 faces), `Plant Wind Weed` (pairs on the cube's corners), `Plant Sprig` (the dodecahedron's 20 vertices), `Plant Fir Shoot` (a sphere of 16), `Plant Thicket Weed` (a sphere of 24), `Plant Flowering` (leaves and five-petal flowers, in pairs on the octahedron's 6 vertices) and `Plant Bush 3D` (the book's 3-D bush, a ring of 6) |
 > | a curve under a **liquid surface** | `Liquid Maze` — the Hilbert 3-D lattice of `Curve Subdivide`, its recursion breathing, drawn as liquid |
 > | what the **different rules** look like | `Curve Lattice` (a cube-filling lattice), `Curve Gasket` (a triangle), `Curve Island` (a coastline), `Curve Thicket` (a branching plant), `Curve Triad` (a triangular grid, the only rule that turns at 120°), `Curve Dragonfold` (a folded ribbon) and `Curve Minkowski` (a square-wave coastline) |
+
+#### The limit set controls
+
+When the figure type is **Limit set**, the wave slots are replaced by a single **Limit set** section. A limit set
+is what is left when a few maps are applied over and over and only the places where the points pile up are kept.
+Every particle sits on one *word* of those maps, and the words are visited in an order that walks along the set —
+so the figure is **one continuous stroke**, and trails, ribbons and Neon Lines work on it as they do on a curve.
+
+![The Composer on a necklace: the shape map, the μ fields and the rows below](manual-images/lab-composer-limitset.png)
+
+*`Necklace Loop` in the Composer: **Kind** *Necklace*, then the **shape map** — the lit region is every shape that
+makes a necklace, the bright edge is the fractal boundary, the red marker is the shape drawn this frame and the
+circle through it is the path of the current **Motion** — then the **Shape (μ)** fields, **Depth** at 9 with its
+readout line (*26 244 words · 30 000 particles = 1.1 particles per word*), and **Motion** *Loop* with **Loop Time**
+and **Loop Radius**.*
+
+| Row | What it does |
+|---|---|
+| **Kind** | **Necklace** — a chain of tangent circles whose pearls nest into ever finer pearls; its shape is yours to choose. **Gasket** — the Apollonian gasket, the classic packing of touching circles. **Sphere dust** — a fully 3-D dust of nested spheres caught between mirrors. |
+| **The shape map** | Necklace only. Every point in the **lit** region is a necklace shape; the dark region below the bright edge is not one at all. **Click or drag** to set the shape; the **mouse wheel** zooms. Near the edge the pearls are most intricate. |
+| **Shape (μ)** | The shape as two numbers (the real and imaginary part of `μ`), for typing an exact value. A value typed below the edge is **moved onto the edge**, and a line under the fields says so. **Reset view** zooms the map back out; the zoom is never saved. |
+| **Spheres** | Sphere dust only: how many mirrors, placed like the corners of a solid — **Tetrahedron (4)**, **Octahedron (6)** or **Cube (8)**. |
+| **Sphere Radius** | Sphere dust only: how big the mirrors are. The slider stops where neighbouring spheres touch, beyond which there is no fractal. |
+| **Depth** | How many maps deep the figure goes. Each step multiplies the detail by about three; 4 to 11 for the circle kinds, and up to 11, 7 or 6 for 4, 6 or 8 spheres. The line under it reads like *depth 9 · 26 244 words · 40 000 particles = 1.5 particles per word · one continuous stroke*: the particles are spread evenly along all the words, so Particle Number never has to match. |
+| **Motion** | **Off**; **Loop** (Necklace) — the shape circles a point of the map; **Breathe** — the shape swells and relaxes (the necklace's shape, the gasket's opening, the dust's sphere size); **Endless flow** (Gasket) — the gasket slides into itself forever, with no seam; **Route** (Necklace) — the shape travels a prepared path along the edge: *Along the edge*, *Into the cusp* or *Pearl drift*. |
+| **Loop Time**, **Loop Radius** | Under Loop: seconds for one loop, and how far it moves the shape on the map. Small loops near the edge already change the necklace a lot. |
+| **Breathe**, **Breathe Time** | Under Breathe: how far each breath moves the figure, and seconds for one breath in and out. |
+| **Flow Time** | Under Endless flow: seconds for the gasket to flow one full step into itself. |
+| **Route**, **Route Time** | Under Route: which path, and seconds for the whole of it. While a route runs it owns the shape, so the map and the fields show its path and do not take edits. |
+
+> **The particles keep their places while it moves.** A moving limit set is never re-drawn from scratch in one
+> frame: the next shape is built a little at a time and the figure glides to it, every particle staying on its
+> own word. So a breathing necklace is one figure deforming, not a sequence of figures.
+
+> **Two colour mappings are made for this figure** (Visual FX → Colour → Colour Palette → **Map**): **Word (first
+> map)** gives each of the primary branches its own colour, and **Scale (nesting depth)** colours by size — the
+> big pearls one end of the gradient, the finest dust the other.
+
+> **Worked examples**, all at the end of the library list: `Necklace Loop`, `Necklace Along the Edge` (a Route),
+> `Necklace Breathing Pearls`, `Gasket Endless Flow` and `Sphere Dust Octahedron`.
+
+#### The flame controls
+
+When the figure type is **Flame**, the wave slots are replaced by a single **Flame** section. A **fractal flame** is
+a few **transforms** — each a move, scale and turn followed by a bend, its **variation** — that the particles pass
+through at random; where they settle is a flame of glowing filaments. Every particle has its own fixed path through
+the transforms, so a still flame is perfectly still and a moving one moves every particle smoothly.
+
+![The Composer on an artist flame: Genome, the artist credit, Framing and the first rows](manual-images/lab-composer-flame.png)
+
+*`Flame Grand Julian` in the Composer, below the **Shape** diagram and **Framing & Preview**: **Genome** *Grand
+Julian A* (one of tyrantwave's flames) with **New random genome**, the line naming its artist and pack, **Framing**
+*The flame's own camera* with **Auto-fit**, **Depth from Colour** at 0, and the head of the first transform.*
+
+| Row | What it does |
+|---|---|
+| **Genome** | The set of transforms — the flame's identity. Grouped as **Prepared** (Spiral Bloom, Coral Flame, the four Gardens, Fire Tongue, Water Fern, Ember Ring), **Designed — Sierpiński family** (six variations on the Sierpiński triangle: Spheres, Bubbles, Inverted, Ball, Kaleidoscope, Dome) and one group **by** each artist of the flame editor Fractorium's example packs — 107 flames by b33rheart, mfeemster, pillemaster, tatasz, triptychaos and tyrantwave. An edited or random flame shows as **Your own**. |
+| **New random genome** | Rolls a random flame. Blank and dot-like results are thrown away before you see them, and the flame you had goes into History. |
+| *By …* | Under an artist flame or an imported one: who designed it. |
+| **Framing** | Under an artist or imported flame: *The flame's own camera* — the centre, zoom and turn its artist chose. **Auto-fit** drops it and frames the whole flame automatically, as every other flame is. |
+| **Depth from Colour** | Lifts the flame into 3-D by its colour: each family of filaments gets its own depth. 0 keeps it flat. |
+| **Transform 1, 2, …** | One block each, described below. |
+| **+ Add transform**, **− Remove transform** | Between 2 and 32 transforms. A new one starts as a plain half-size move. |
+| **Motion** | **Off**; **Rotate a transform** — one transform turns, once per **Turn Time**; **Morph between genomes** — back and forth to another prepared flame (**Morph To**) over **Morph Time**; **Route** — a chain of prepared flames, each melting into the next, over **Route Time**: *Flame Garden* or *Fire and Water*. |
+| **Refill** | Motion Off only: fills the still flame in over time (below). |
+
+The line under the transforms reads like *8 transforms · 150 000 particles · no stroke order, so Point or Splat modes
+suit it*: unlike a curve or a limit set, a flame's particles are not in order along a line, so ribbons and Neon Lines
+have no stroke to follow.
+
+**A transform's rows.** Each transform is a collapsible block:
+
+| Row | What it does |
+|---|---|
+| **Variation n** | How this transform bends the plane — Swirl, Sinusoidal, Spherical and the rest. On a prepared flame each transform has one. |
+| **Variation n.1, n.2, …** and **Amount n.1, …** | On an artist, designed or imported flame each transform adds several variations together, each at its own **amount** — the way flame editors build a transform. Negative amounts reverse a variation. **Pre** and **Post** variations act before and after the sum. 67 variations are available. |
+| **+ Add variation** | Adds another, starting at a small amount of Spherical. |
+| **Weight n** | On a one-variation transform: how strongly the variation bends, from none (a plain move) to full. |
+| **Chance n** | How often the particles take this transform, relative to the others. At 0 it is never chosen. |
+| **Colour n** | The colour this transform pulls its particles towards — what the **Flame colour** mapping paints. |
+| **Opacity n** | How visible the points are that this transform drew last. At 0 the transform still shapes the flame but is never seen itself. |
+| **Colour Speed n** | How fast a point's colour moves towards this transform's colour each step. 0.5 is the classic halfway rule; 0 leaves the colour alone. |
+| **Rotate n**, **Scale X n**, **Scale Y n**, **Shear n**, **Offset X n**, **Offset Y n** | Turn, stretch, slant and move the transform before it bends. A negative Scale Y mirrors it. |
+
+##### Refill — a still flame that fills itself in
+
+A still flame shows exactly as many points as **Particle Number** — 150 000 on the demo and imported flames —
+where dedicated flame software adds up hundreds of millions. **Refill** lets a still flame renew a share of its
+points every second: each renewed point moves to a new place on the *same* figure, and the trail keeps the old one a
+moment, so far more of the flame shows. The readout is renewals per second, 0 to 4; at 0 every point stays fixed.
+
+> ⚠️ **Refill needs a long Trail Decay** (Visual FX → Particles → Render Mode), about **0.97**. With a short trail a
+> renewed point fades within a few frames and the flame sparkles instead of filling in. Refill is hidden while the
+> flame moves, because a moving flame renews its points anyway.
+
+> **Colour on a flame.** Each particle carries a **flame colour** that records which transforms it passed through
+> last — in a self-similar flame, which **sub-copy** it is in. **Map: Flame colour** paints that directly. **Map:
+> Particle index** uses it too: on a flame the index colour controls (**Cycles**, **Drift**, Warmth) act on the
+> flame's structure, so the colour repeats across its branches and the drift streams colour through them while the
+> shape stays still. An artist or imported flame brings its own gradient, listed in **Palette** as **From the
+> flame**.
+
+> **Worked examples**, all at the end of the library list: `Flame Spiral Bloom` (no material — the silky look),
+> `Flame Coral Morph` (a non-fire material on splats), `Flame Relief` (the Fire material as a real fire), the
+> Sierpiński family `Flame Sierpinski Filled`, `Flame Sierpinski Carpet`, `Flame Sierpinski Spheres`,
+> `Flame Sierpinski Kaleidoscope` and `Flame Sierpinski Inverted`, the tilings `Flame Hextile Gate`,
+> `Flame Hextile Gosper` and `Flame Hextile Triangles`, and the ornaments `Flame Grand Julian`,
+> `Flame Grand Julian Jewel`, `Flame Flipped Disc` and `Flame Square Tile`.
+
+##### Importing a flame file
+
+Flames made in the dedicated flame editors — **Apophysis**, **JWildfire**, **Fractorium**, and the original
+**flam3** — are saved as `.flame` (or `.flam3`) files. The Lab's **Import** reads them directly: choose the file as
+you would a preset. One file can hold many flames, so a picker opens first.
+
+![The flame import picker: one checkbox per flame, notes under the ones that will differ](manual-images/lab-import-flames.png)
+
+*The picker for a file of fourteen flames: each has a checkbox; an amber line under a flame names the variations this
+engine does not have; a red line marks a flame offered **unticked** because it would show only a few dots; a blue
+line says a flame will be framed automatically. **All** and **None** tick or untick every flame.*
+
+- **Each ticked flame becomes a preset**, named after the flame, with its own colours (its gradient, listed as
+  **From the flame**) and its own framing. A name already in the library gets the next free ` v2`, ` v3`.
+- **Variations this engine does not have are replaced by Linear**, and the amber line names them. Such a flame still
+  imports, but may look different from the original — sometimes very different, when the replaced variations were
+  what shaped it.
+- **A flame that would come out black is offered unticked.** Before showing the picker, the Lab builds every flame
+  briefly. One that collapses to a few dots — usually because the variations that spread it out were replaced — is
+  unticked, with the reason. You can still tick it.
+- **A flame whose own framing would show nothing is framed automatically.** When replaced variations have moved the
+  figure away from its artist's camera, the import frames it automatically instead and says so. A flame imported
+  unchanged always keeps its artist's framing, however tight.
+- **Every import gets the same look**: 150 000 star particles with soft glow and bloom, **Trail Decay** 0.97,
+  **Figure Scale** 1, a slow turn about Z, no Translation Map, and **Refill** at 1.2 per second — a clean starting point
+  to grade from.
+
+> **Where to find flame files.** The example packs of **Fractorium** (on GitHub, `mfeemster/fractorium`, in
+> `Data/examples` and `Data/Bench`) — the source of the artist flames in the Genome list; the test flames of
+> **JWildfire** (`thargor6/JWildfire`, `resources/flames`); flam3's own `test.flam3`; and many flame artists share
+> their parameters online. Any of the editors above saves the flame you are working on as a `.flame` file.
 
 #### A wave slot, control by control
 
@@ -3286,7 +3566,7 @@ this tab only and is not your Snapshot history.
 mutation on a palette preset can look as though nothing happened. It is printed on the panel rather
 than hidden in a tooltip precisely because it looks like a fault.
 
-> **Offset and Sway are never mutated, at any intensity and with every chip unlocked.** A random offset
+> **Offset and Offset Wobble are never mutated, at any intensity and with every chip unlocked.** A random offset
 > breaks the centring every preset is composed around and every rotation is taken about, so the results
 > would read as the tab being broken rather than as variety. **Sharpness, Travel, Grow and their
 > breathing are all in play**, so expect a *Wild* press to facet, open or ramp the figure.
@@ -3680,8 +3960,32 @@ running:
 
 Step 3 uses the fractal's own quantity — how fast each particle's point left the set — to light the
 figure, so the escape bands appear as brightness as well as position. **The *Escape time*
-driver is only in the dropdown while a fractal attractor is live**, which is why it is step 4 and not
+driver is only in the dropdown while a fractal attractor is live**, which is why it is step 3 and not
 step 1.
+
+**And a Julia set can move.** Pick a Julia attractor and let its constant travel:
+
+| Step | Tab | Section | Control | Set to |
+|---|---|---|---|---|
+| 4 | Visual FX | Figure → Attractor | **Preset** | *Julia Douady Rabbit* |
+| 5 | Visual FX | Figure → Attractor | **Motion** | **Tour**, with **Tour** *Grand Tour of the Families* |
+| 6 | Visual FX | Figure → Attractor | **Layout** | **On the set** |
+
+The **Julia Map** shows the tour's path through the Mandelbrot set and the marker travelling along it; the
+figure changes family as the marker crosses from one bulb of the set into the next. Set **Motion** back to
+*Off* and **click** anywhere on the map to pick a constant of your own — near the edge of the dark body is
+where the most intricate figures are.
+
+**And let the colour travel with it.** With **Layout** back on **Cloud**:
+
+| Step | Tab | Section | Control | Set to |
+|---|---|---|---|---|
+| 7 | Visual FX | Colour → Colour Palette | **Palette**, then **Map** | *Prismatic*, then *Escape angle* |
+| 8 | Visual FX | Colour → Colour Palette | **Colour Travels** | on |
+
+Step 7 paints the flow in petals and rays by the angle at which each point leaves the set; step 8 sets those
+colours moving, so bands of colour run along every contour as the particles travel. `Julia Rabbit Travelling
+Colours` is set up this way.
 
 ---
 
@@ -3810,6 +4114,9 @@ changing the shape's family.
 line in another will disappoint as soon as it rotates.
 
 > **Spend most of your time here.** A good figure carries a mediocre grade. The reverse is not true.
+
+> **Another kind of figure?** A self-similar curve, a limit set or a flame is chosen with **Figure type** at the top
+> of the Composer; each has its own section in §6.4 saying what to set.
 
 ### Step 2 — Scale and motion (Visual FX → Figure → Framing & Timing)
 

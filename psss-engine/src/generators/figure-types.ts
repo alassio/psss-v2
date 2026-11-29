@@ -42,7 +42,7 @@ export interface FigureTypeEntry {
   /** One line, shown beside the dropdown so the choice explains itself (`36.11`). */
   readonly description: string;
   /** Which `generators` block holds this type's parameters (`36.2`). */
-  readonly configKey: 'waves' | 'attractor' | 'lsystem';
+  readonly configKey: 'waves' | 'attractor' | 'lsystem' | 'limitset' | 'flame';
   /** Offered in the picker? ⚠️ `'attractor'` is reserved and NOT selectable — see below. */
   readonly selectable: boolean;
   readonly motion: FigureMotion;
@@ -70,6 +70,24 @@ export const FIGURE_TYPES: readonly FigureTypeEntry[] = [
     configKey: 'lsystem',
     selectable: true,
     motion: 'static',
+  },
+  // Phase 48 (`48.D1`) — the iterated-map figures. A limit set is still unless its Motion moves it; a flame's chaos game
+  // keeps stepping, so it is intrinsically in motion.
+  {
+    key: 'limitset',
+    label: 'Limit set',
+    description: 'A Kleinian necklace, the Apollonian gasket or 3-D sphere dust — one continuous stroke through a fractal set.',
+    configKey: 'limitset',
+    selectable: true,
+    motion: 'static',
+  },
+  {
+    key: 'flame',
+    label: 'Flame',
+    description: 'A fractal flame: glowing filaments from a few transforms and their variations.',
+    configKey: 'flame',
+    selectable: true,
+    motion: 'intrinsic',
   },
   {
     /*

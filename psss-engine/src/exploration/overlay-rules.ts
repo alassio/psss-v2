@@ -386,6 +386,10 @@ export const UNCONDITIONAL_KEYS = [
    * samples. **An allowlist that tracks today's pairings is one that goes red when the library grows.**
    */
   'taperX', 'taperY', 'taperZ', 'bendX', 'bendY', 'bendZ',
+  // Phase 53 (`53.1`) — the Barr breathing: SKIPPED at depth 0 (`resolveOp`), the strong claim, Offset's breathing's reason
+  'twistDepthX', 'twistDepthY', 'twistDepthZ', 'twistRateX', 'twistRateY', 'twistRateZ',
+  'taperDepthX', 'taperDepthY', 'taperDepthZ', 'taperRateX', 'taperRateY', 'taperRateZ',
+  'bendDepthX', 'bendDepthY', 'bendDepthZ', 'bendRateX', 'bendRateY', 'bendRateZ',
   'invertAmount', 'invertRadius',
   /*
    * v8 31.2. ⚠️ **THREE MORE, ADMITTED BY THE RULE AND NOT BY AN OBSERVED RED** — the header's own
@@ -733,6 +737,102 @@ export const OVERLAY_RULES = {
     group: 'attractor', law: { kind: 'snap' },
     mutate: { kind: 'continuous', min: 0.4, max: 20, scale: 'geometric', unit: 'OP_RATE_* breathing rate' },
     scale: { kind: 'none', why: 'A rate is not a magnitude a Sliders multiplier could mean anything by.' },
+  },
+  /*
+   * Phase 47 — the escape-time figure in motion. ⚠️ **Every key SNAPS, as every attractor key does** — and that is a
+   * measured deviation from `47.D22` (a straight-line blend of two constants), recorded in the build record: an
+   * absent `attractorJuliaRe` means the TABLE's constant, which has no scalar identity `SCALAR_IDENTITIES` could
+   * supply, and `attractorIndex` itself snaps at 0.5, so a blended constant would be drawn on the wrong attractor for
+   * half the fader. Snapping lands exactly on both endpoints (`mixercheck`). The scalars are `continuous` for the
+   * Randomiser, which jitters them ONLY while the motion they shape is running (`randomize.ts`); the constant is
+   * FROZEN there (it may move only inside its family, through `ρ` — a walk this build does not take).
+   */
+  attractorJuliaRe: {
+    group: 'attractor', law: { kind: 'snap' },
+    mutate: { kind: 'frozen', why: 'the constant may only move inside its family, through rho; the Randomiser takes no such walk' },
+    scale: { kind: 'none', why: 'A coordinate in the c-plane, not a magnitude.' },
+  },
+  attractorJuliaIm: {
+    group: 'attractor', law: { kind: 'snap' },
+    mutate: { kind: 'frozen', why: 'the constant may only move inside its family, through rho; the Randomiser takes no such walk' },
+    scale: { kind: 'none', why: 'A coordinate in the c-plane, not a magnitude.' },
+  },
+  attractorMotion: {
+    group: 'attractor', law: { kind: 'snap' },
+    mutate: { kind: 'frozen', why: 'the motion mode is an authored identity (Loop needs a family); it is never re-rolled' },
+    scale: { kind: 'categorical' },
+  },
+  attractorLoopTime: {
+    group: 'attractor', law: { kind: 'snap' },
+    mutate: { kind: 'continuous', min: 20, max: 120, scale: 'geometric', unit: 'seconds per loop or circle' },
+    scale: { kind: 'none', why: 'A period, not a magnitude a Sliders multiplier could mean anything by.' },
+  },
+  attractorEdge: {
+    group: 'attractor', law: { kind: 'snap' },
+    mutate: { kind: 'continuous', min: 0.3, max: 0.95, scale: 'linear', unit: 'share of the way from the family centre to its edge' },
+    scale: { kind: 'none', why: 'A position inside the family, not a magnitude.' },
+  },
+  attractorEdgeDepth: {
+    group: 'attractor', law: { kind: 'snap' },
+    mutate: { kind: 'continuous', min: 0, max: 0.15, scale: 'linear', unit: 'how far Edge swells and settles, as a share of the family radius' },
+    scale: { kind: 'none', why: 'Identity is 0, where the breathing is SKIPPED; no scaler owns it.' },
+  },
+  attractorEdgeRate: {
+    group: 'attractor', law: { kind: 'snap' },
+    mutate: { kind: 'continuous', min: 20, max: 120, scale: 'geometric', unit: 'seconds per breath of Edge' },
+    scale: { kind: 'none', why: 'A period, not a magnitude a Sliders multiplier could mean anything by.' },
+  },
+  attractorCircleRadius: {
+    group: 'attractor', law: { kind: 'snap' },
+    mutate: { kind: 'continuous', min: 0.005, max: 0.06, scale: 'geometric', unit: 'radius of the circle in the c-plane' },
+    scale: { kind: 'none', why: 'Read only on the Circle motion; no Sliders multiplier owns it.' },
+  },
+  attractorTour: {
+    group: 'attractor', law: { kind: 'snap' },
+    mutate: { kind: 'frozen', why: 'a tour is an authored identity, never re-rolled' },
+    scale: { kind: 'categorical' },
+  },
+  attractorTourTime: {
+    group: 'attractor', law: { kind: 'snap' },
+    mutate: { kind: 'continuous', min: 45, max: 240, scale: 'geometric', unit: 'seconds per round of the tour' },
+    scale: { kind: 'none', why: 'A period, not a magnitude a Sliders multiplier could mean anything by.' },
+  },
+  attractorRootMotion: {
+    group: 'attractor', law: { kind: 'snap' },
+    mutate: { kind: 'frozen', why: 'the root motion is an authored identity, never re-rolled' },
+    scale: { kind: 'categorical' },
+  },
+  attractorRootSpeed: {
+    group: 'attractor', law: { kind: 'snap' },
+    mutate: { kind: 'continuous', min: 10, max: 120, scale: 'geometric', unit: 'seconds per turn or breath of the roots' },
+    scale: { kind: 'none', why: 'A period, not a magnitude a Sliders multiplier could mean anything by.' },
+  },
+  paletteTrapRe: {
+    group: 'color', law: { kind: 'snap' },
+    mutate: { kind: 'frozen', why: 'the trap point is placed by eye against the figure; a nudge moves the colouring, not the look' },
+    scale: { kind: 'none', why: 'A coordinate in the plane, not a magnitude.' },
+  },
+  paletteTrapIm: {
+    group: 'color', law: { kind: 'snap' },
+    mutate: { kind: 'frozen', why: 'the trap point is placed by eye against the figure; a nudge moves the colouring, not the look' },
+    scale: { kind: 'none', why: 'A coordinate in the plane, not a magnitude.' },
+  },
+  paletteTrapAxis: {
+    group: 'color', law: { kind: 'snap' },
+    mutate: { kind: 'frozen', why: 'the trap kind is an authored identity, never re-rolled' },
+    scale: { kind: 'categorical' },
+  },
+  // Phase 51 (`51.D13`) — Colour Travels SNAPS (invariant 16: it changes what the colour IS); its rate LERPS exactly to
+  // its endpoints, the engine default being its identity (`SCALAR_IDENTITIES`).
+  paletteTravel: {
+    group: 'color', law: { kind: 'snap' },
+    mutate: { kind: 'frozen', why: 'whether colour travels is an authored identity, never re-rolled' },
+    scale: { kind: 'categorical' },
+  },
+  paletteTravelRate: {
+    group: 'color', law: { kind: 'lerp' },
+    mutate: { kind: 'continuous', min: 0.5, max: 8, scale: 'geometric', unit: 'palette cycles per figure half-extent travelled' },
+    scale: { kind: 'none', why: 'A rate of colour travel, not a magnitude a Sliders multiplier could mean anything by.' },
   },
 
   // ── Render mode. Twin of `renderer.mode`, which snaps in the SAME group (see the twin rule above).
@@ -1210,6 +1310,156 @@ export const OVERLAY_RULES = {
       unit: 'curvature rate per half-extent about Z (BEND_MAX_RATE in core/deform-limits.ts)',
     },
     scale: { kind: 'none', why: 'Identity is 0, where a multiplier is inert; no scaler owns it.' },
+  },
+  /*
+   * Phase 53 (`53.1`) — the BREATHING of Twist, Taper and Bend: 18 keys by Phase 34's per-axis convention (`34.D11`).
+   * ⚠️ `lerp`, identity 0 (the modulator is SKIPPED at depth 0 — the strong claim `UNCONDITIONAL_KEYS` admits).
+   * `continuous` by the owner's ruling (2026-11-27: "vary them"), within each operator's own Randomiser range — the
+   * bases' — and Travel's rate track; unlike Offset's breathing, a Barr swing cannot push a figure off centre.
+   */
+  twistDepthX: {
+    group: 'shape', law: { kind: 'lerp' },
+    mutate: {
+      kind: 'continuous', min: -2, max: 2, scale: 'linear',
+      unit: 'signed breathing depth of the twist about X: turns per half-extent (TWIST_MAX_TURNS)',
+    },
+    scale: { kind: 'none', why: 'Identity is 0, where the modulator is SKIPPED; no scaler owns it.' },
+  },
+  twistDepthY: {
+    group: 'shape', law: { kind: 'lerp' },
+    mutate: {
+      kind: 'continuous', min: -2, max: 2, scale: 'linear',
+      unit: 'signed breathing depth of the twist about Y: turns per half-extent (TWIST_MAX_TURNS)',
+    },
+    scale: { kind: 'none', why: 'Identity is 0, where the modulator is SKIPPED; no scaler owns it.' },
+  },
+  twistDepthZ: {
+    group: 'shape', law: { kind: 'lerp' },
+    mutate: {
+      kind: 'continuous', min: -2, max: 2, scale: 'linear',
+      unit: 'signed breathing depth of the twist about Z: turns per half-extent (TWIST_MAX_TURNS)',
+    },
+    scale: { kind: 'none', why: 'Identity is 0, where the modulator is SKIPPED; no scaler owns it.' },
+  },
+  twistRateX: {
+    group: 'shape', law: { kind: 'lerp' },
+    mutate: {
+      kind: 'continuous', min: 0.4, max: 60, scale: 'geometric',
+      unit: 'breathing rate of the twist about X; 0 = never cycles (OP_RATE_MIN/OP_RATE_MAX)',
+    },
+    scale: { kind: 'none', why: 'A rate is not a magnitude a Sliders multiplier could mean anything by.' },
+  },
+  twistRateY: {
+    group: 'shape', law: { kind: 'lerp' },
+    mutate: {
+      kind: 'continuous', min: 0.4, max: 60, scale: 'geometric',
+      unit: 'breathing rate of the twist about Y; 0 = never cycles (OP_RATE_MIN/OP_RATE_MAX)',
+    },
+    scale: { kind: 'none', why: 'A rate is not a magnitude a Sliders multiplier could mean anything by.' },
+  },
+  twistRateZ: {
+    group: 'shape', law: { kind: 'lerp' },
+    mutate: {
+      kind: 'continuous', min: 0.4, max: 60, scale: 'geometric',
+      unit: 'breathing rate of the twist about Z; 0 = never cycles (OP_RATE_MIN/OP_RATE_MAX)',
+    },
+    scale: { kind: 'none', why: 'A rate is not a magnitude a Sliders multiplier could mean anything by.' },
+  },
+  taperDepthX: {
+    group: 'shape', law: { kind: 'lerp' },
+    mutate: {
+      kind: 'continuous', min: -0.95, max: 0.95, scale: 'linear',
+      unit: 'signed breathing depth of the taper about X: cross-section scale per half-extent (TAPER_MAX)',
+    },
+    scale: { kind: 'none', why: 'Identity is 0, where the modulator is SKIPPED; no scaler owns it.' },
+  },
+  taperDepthY: {
+    group: 'shape', law: { kind: 'lerp' },
+    mutate: {
+      kind: 'continuous', min: -0.95, max: 0.95, scale: 'linear',
+      unit: 'signed breathing depth of the taper about Y: cross-section scale per half-extent (TAPER_MAX)',
+    },
+    scale: { kind: 'none', why: 'Identity is 0, where the modulator is SKIPPED; no scaler owns it.' },
+  },
+  taperDepthZ: {
+    group: 'shape', law: { kind: 'lerp' },
+    mutate: {
+      kind: 'continuous', min: -0.95, max: 0.95, scale: 'linear',
+      unit: 'signed breathing depth of the taper about Z: cross-section scale per half-extent (TAPER_MAX)',
+    },
+    scale: { kind: 'none', why: 'Identity is 0, where the modulator is SKIPPED; no scaler owns it.' },
+  },
+  taperRateX: {
+    group: 'shape', law: { kind: 'lerp' },
+    mutate: {
+      kind: 'continuous', min: 0.4, max: 60, scale: 'geometric',
+      unit: 'breathing rate of the taper about X; 0 = never cycles (OP_RATE_MIN/OP_RATE_MAX)',
+    },
+    scale: { kind: 'none', why: 'A rate is not a magnitude a Sliders multiplier could mean anything by.' },
+  },
+  taperRateY: {
+    group: 'shape', law: { kind: 'lerp' },
+    mutate: {
+      kind: 'continuous', min: 0.4, max: 60, scale: 'geometric',
+      unit: 'breathing rate of the taper about Y; 0 = never cycles (OP_RATE_MIN/OP_RATE_MAX)',
+    },
+    scale: { kind: 'none', why: 'A rate is not a magnitude a Sliders multiplier could mean anything by.' },
+  },
+  taperRateZ: {
+    group: 'shape', law: { kind: 'lerp' },
+    mutate: {
+      kind: 'continuous', min: 0.4, max: 60, scale: 'geometric',
+      unit: 'breathing rate of the taper about Z; 0 = never cycles (OP_RATE_MIN/OP_RATE_MAX)',
+    },
+    scale: { kind: 'none', why: 'A rate is not a magnitude a Sliders multiplier could mean anything by.' },
+  },
+  bendDepthX: {
+    group: 'shape', law: { kind: 'lerp' },
+    mutate: {
+      kind: 'continuous', min: -0.85, max: 0.85, scale: 'linear',
+      unit: 'signed breathing depth of the bend about X: curvature rate per half-extent (BEND_MAX_RATE)',
+    },
+    scale: { kind: 'none', why: 'Identity is 0, where the modulator is SKIPPED; no scaler owns it.' },
+  },
+  bendDepthY: {
+    group: 'shape', law: { kind: 'lerp' },
+    mutate: {
+      kind: 'continuous', min: -0.85, max: 0.85, scale: 'linear',
+      unit: 'signed breathing depth of the bend about Y: curvature rate per half-extent (BEND_MAX_RATE)',
+    },
+    scale: { kind: 'none', why: 'Identity is 0, where the modulator is SKIPPED; no scaler owns it.' },
+  },
+  bendDepthZ: {
+    group: 'shape', law: { kind: 'lerp' },
+    mutate: {
+      kind: 'continuous', min: -0.85, max: 0.85, scale: 'linear',
+      unit: 'signed breathing depth of the bend about Z: curvature rate per half-extent (BEND_MAX_RATE)',
+    },
+    scale: { kind: 'none', why: 'Identity is 0, where the modulator is SKIPPED; no scaler owns it.' },
+  },
+  bendRateX: {
+    group: 'shape', law: { kind: 'lerp' },
+    mutate: {
+      kind: 'continuous', min: 0.4, max: 60, scale: 'geometric',
+      unit: 'breathing rate of the bend about X; 0 = never cycles (OP_RATE_MIN/OP_RATE_MAX)',
+    },
+    scale: { kind: 'none', why: 'A rate is not a magnitude a Sliders multiplier could mean anything by.' },
+  },
+  bendRateY: {
+    group: 'shape', law: { kind: 'lerp' },
+    mutate: {
+      kind: 'continuous', min: 0.4, max: 60, scale: 'geometric',
+      unit: 'breathing rate of the bend about Y; 0 = never cycles (OP_RATE_MIN/OP_RATE_MAX)',
+    },
+    scale: { kind: 'none', why: 'A rate is not a magnitude a Sliders multiplier could mean anything by.' },
+  },
+  bendRateZ: {
+    group: 'shape', law: { kind: 'lerp' },
+    mutate: {
+      kind: 'continuous', min: 0.4, max: 60, scale: 'geometric',
+      unit: 'breathing rate of the bend about Z; 0 = never cycles (OP_RATE_MIN/OP_RATE_MAX)',
+    },
+    scale: { kind: 'none', why: 'A rate is not a magnitude a Sliders multiplier could mean anything by.' },
   },
   /*
    * v8 `33.2` — `Sharpness`. ⚠️ **`'shape'` BECAUSE IT CHANGES THE FIGURE, AND YET IT IS NOT A

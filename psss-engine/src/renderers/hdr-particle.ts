@@ -24,6 +24,7 @@ in float aDepth;
 in float aVelocity;
 in float aPointTemp;   // B14: temperature, so a film-look palette can be indexed by material heat
 in float aPointAge;    // per-particle lifetime seconds, for palette mapping 5 (age)
+in float aPointField;  // Phase 47: the escape-time field channel, for palette mapping 6 (GeneratorState.fields)
 /*
  * v8 31.2 (E112/E113/E137) -- the PACKED per-particle appearance channels: x = size, y = alpha,
  * z = lightness, each a MULTIPLIER whose neutral value is 1.0.
@@ -58,6 +59,7 @@ out float vSize;
 out float vPointTemp;
 out float vPointPos;   // spatial field, mapping 4
 out float vPointAge;   // cyclic age, mapping 5
+out float vPointField; // Phase 47: escape-time field, mapping 6
 out vec2 vChanAL;      // 31.2: the alpha and lightness multipliers, forwarded; size is applied here
 /*
  * v8 28.5 (28.D9) -- the CURVE CULL. uHideBelowIndex is state.waveCount when the dye is drawing and the
@@ -128,6 +130,7 @@ void main() {
   vPointPos = (sin(aPosition.x * 0.003) * 0.5 + 0.5) * (cos(aPosition.y * 0.004) * 0.5 + 0.5);
   // Mapping 5 (age): the same staggered 6-second cycle as heatMode 'age'.
   vPointAge = fract(aPointAge / 6.0);
+  vPointField = aPointField;
   vChanAL = aChannels.yz;
 }`;
 
@@ -141,6 +144,7 @@ in float vSize;
 in float vPointTemp;   // B14: per-particle temperature, for uPaletteMapping == 3
 in float vPointPos;    // spatial field, mapping 4
 in float vPointAge;    // cyclic age, mapping 5
+in float vPointField;  // Phase 47: escape-time field, mapping 6
 in vec2 vChanAL;       // 31.2: x = alpha multiplier, y = lightness multiplier. Neutral is (1, 1).
 uniform float uGlow;
 uniform float uDepthBrightness;
@@ -235,6 +239,9 @@ void main() {
       palCoord = vPointPos;
     } else if (uPaletteMapping == 5) {
       palCoord = vPointAge;
+    } else if (uPaletteMapping == 6) {
+      // Phase 47: the escape-time field the CPU chose (escape, trap, basin or branch), already in 0..1.
+      palCoord = vPointField;
     } else {
       palCoord = vVelocity;
     }
@@ -1326,6 +1333,10 @@ export class HDRParticleRenderer implements Renderer {
   private pointTempZeros: Float32Array = new Float32Array(0);
   /** Per-particle lifetime for the point path (palette mapping 5). */
   private pointAgeBuffer: WebGLBuffer | null = null;
+  /** Phase 47 — the field channel's buffer, its padded scratch and the zero-upload skip record (M7). */
+  private pointFieldBuffer: WebGLBuffer | null = null;
+  private pointFieldScratch: Float32Array = new Float32Array(0);
+  private pointFieldZerosLen = 0;
   /**
    * Synthetic ages, used when no material is running.
    *
@@ -1864,6 +1875,17 @@ export class HDRParticleRenderer implements Renderer {
     gl.bindBuffer(gl.ARRAY_BUFFER, this.pointAgeBuffer);
     gl.enableVertexAttribArray(aPointAge);
     gl.vertexAttribPointer(aPointAge, 1, gl.FLOAT, false, 0, 0);
+
+    // Phase 47 (`47.6`) — the escape-time field channel. ⚠️ Always enabled and ALWAYS uploaded at `state.count`
+    // (zeros when no field is published), exactly as `aPointTemp`: the liquid program shares this VAO (invariant 6).
+    this.pointFieldBuffer = gl.createBuffer();
+    this.pointFieldZerosLen = 0;
+    const aPointField = gl.getAttribLocation(this.program, 'aPointField');
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.pointFieldBuffer);
+    if (aPointField >= 0) {
+      gl.enableVertexAttribArray(aPointField);
+      gl.vertexAttribPointer(aPointField, 1, gl.FLOAT, false, 0, 0);
+    }
 
     /*
      * v8 `31.2` — the packed per-particle channels, `vec3`, PER-VERTEX (no divisor: this path draws
@@ -3931,6 +3953,26 @@ void main() {
     gl.bindBuffer(gl.ARRAY_BUFFER, this.pointAgeBuffer);
     gl.bufferData(gl.ARRAY_BUFFER, ages, gl.DYNAMIC_DRAW);
 
+    // Phase 47 — the field channel at `state.count`: the wave block from `fields`, the tail blocks zero (the field
+    // is `waveCount` long — invariant 7); zeros when absent, uploaded only when the GPU copy is not already zeros.
+    const fields = state.fields;
+    if (fields) {
+      if (this.pointFieldScratch.length < state.count) this.pointFieldScratch = new Float32Array(state.count);
+      const out = this.pointFieldScratch;
+      const nf = Math.min(fields.length, state.count);
+      out.set(fields.subarray(0, nf));
+      if (nf < state.count) out.fill(0, nf, state.count);
+      gl.bindBuffer(gl.ARRAY_BUFFER, this.pointFieldBuffer);
+      gl.bufferData(gl.ARRAY_BUFFER, out.subarray(0, state.count), gl.DYNAMIC_DRAW);
+      this.pointFieldZerosLen = 0;
+    } else if (this.pointFieldZerosLen < state.count) {
+      if (this.pointFieldScratch.length < state.count) this.pointFieldScratch = new Float32Array(state.count);
+      this.pointFieldScratch.fill(0, 0, state.count);
+      gl.bindBuffer(gl.ARRAY_BUFFER, this.pointFieldBuffer);
+      gl.bufferData(gl.ARRAY_BUFFER, this.pointFieldScratch.subarray(0, state.count), gl.DYNAMIC_DRAW);
+      this.pointFieldZerosLen = state.count;
+    }
+
     // v8 31.2 — the packed channels. ⚠️ `resolveChannels` still runs EVERY frame (it also publishes the readout's
     // minimum); M7 rule 2 skips only the UPLOAD of the all-ones pad when the GPU copy is already that at this length.
     const channels = this.resolveChannels(state);
@@ -4009,7 +4051,11 @@ void main() {
     // Lab** — a user picking `Map: Temperature` with no material — which is what makes the fix cheap whenever
     // it is taken, and also why no preset review could ever have caught it. `fieldcheck` §V states the
     // asymmetry; the preview grid's own copy of this guard reads the AUTHORED material and is correct today.
-    const effMapping = (this.paletteMapping === 3 && !state.temperatures) ? 2 : this.paletteMapping;
+    // Phase 47 — mapping 6 (the field mappings) degrades to Depth when the figure publishes no field: the channel
+    // would be all zeros, one flat colour (the shape of the mapping-3 defect above, guarded on PRESENCE here because
+    // `fields` has one producer that publishes it only when it has data).
+    const effMapping = (this.paletteMapping === 3 && !state.temperatures) ? 2
+      : (this.paletteMapping === 6 && !state.fields) ? 0 : this.paletteMapping;
     gl.uniform1i(this.uPaletteMapping, effMapping);
 
     // Bind palette LUT texture to unit 1
@@ -4320,7 +4366,9 @@ void main() {
       // still colouring the sprite, so the wrong answer looks like a material, not like a defect.
       const palOn = this.paletteLutActive() && this.paletteTexture ? 1 : 0;
       gl.uniform1i(this.splatUSplatPaletteEnabled, palOn);
-      gl.uniform1i(this.splatUSplatPaletteMapping, this.paletteMapping);
+      // Phase 47 — the field mappings (6) carry no per-splat channel: the splat pass takes Depth (0) for them, the point
+      // pass's own no-field fallback, instead of falling through to the chain's `else`.
+      gl.uniform1i(this.splatUSplatPaletteMapping, this.paletteMapping === 6 ? 0 : this.paletteMapping);
 
       // The sampler is pointed at unit 3 UNCONDITIONALLY, and a texture is always bound there.
       //
@@ -4664,6 +4712,7 @@ void main() {
     if (this.velocityBuffer) gl.deleteBuffer(this.velocityBuffer);
     if (this.pointTempBuffer) gl.deleteBuffer(this.pointTempBuffer);
     if (this.pointAgeBuffer) gl.deleteBuffer(this.pointAgeBuffer);
+    if (this.pointFieldBuffer) gl.deleteBuffer(this.pointFieldBuffer);
     if (this.channelsBuffer) gl.deleteBuffer(this.channelsBuffer);   // v8 31.2
     if (this.paletteTexture) gl.deleteTexture(this.paletteTexture);
     this.paletteTexture = null;
@@ -4772,6 +4821,7 @@ void main() {
     this.temperatureBuffer = null; this.rampTexture = null; this.smokeRampTexture = null;
     this.pointTempBuffer = null; this.pointTempZeros = new Float32Array(0);
     this.pointAgeBuffer = null; this.pointAgeSynth = new Float32Array(0);
+    this.pointFieldBuffer = null; this.pointFieldScratch = new Float32Array(0); this.pointFieldZerosLen = 0;
     // v8 31.2 — invariant 1: null every deleted handle, and drop the pad with the buffer it fed.
     this.channelsBuffer = null; this.channelPad = new Float32Array(0); this.channelSizeMin = 1;
     this.solidPos2d = new Float32Array(0);

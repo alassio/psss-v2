@@ -196,7 +196,11 @@ console.log('\n=== E. the demos ===\n');
   // bounded per demo: a first version required every demo to SEPARATE its copies (≥ 1.5), and the owner's finetuned
   // exports (2026-11-07) put `Thicket Globe` at 0 and `Cesaro Cube` at 0.5 — overlapping copies are the other legible
   // picture, not a defect. The clause asks that the SET show both pictures.
-  const lit = demos.filter((d) => ov(d).linesEnabled || ov(d).dischargeEnabled).map((d) => d.name);
+  // ⚠️ ONE NAMED EXEMPTION (2026-11-23): `Sphere Dust Octahedron` is a Phase 48 LIMIT-SET demo whose owner-finetuned
+  // export adds a Sphere layout AND Neon Lines — an owner body is taken verbatim, so it is named here rather than the
+  // export retuned. ⚠️ Any OTHER demo with lines or discharge still fails (the 2026-11-06 rule stands).
+  const LINES_OK = ['Sphere Dust Octahedron'];
+  const lit = demos.filter((d) => (ov(d).linesEnabled || ov(d).dischargeEnabled) && !LINES_OK.includes(d.name)).map((d) => d.name);
   const apart = demos.filter((d) => (ov(d).sym3dRadius ?? 0) >= 1.5).map((d) => d.name);
   const close = demos.filter((d) => (ov(d).sym3dRadius ?? 0) < 1.5).map((d) => d.name);
   chk('no demo draws Neon Lines or Electric Discharge, and the set shows copies both SEPARATED (Radius ≥ 1.5) and OVERLAPPING',

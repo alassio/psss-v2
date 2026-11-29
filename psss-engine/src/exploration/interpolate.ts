@@ -1,4 +1,5 @@
 import type { UnifiedPreset, SinMagicParams, MaterialConfig, LiquidSurfaceConfig, CohesionConfig, LiquidFieldConfig, DyeFieldConfig, OverlayState } from '../presets/types.ts';
+import { mixFlame, mixLimitSet } from './iterated-laws.ts';
 import type { ModulatedValue } from '../core/interfaces.ts';
 import type { CategoryLock } from './state.ts';
 import { deepCopy } from './state.ts';
@@ -245,6 +246,19 @@ export function interpolatePreset(
         delete result.generators.lsystem;
       }
     }
+    {
+      // Phase 48 (`48.7`) — the iterated-map blocks follow the SAME rule as the curve's: blended where both decks carry
+      // one, otherwise the type's winner's block (or none). The laws live in `iterated-laws.ts`.
+      const winner = t < 0.5 ? a : b;
+      const la = a.generators.limitset, lb = b.generators.limitset;
+      if (la !== undefined && lb !== undefined) result.generators.limitset = mixLimitSet(la, lb, t);
+      else if (winner.generators.limitset !== undefined) result.generators.limitset = deepCopy(winner.generators.limitset);
+      else delete result.generators.limitset;
+      const fa = a.generators.flame, fb = b.generators.flame;
+      if (fa !== undefined && fb !== undefined) result.generators.flame = mixFlame(fa, fb, t);
+      else if (winner.generators.flame !== undefined) result.generators.flame = deepCopy(winner.generators.flame);
+      else delete result.generators.flame;
+    }
   } else {
     /*
      * ⚠️⚠️ **THIS `else` WAS MISSING AND A LOCKED `shape` SILENTLY DID NOT HOLD THE FIGURE.** The FIRST
@@ -274,6 +288,11 @@ export function interpolatePreset(
       } else {
         delete result.generators.lsystem;
       }
+      // Phase 48 — the lock holds the iterated-map blocks too (a lock that holds half the figure is worse than none).
+      if (snap.generators.limitset !== undefined) result.generators.limitset = deepCopy(snap.generators.limitset);
+      else delete result.generators.limitset;
+      if (snap.generators.flame !== undefined) result.generators.flame = deepCopy(snap.generators.flame);
+      else delete result.generators.flame;
     }
   }
 
@@ -502,6 +521,8 @@ const SCALAR_IDENTITIES: Record<KeysWithLaw<'lerp' | 'geometric'>, number> = {
    * shared table, arriving as a compile error in exactly one place.
    */
   paletteHueShift: 0.0,
+  // Phase 51 — Colour Travels' rate: the identity IS the engine default (`TRAVEL_RATE_DEFAULT`).
+  paletteTravelRate: 2.5,
   /*
    * v8 `30.1`. ⚠️ **ZERO, AND IT IS AN IDENTITY RATHER THAN A DEFAULT — the same distinction, for a third
    * kind of quantity.** A twist is an angle per unit of coordinate, and the operator's own gate is
@@ -520,6 +541,10 @@ const SCALAR_IDENTITIES: Record<KeysWithLaw<'lerp' | 'geometric'>, number> = {
   // ⚠ It read NINE until `invertShell` was removed on 2026-10-26 — re-count from the lines below
   // rather than trusting this sentence.
   taperX: 0.0, taperY: 0.0, taperZ: 0.0,
+  // Phase 53 (`53.1`) — the Barr breathing: 0 is the identity in the strong form (the modulator is skipped)
+  twistDepthX: 0.0, twistDepthY: 0.0, twistDepthZ: 0.0, twistRateX: 0.0, twistRateY: 0.0, twistRateZ: 0.0,
+  taperDepthX: 0.0, taperDepthY: 0.0, taperDepthZ: 0.0, taperRateX: 0.0, taperRateY: 0.0, taperRateZ: 0.0,
+  bendDepthX: 0.0, bendDepthY: 0.0, bendDepthZ: 0.0, bendRateX: 0.0, bendRateY: 0.0, bendRateZ: 0.0,
   bendX: 0.0, bendY: 0.0, bendZ: 0.0,
   invertAmount: 0.0, invertRadius: 1.0,
   // v8 Phase 38 — the Fractal Fold's six continuous keys. The cell and scale identities are the READER's `?? default`

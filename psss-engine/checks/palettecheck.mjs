@@ -69,7 +69,7 @@ const {
   PALETTE_MAPPING_LABELS, PALETTE_MAPPING_ORDER,
 } = await import('../src/renderers/palette-selection.ts');
 const {
-  FILM_LOOKS, PALETTE_MAPPING_OFF, paletteMappingToInt,
+  FILM_LOOKS, PALETTE_MAPPING_OFF, PALETTE_MAPPING_FIELD, paletteMappingToInt,
 } = await import('../src/renderers/film-looks.ts');
 
 // COMPOSE THE LIBRARY — the same three lines `coveragecheck`, `fieldcheck` §U and `export-library.mjs` use.
@@ -563,6 +563,15 @@ const AUTHORED_INDEX_PALETTES = {
   // 2026-11-17 — the two "copies" demos (owner), cloned from Cylinder Viviani with their own palettes.
   'Lord of the Rings': 'Cycle: Solar',   // the owner's finetuned Viviani Ring, renamed 2026-11-18
   'Candystore': 'Prismatic',   // the owner's finetuned Viviani Scatter, renamed 2026-11-18
+  // Phase 52 colour — the owner's finetuned flame on the index law over the flame colour (export
+  // `Flame Grand Julian_20261127_091431.json`, owner-exports/2026-11-27/)
+  'Flame Grand Julian': 'Ocean',
+  // the same, three more finetuned flames (owner-exports/2026-11-27/, exports of 14:59–15:10)
+  'Flame Hextile Gate': 'Midnight',
+  'Flame Hextile Gosper': 'Cycle: Solar',
+  'Flame Hextile Triangles': 'Cycle: Shadowed',
+  // and one more (export `Flame Square Tile_20261129_093634.json`, owner-exports/2026-11-29/)
+  'Flame Square Tile': 'Neon',
   // 2026-11-13 — v8 Phase 37, the strand demos: each authors its OWN palette under `index`, because a gradient along
   // the stroke is the free half of the feature (the plan's demo table). Two of the four are the first presets ever
   // authored on their attractor type (`nose-hoover`, `halvorsen`).
@@ -1010,8 +1019,19 @@ chk('...and `PALETTE_MAPPING_OFF` is NEGATIVE, so it can match no shader branch'
   PALETTE_MAPPING_OFF < 0 && MAPPINGS.filter((m) => m !== 'index').every((m) => paletteMappingToInt(m) >= 0),
   `6 would be an unmatched int too, but it is the NEXT free branch index — a later shader edit adding a sixth `
   + 'LUT mapping would claim it silently. A negative can never be claimed');
+/*
+ * Phase 47 — ⚠️ **the five escape-time FIELD mappings SHARE one int (`PALETTE_MAPPING_FIELD`, 6) by design**: the
+ * CPU chooses which channel fills `GeneratorState.fields`, and the shader has ONE branch that samples it. So the
+ * distinctness is asserted over the six LUT mappings, and the field group is asserted to be exactly 6 and distinct
+ * from all six — a field mapping resolving to 0..5 would silently draw a DIFFERENT mapping's colours.
+ */
+const FIELD_MAPPINGS = ['escape', 'trapPoint', 'trapAxis', 'basin', 'branch', 'escapeAngle', 'word', 'scale', 'flameColour'];
+const LUT_MAPPINGS = MAPPINGS.filter((m) => m !== 'index' && !FIELD_MAPPINGS.includes(m));
 chk('...and the other six mappings each keep a DISTINCT non-negative int and pass their palette through',
-  new Set(MAPPINGS.filter((m) => m !== 'index').map(paletteMappingToInt)).size === MAPPINGS.length - 1
+  LUT_MAPPINGS.length === 6
+  && new Set(LUT_MAPPINGS.map(paletteMappingToInt)).size === LUT_MAPPINGS.length
+  && FIELD_MAPPINGS.every((m) => MAPPINGS.includes(m) && paletteMappingToInt(m) === PALETTE_MAPPING_FIELD)
+  && !LUT_MAPPINGS.map(paletteMappingToInt).includes(PALETTE_MAPPING_FIELD)
   && MAPPINGS.filter((m) => m !== 'index').every((m) => {
     const s = resolvePaletteSelection({ palette: 'Cycle: Solar', paletteMapping: m }, undefined);
     return s.shaderPalette === 'Cycle: Solar' && s.indexPalette === null;

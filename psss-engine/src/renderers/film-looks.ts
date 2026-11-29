@@ -97,7 +97,14 @@ export interface FilmLookParams {
  * *replaces the source* of `state.colors` rather than recolouring what the generator produced. See
  * `palette-selection.ts`, which owns the resolution, and `PALETTE_MAPPING_OFF` below.
  */
-export type PaletteMapping = 'depth' | 'phase' | 'velocity' | 'temperature' | 'position' | 'age' | 'index';
+export type PaletteMapping = 'depth' | 'phase' | 'velocity' | 'temperature' | 'position' | 'age' | 'index'
+  // Phase 47 (`47.6`) — the escape-time FIELD mappings: all five are int 6 and sample `GeneratorState.fields`, which the
+  // generator fills with the channel the mapping names (`FIELD_MAPPING_CHANNEL` in `lissajous.ts`).
+  | 'escape' | 'trapPoint' | 'trapAxis' | 'basin' | 'branch'
+  // Phase 51 (`51.D5`) — the escape angle, also mapping 6.
+  | 'escapeAngle'
+  // Phase 48 (`48.5`) — the channels of the iterated-map figures, also mapping 6.
+  | 'word' | 'scale' | 'flameColour';
 
 /**
  * The int handed to `uPaletteMapping` when no LUT mapping is in effect.
@@ -113,6 +120,9 @@ export type PaletteMapping = 'depth' | 'phase' | 'velocity' | 'temperature' | 'p
  */
 export const PALETTE_MAPPING_OFF = -1;
 
+/** Phase 47 (`47.6`) — the int of the five escape-time field mappings (the point shader's `vPointField` branch). */
+export const PALETTE_MAPPING_FIELD = 6;
+
 export function paletteMappingToInt(m: PaletteMapping): number {
   switch (m) {
     case 'depth': return 0;
@@ -123,6 +133,10 @@ export function paletteMappingToInt(m: PaletteMapping): number {
     case 'age': return 5;
     // NOT 6. There is no shader branch for `index` and there must never be one.
     case 'index': return PALETTE_MAPPING_OFF;
+    // Phase 47 — ONE int for the five field mappings: the CPU chooses the channel, the shader samples `vPointField`.
+    // ⚠️ Without a published `fields` array the renderer degrades 6 to Depth (0) — see `hdr-particle.ts`.
+    case 'escape': case 'trapPoint': case 'trapAxis': case 'basin': case 'branch': case 'escapeAngle':
+    case 'word': case 'scale': case 'flameColour': return PALETTE_MAPPING_FIELD;
   }
 }
 

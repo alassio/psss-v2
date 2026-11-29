@@ -112,7 +112,19 @@ import { sliderMul } from '../../../exploration/slider-mappings.ts';
 import { ROT_STEP, rotationToPos, posToRotation, fmtRotationRpm } from '../../../core/rotation-track.ts';
 import { TAB_TIPS, PRODUCTION_SYMBOL_TIPS } from '../tooltips.ts';
 import { makeCollapsible } from '../collapsible.ts';
-import { computeCurveScore } from '../score-canvas.ts';
+import { computeCurveScore, computeLimitSetScore, computeFlameScore } from '../score-canvas.ts';
+// Phase 48 (`48.6`) — the iterated-map bodies.
+import { MuMap } from '../mu-map.ts';
+import { LIMIT_SET_DEFAULTS, resolveLimitSet, depthRange } from '../../../generators/limitset/config.ts';
+import { poseAt, wordCount } from '../../../generators/limitset/figure.ts';
+import { liftMu } from '../../../generators/limitset/guard.ts';
+import { sphereRadiusLimit } from '../../../generators/limitset/groups.ts';
+import { MU_ROUTES } from '../../../generators/limitset/routes.ts';
+import { defaultFlame, resolveFlame, FLAME_MAX_TRANSFORMS, FLAME_MIN_TRANSFORMS, FLAME_MAX_REFILL } from '../../../generators/flame/config.ts';
+import { PREPARED_GENOMES, DESIGNED_GENOMES, ARTIST_PREPARED, GENOME_BY_KEY, GENOME_ROUTES, type PreparedGenome } from '../../../generators/flame/prepared.ts';
+import { gradientPalette } from '../../../presets/palettes.ts';
+import { VARIATION_NAMES, VARIATION_LABELS } from '../../../generators/flame/variations.ts';
+import { fromHandles, newRandomGenome, toHandles, type AffineHandles } from '../../../generators/flame/genome.ts';
 import { FIGURE_TYPES } from '../../../generators/figure-types.ts';
 import {
   LSYSTEM_RULES, LSYSTEM_RULE_BY_KEY, LSYSTEM_DEFAULT_RULE, angleBracketFor,
@@ -146,7 +158,8 @@ import {
   PRODUCTION_LIMITS, PRODUCTION_SYMBOLS, PRODUCTION_WEIGHT, type TextEdit,
 } from '../../../generators/lsystem/productions.ts';
 import type {
-  FigureType, LSystemConfig, ModulatedValue, CustomCurveGenerator, CustomCurveStep, CustomProductions,
+  FigureType, LSystemConfig, LimitSetConfig, FlameConfig, FlameTransformConfig, FlameVariationName,
+  ModulatedValue, CustomCurveGenerator, CustomCurveStep, CustomProductions,
 } from '../../../core/interfaces.ts';
 /** v8 Phase 44 (`44.D5`) — the plants with BOTH editors, the only ones offered `Edit as`. */
 const EDIT_AS_FAMILIES: readonly RuleKey[] = ['plant', 'sprig', 'thicketWeed'];
@@ -1044,6 +1057,8 @@ export class ComposerTab implements TabModule {
   /** Does the built body still match the live figure? Type AND, for a curve, rule. */
   private bodyStale(): boolean {
     if (this.liveFigureType() !== this.builtType) return true;
+    // Phase 48 — an iterated figure's rows depend on its kind / motion / transform count.
+    if (this.builtType === 'limitset' || this.builtType === 'flame') return this.iteratedBodyKey() !== this.builtRule;
     return this.builtType === 'lsystem' && curveBodyKey(this.liveLSystem()) !== this.builtRule;
   }
   /** v8 `39.C3` — whether the generator editor shows its Lift column (a view choice, never stored). */
@@ -1116,6 +1131,12 @@ export class ComposerTab implements TabModule {
     if (this.liveFigureType() === 'lsystem') {
       desc.textContent = 'The figure itself — a self-similar curve built by repeating one rule, which '
         + 'everything else in the Lab decorates. Hover any header or control for what it does.';
+    } else if (this.liveFigureType() === 'limitset') {
+      desc.textContent = 'The figure itself — a limit set, the fractal left behind by applying a few maps '
+        + 'over and over, which everything else in the Lab decorates. Hover any header or control for what it does.';
+    } else if (this.liveFigureType() === 'flame') {
+      desc.textContent = 'The figure itself — a fractal flame drawn by a few transforms, which everything '
+        + 'else in the Lab decorates. Hover any header or control for what it does.';
     } else {
       desc.textContent = 'The figure itself — the three stacked sine waves every preset is built from, which '
         + 'everything else in the Lab decorates. Hover any header or control for what it does.';
@@ -1215,7 +1236,9 @@ export class ComposerTab implements TabModule {
      * ⚠️ `31.C`'s reason for pairing them WITH the Score is untouched: a figure-wide action belongs beside
      * the figure-wide picture. There simply are no figure-wide wave actions on this type.
      */
-    if (this.liveFigureType() !== 'lsystem') el.appendChild(this.buildHeaderActions());
+    // Phase 48 — the same test for the iterated-map types: neither reads `generators.waves`.
+    const waveType = this.liveFigureType() === 'lissajous' || this.liveFigureType() === 'attractor';
+    if (waveType) el.appendChild(this.buildHeaderActions());
 
     const setup = makeCollapsible({
       text: 'Framing & Preview',
@@ -1245,8 +1268,12 @@ export class ComposerTab implements TabModule {
      * writer of the same fact.
      */
     this.builtType = this.liveFigureType();
-    this.builtRule = this.builtType === 'lsystem' ? curveBodyKey(this.liveLSystem()) : null;
+    this.builtRule = this.builtType === 'lsystem' ? curveBodyKey(this.liveLSystem()) : this.iteratedBodyKey();
+    this.iteratedReadoutEl = null;
+    if (this.builtType !== 'limitset') { this.muMap?.dispose(); this.muMap = null; this.muNoteEl = null; this.muRouteNoteEl = null; }
     if (this.builtType === 'lsystem') el.appendChild(this.buildLSystemSection());
+    else if (this.builtType === 'limitset') el.appendChild(this.buildLimitSetSection());
+    else if (this.builtType === 'flame') el.appendChild(this.buildFlameSection());
     else for (let w = 0; w < MAX_WAVES; w++) el.appendChild(this.buildSlotSection(w));
 
     // ⚠️ **NO FOOTER: THE `Figure-wide` SECTION WAS DELETED WITH ITS ONE ROW (owner, 2026-09-10).** The slot
@@ -1762,6 +1789,9 @@ export class ComposerTab implements TabModule {
      */
     const keys: ReadonlyArray<readonly [string, string]> = this.liveFigureType() === 'lsystem'
       ? [['now', 'the curve']]
+      // Phase 48 — no ghost on the iterated-map Scores either (`computeLimitSetScore` / `computeFlameScore`).
+      : this.liveFigureType() === 'limitset' ? [['now', 'the limit set']]
+      : this.liveFigureType() === 'flame' ? [['now', 'the flame']]
       : [['now', 'now'], ['size', 'size extreme (Pulse)'], ['winding', 'winding extreme (Wobble)']];
     for (const [cls, text] of keys) {
       const key = document.createElement('span');
@@ -3611,6 +3641,8 @@ export class ComposerTab implements TabModule {
     // v8 `36.11` — the type row; the curve's numeric rows sync through `framingSliders` like the rest.
     this.syncFigureType();
     this.syncCurveExclusion();
+    this.syncIteratedReadout();   // Phase 48 — the iterated bodies' readout, notes and μ fields
+    if (this.bodyStale()) { this.render(); return; }   // Phase 48 — a structural edit rebuilds the body's rows
 
     /*
      * The Region D precondition, re-evaluated on every sync.
@@ -3886,6 +3918,16 @@ export class ComposerTab implements TabModule {
      * curve preset legitimately has nothing in it — guarding on it first would have returned early and
      * left the panes holding the previous preset's drawing.
      */
+    // Phase 48 (`48.6`) — the iterated-map types draw their own Score and return before the wave path, the curve's rule.
+    if (this.liveFigureType() === 'limitset' || this.liveFigureType() === 'flame') {
+      const ls = this.liveFigureType() === 'limitset' ? this.liveLimitSet() : null;
+      const fl = ls === null ? this.liveFlame() : null;
+      for (const pane of this.panes) {
+        if (pane.slot !== null) continue;
+        drawScore(pane.canvas, ls !== null ? computeLimitSetScore(ls, pane.plane) : computeFlameScore(fl!, pane.plane));
+      }
+      return;
+    }
     if (this.liveFigureType() === 'lsystem') {
       const cfg = this.liveLSystem();
       for (const pane of this.panes) {
@@ -4090,7 +4132,7 @@ export class ComposerTab implements TabModule {
     dormant.className = 'sl-row-note';
     // ⚠️ Set ONCE, with only `display` toggled, so `tipcheck` §I's inline-copy scan can see it: that scan
     // matches a literal directly after `.textContent =`, and a ternary assignment is INVISIBLE to it.
-    dormant.textContent = 'This preset also carries settings for the other figure type. They are kept, '
+    dormant.textContent = 'This preset also carries settings for another figure type. They are kept, '
       + 'not cleared — switching back restores that figure exactly.';
     sec.appendChild(dormant);
     this.dormantNoticeEl = dormant;
@@ -4134,8 +4176,12 @@ export class ComposerTab implements TabModule {
     if (this.dormantNoticeEl) {
       const p = this.state?.workingPreset;
       // A block for a type that is NOT live is the dormant case the note describes.
+      // Phase 48 — any block of a type that is not live, and authored waves under a non-wave type.
+      const waveLive = live === 'lissajous' || live === 'attractor';
       const hasDormant = !!p && ((live !== 'lsystem' && p.generators.lsystem !== undefined)
-        || (live === 'lsystem' && p.generators.waves.some((w) => w.axes.some(
+        || (live !== 'limitset' && p.generators.limitset !== undefined)
+        || (live !== 'flame' && p.generators.flame !== undefined)
+        || (!waveLive && p.generators.waves.some((w) => w.axes.some(
           (a) => a.am.base !== 0 || a.fm.base !== 0))));
       this.dormantNoticeEl.style.display = hasDormant ? '' : 'none';
     }
@@ -4161,6 +4207,15 @@ export class ComposerTab implements TabModule {
       p.generators.lsystem = defaultLSystemConfig() as LSystemConfig;
       this.controls.setLSystem(p.generators.lsystem);
     }
+    // Phase 48 — the same once-on-a-switch default for the iterated-map types.
+    if (next === 'limitset' && p.generators.limitset === undefined) {
+      p.generators.limitset = structuredClone(LIMIT_SET_DEFAULTS);
+      this.controls.setLimitSet(p.generators.limitset);
+    }
+    if (next === 'flame' && p.generators.flame === undefined) {
+      p.generators.flame = defaultFlame();
+      this.controls.setFlame(p.generators.flame);
+    }
     p.generators.type = next;
     this.controls.setFigureType(next);
     this.render();
@@ -4180,6 +4235,580 @@ export class ComposerTab implements TabModule {
     return this.controls.getLSystem() ?? (defaultLSystemConfig() as LSystemConfig);
   }
 
+
+  // ════════════════════════════════════════════════════════════════════════════════════════════════════════════
+  // Phase 48 (`48.6`) — THE ITERATED-MAP BODIES: a limit set and a flame, shown in place of the wave slots.
+  //
+  // ⚠️ Built like the curve body: every numeric row is a `framingRow()` (which buys the `sync()` registration), the
+  // selects carry `sl-dropdown`, and a STRUCTURAL edit (kind, motion, transform count) re-renders the body through
+  // `bodyStale()`'s key, so the rows on screen are always the rows that can act (invariant 25: a row that cannot
+  // change the picture is hidden; one that cannot act now is disabled with its reason).
+  // ⚠️ Commits mutate `workingPreset` in place and then the engine (the Phase 16 rule) — never `setWorkingPreset`.
+  // ════════════════════════════════════════════════════════════════════════════════════════════════════════════
+
+  private muMap: MuMap | null = null;
+  private muLifted = false;
+  private muNoteEl: HTMLElement | null = null;
+  private muRouteNoteEl: HTMLElement | null = null;
+  private muReInput: HTMLInputElement | null = null;
+  private muImInput: HTMLInputElement | null = null;
+  private iteratedReadoutEl: HTMLElement | null = null;
+  private flameMessageEl: HTMLElement | null = null;
+
+  private liveLimitSet(): LimitSetConfig {
+    return this.controls.getLimitSet() ?? structuredClone(LIMIT_SET_DEFAULTS);
+  }
+
+  private commitLimitSet(next: LimitSetConfig): void {
+    const p = this.state?.workingPreset;
+    if (!p) return;
+    p.generators.limitset = next;
+    this.controls.setLimitSet(next);
+    this.sync();
+  }
+
+  private liveFlame(): FlameConfig {
+    return this.controls.getFlame() ?? defaultFlame();
+  }
+
+  private commitFlame(next: FlameConfig): void {
+    const p = this.state?.workingPreset;
+    if (!p) return;
+    p.generators.flame = next;
+    this.controls.setFlame(next);
+    this.sync();
+  }
+
+  /** The structural key of an iterated body: what decides which rows exist. */
+  private iteratedBodyKey(): string | null {
+    const t = this.liveFigureType();
+    if (t === 'limitset') {
+      const c = resolveLimitSet(this.liveLimitSet()).cfg;
+      return `${c.kind}|${c.motion}`;
+    }
+    if (t === 'flame') {
+      const c = resolveFlame(this.liveFlame());
+      return `${c.motion}|${c.transforms.length}|${c.genome}|${c.transforms.map((t) => (t.variations ? t.variations.length : -1)).join(',')}|${c.camera ? 'cam' : ''}`;
+    }
+    return null;
+  }
+
+  /** A select row in the tab's own shape. */
+  private iterSelectRow(label: string, tip: string, options: ReadonlyArray<readonly [string, string]>, value: string,
+    onChange: (v: string) => void): { row: HTMLElement; select: HTMLSelectElement } {
+    const row = document.createElement('div');
+    row.className = 'sl-vfx-row';
+    row.title = tip;
+    const lab = document.createElement('span');
+    lab.className = 'sl-vfx-label';
+    lab.textContent = label;
+    row.appendChild(lab);
+    const select = document.createElement('select');
+    select.className = 'sl-dropdown';
+    select.title = tip;
+    select.setAttribute('aria-label', label);
+    for (const [v, text] of options) {
+      const opt = document.createElement('option');
+      opt.value = v;
+      opt.textContent = text;
+      select.appendChild(opt);
+    }
+    select.value = value;
+    select.addEventListener('change', () => onChange(select.value));
+    row.appendChild(select);
+    return { row, select };
+  }
+
+  /** A logarithmic track for a time in seconds (`lo`..`hi`), rounded to whole seconds. */
+  private static logTime(lo: number, hi: number): { min: number; max: number; step: number;
+    toPos: (v: number) => number; fromPos: (p: number) => number; fmt: (v: number) => string; settleOnRelease: boolean } {
+    const a = Math.log(lo), b = Math.log(hi);
+    return {
+      min: 0, max: 1, step: 0.001,
+      toPos: (v) => (Math.log(Math.max(lo, Math.min(hi, v))) - a) / (b - a),
+      fromPos: (p) => Math.round(Math.exp(a + p * (b - a))),
+      fmt: (v) => `${Math.round(v)} s`,
+      settleOnRelease: true,
+    };
+  }
+
+  /** The readout under the depth / transforms: what the particles are spread over. Refreshed from `sync()`. */
+  private syncIteratedReadout(): void {
+    const el = this.iteratedReadoutEl;
+    if (!el) return;
+    const n = this.controls.getParticleCount();
+    const fmtN = (v: number): string => v.toLocaleString('en-US').replace(/,/g, ' ');
+    if (this.liveFigureType() === 'limitset') {
+      const c = resolveLimitSet(this.liveLimitSet()).cfg;
+      const words = this.controls.getLimitSetWordCount() || wordCount(poseAt(c, 0));
+      const per = words / Math.max(1, n);
+      el.textContent = `depth ${c.depth} · ${fmtN(words)} words · ${fmtN(n)} particles = `
+        + (per >= 1 ? `one particle every ${per.toFixed(1)} words` : `${(1 / per).toFixed(1)} particles per word`) + ' · one continuous stroke';
+    } else if (this.liveFigureType() === 'flame') {
+      const c = resolveFlame(this.liveFlame());
+      el.textContent = `${c.transforms.length} transforms · ${fmtN(n)} particles · no stroke order, so Point or Splat modes suit it`;
+    }
+    if (this.muNoteEl) this.muNoteEl.style.display = this.muLifted ? '' : 'none';
+    const ls = this.liveFigureType() === 'limitset' ? resolveLimitSet(this.liveLimitSet()).cfg : null;
+    if (this.muRouteNoteEl) this.muRouteNoteEl.style.display = ls !== null && ls.motion === 'route' ? '' : 'none';
+    if (ls !== null) {
+      const routeOn = ls.motion === 'route';
+      for (const inp of [this.muReInput, this.muImInput]) {
+        if (inp) inp.disabled = routeOn;
+      }
+      if (this.muReInput && document.activeElement !== this.muReInput) this.muReInput.value = ls.mu[0].toFixed(4);
+      if (this.muImInput && document.activeElement !== this.muImInput) this.muImInput.value = ls.mu[1].toFixed(4);
+    }
+    this.muMap?.sync();
+  }
+
+  /** Set the necklace's `μ` through the guard; `live` (a drag) commits too — a still figure re-enumerates once. */
+  private setMu(re: number, im: number): void {
+    const lift = liftMu([re, im]);
+    this.muLifted = lift.lifted;
+    this.commitLimitSet({ ...this.liveLimitSet(), mu: [lift.mu[0], lift.mu[1]] });
+  }
+
+  private buildLimitSetSection(): HTMLElement {
+    const sec = document.createElement('div');
+    sec.className = 'sl-section';
+    const title = document.createElement('div');
+    title.className = 'sl-section-title';
+    title.textContent = 'Limit set';
+    title.title = TAB_TIPS['composer.limitset']!;
+    sec.appendChild(title);
+    const cfg = resolveLimitSet(this.liveLimitSet()).cfg;
+    this.muMap?.dispose();
+    this.muMap = null;
+    this.muReInput = null;
+    this.muImInput = null;
+    this.muNoteEl = null;
+    this.muRouteNoteEl = null;
+
+    sec.appendChild(this.iterSelectRow('Kind', TAB_TIPS['composer.lsKind']!,
+      [['necklace', 'Necklace'], ['gasket', 'Gasket'], ['spheres', 'Sphere dust']], cfg.kind, (v) => {
+        const live = this.liveLimitSet();
+        const kind = v as LimitSetConfig['kind'];
+        // A motion the new kind cannot run falls back to Off (resolveLimitSet's rule, written so the select agrees).
+        const motionOk = live.motion === 'off' || live.motion === 'breathe' || (kind === 'necklace' && (live.motion === 'loop' || live.motion === 'route'))
+          || (kind === 'gasket' && live.motion === 'flow');
+        const [, dHi] = depthRange(kind, live.spheres);
+        this.muLifted = false;
+        this.commitLimitSet({ ...live, kind, motion: motionOk ? live.motion : 'off',
+          depth: kind === 'spheres' ? Math.min(live.depth, dHi, 7) : Math.max(live.depth, 4) });
+      }).row);
+
+    if (cfg.kind === 'necklace') {
+      const map = new MuMap({
+        getLimitSet: () => (this.liveFigureType() === 'limitset' ? this.liveLimitSet() : null),
+        getDrawnMu: () => this.controls.getLimitSetMu(),
+        setMu: (re, im) => this.setMu(re, im),
+      });
+      this.muMap = map;
+      sec.appendChild(map.element);
+      const row = document.createElement('div');
+      row.className = 'sl-vfx-row';
+      row.title = TAB_TIPS['composer.lsMu']!;
+      const lab = document.createElement('span');
+      lab.className = 'sl-vfx-label';
+      lab.textContent = 'Shape (μ)';
+      row.appendChild(lab);
+      const mk = (aria: string, v: number): HTMLInputElement => {
+        const input = document.createElement('input');
+        input.type = 'number';
+        input.className = 'sl-input';
+        input.step = '0.001';
+        input.value = v.toFixed(4);
+        input.title = TAB_TIPS['composer.lsMu']!;
+        input.setAttribute('aria-label', aria);
+        input.style.width = '6.5em';
+        return input;
+      };
+      const re = mk('Shape μ, real part', cfg.mu[0]);
+      const im = mk('Shape μ, imaginary part', cfg.mu[1]);
+      const commitFields = (): void => {
+        const r = Number(re.value), i = Number(im.value);
+        if (!Number.isFinite(r) || !Number.isFinite(i)) { this.sync(); return; }
+        this.setMu(r, i);
+        // ⚠️ Written here and not left to the readout sync, which skips a FOCUSED field (so a drag elsewhere never
+        // fights typing): after a commit the field must show the value the engine took — a lifted one included.
+        const mu = resolveLimitSet(this.liveLimitSet()).cfg.mu;
+        re.value = mu[0].toFixed(4);
+        im.value = mu[1].toFixed(4);
+      };
+      re.addEventListener('change', commitFields);
+      im.addEventListener('change', commitFields);
+      row.appendChild(re);
+      row.appendChild(im);
+      const reset = document.createElement('button');
+      reset.className = 'sl-btn sl-btn-sm';
+      reset.textContent = 'Reset view';
+      reset.title = TAB_TIPS['composer.lsResetView']!;
+      reset.setAttribute('aria-label', 'Reset the shape map view');
+      reset.addEventListener('click', () => map.resetView());
+      row.appendChild(reset);
+      sec.appendChild(row);
+      this.muReInput = re;
+      this.muImInput = im;
+      const note = document.createElement('p');
+      note.className = 'sl-row-note';
+      // ⚠️ Set ONCE, `display` toggled (`tipcheck` §I sees a literal after `.textContent =`, never a ternary).
+      note.textContent = 'That value was below the fractal edge, where there is no necklace, so it was lifted onto the edge.';
+      sec.appendChild(note);
+      this.muNoteEl = note;
+      const rnote = document.createElement('p');
+      rnote.className = 'sl-row-note';
+      rnote.textContent = 'The Route sets the shape while it runs, so the map and the fields show its path and do not take edits.';
+      sec.appendChild(rnote);
+      this.muRouteNoteEl = rnote;
+    }
+
+    if (cfg.kind === 'spheres') {
+      sec.appendChild(this.iterSelectRow('Spheres', TAB_TIPS['composer.lsSpheres']!,
+        [['tetrahedron', 'Tetrahedron (4)'], ['octahedron', 'Octahedron (6)'], ['cube', 'Cube (8)']], cfg.spheres, (v) => {
+          const live = this.liveLimitSet();
+          const spheres = v as LimitSetConfig['spheres'];
+          const [, dHi] = depthRange('spheres', spheres);
+          this.commitLimitSet({ ...live, spheres, radius: Math.min(live.radius, sphereRadiusLimit(spheres)), depth: Math.min(live.depth, dHi) });
+          this.render();
+        }).row);
+      sec.appendChild(this.framingRow('Sphere Radius', TAB_TIPS['composer.lsRadius']!, {
+        min: 0.05, max: 1, step: 0.005,
+        toPos: (v) => v / sphereRadiusLimit(resolveLimitSet(this.liveLimitSet()).cfg.spheres),
+        fromPos: (p) => Math.max(0.05, p * sphereRadiusLimit(resolveLimitSet(this.liveLimitSet()).cfg.spheres)),
+        get: () => resolveLimitSet(this.liveLimitSet()).cfg.radius,
+        set: (v) => this.commitLimitSet({ ...this.liveLimitSet(), radius: v }),
+        fmt: (v) => v.toFixed(3),
+      }));
+    }
+
+    const [dLo, dHi] = depthRange(cfg.kind, cfg.spheres);
+    sec.appendChild(this.framingRow('Depth', TAB_TIPS['composer.lsDepth']!, {
+      min: dLo, max: dHi, step: 1,
+      get: () => resolveLimitSet(this.liveLimitSet()).cfg.depth,
+      set: (v) => this.commitLimitSet({ ...this.liveLimitSet(), depth: Math.round(v) }),
+      fmt: (v) => String(Math.round(v)),
+    }));
+    const readout = document.createElement('p');
+    readout.className = 'sl-row-note';
+    sec.appendChild(readout);
+    this.iteratedReadoutEl = readout;
+
+    const motions: Array<readonly [string, string]> = [['off', 'Off']];
+    if (cfg.kind === 'necklace') motions.push(['loop', 'Loop']);
+    motions.push(['breathe', 'Breathe']);
+    if (cfg.kind === 'gasket') motions.push(['flow', 'Endless flow']);
+    if (cfg.kind === 'necklace') motions.push(['route', 'Route']);
+    sec.appendChild(this.iterSelectRow('Motion', TAB_TIPS['composer.lsMotion']!, motions, cfg.motion, (v) => {
+      this.commitLimitSet({ ...this.liveLimitSet(), motion: v as LimitSetConfig['motion'] });
+    }).row);
+    const L = (): LimitSetConfig => resolveLimitSet(this.liveLimitSet()).cfg;
+    if (cfg.motion === 'loop') {
+      sec.appendChild(this.framingRow('Loop Time', TAB_TIPS['composer.lsLoopTime']!, {
+        ...ComposerTab.logTime(4, 600), get: () => L().loopTime,
+        set: (v) => this.commitLimitSet({ ...this.liveLimitSet(), loopTime: v }),
+      }));
+      sec.appendChild(this.framingRow('Loop Radius', TAB_TIPS['composer.lsLoopRadius']!, {
+        min: 0.005, max: 0.5, step: 0.005, get: () => L().loopRadius,
+        set: (v) => this.commitLimitSet({ ...this.liveLimitSet(), loopRadius: v }), fmt: (v) => v.toFixed(3),
+      }));
+    }
+    if (cfg.motion === 'breathe') {
+      sec.appendChild(this.framingRow('Breathe', TAB_TIPS['composer.lsBreatheDepth']!, {
+        min: 0, max: 0.5, step: 0.005, get: () => L().breatheDepth,
+        set: (v) => this.commitLimitSet({ ...this.liveLimitSet(), breatheDepth: v }), fmt: (v) => `±${v.toFixed(3)}`,
+      }));
+      sec.appendChild(this.framingRow('Breathe Time', TAB_TIPS['composer.lsBreatheRate']!, {
+        ...ComposerTab.logTime(4, 600), get: () => L().breatheRate,
+        set: (v) => this.commitLimitSet({ ...this.liveLimitSet(), breatheRate: v }),
+      }));
+    }
+    if (cfg.motion === 'flow') {
+      sec.appendChild(this.framingRow('Flow Time', TAB_TIPS['composer.lsFlowTime']!, {
+        ...ComposerTab.logTime(4, 600), get: () => L().flowTime,
+        set: (v) => this.commitLimitSet({ ...this.liveLimitSet(), flowTime: v }),
+      }));
+    }
+    if (cfg.motion === 'route') {
+      sec.appendChild(this.iterSelectRow('Route', TAB_TIPS['composer.lsRoute']!,
+        MU_ROUTES.map((r) => [r.key, r.label] as const), cfg.route,
+        (v) => this.commitLimitSet({ ...this.liveLimitSet(), route: v })).row);
+      sec.appendChild(this.framingRow('Route Time', TAB_TIPS['composer.lsRouteTime']!, {
+        ...ComposerTab.logTime(10, 900), get: () => L().routeTime,
+        set: (v) => this.commitLimitSet({ ...this.liveLimitSet(), routeTime: v }),
+      }));
+    }
+    return sec;
+  }
+
+  /**
+   * Phase 52 (`52.D9`) — the Genome dropdown, GROUPED: our prepared genomes, the designed Sierpiński family, then each
+   * artist's flames (the shipped packs, credited); *Your own* when the preset's genome is none of them.
+   */
+  private genomeSelectRow(current: string, onPick: (g: PreparedGenome) => void): { row: HTMLElement; select: HTMLSelectElement } {
+    const row = document.createElement('div');
+    row.className = 'sl-vfx-row';
+    row.title = TAB_TIPS['composer.flGenome']!;
+    const lab = document.createElement('span');
+    lab.className = 'sl-vfx-label';
+    lab.textContent = 'Genome';
+    row.appendChild(lab);
+    const select = document.createElement('select');
+    select.className = 'sl-dropdown';
+    select.title = TAB_TIPS['composer.flGenome']!;
+    select.setAttribute('aria-label', 'Genome');
+    const group = (label: string, gs: readonly PreparedGenome[]): void => {
+      if (!gs.length) return;
+      const og = document.createElement('optgroup');
+      og.label = label;
+      for (const g of gs) { const o = document.createElement('option'); o.value = g.key; o.textContent = g.label; og.appendChild(o); }
+      select.appendChild(og);
+    };
+    if (GENOME_BY_KEY[current] === undefined) {
+      const o = document.createElement('option'); o.value = current; o.textContent = 'Your own'; select.appendChild(o);
+    }
+    group('Prepared', PREPARED_GENOMES);
+    group('Designed — Sierpiński family', DESIGNED_GENOMES);
+    const byArtist = new Map<string, PreparedGenome[]>();
+    for (const g of ARTIST_PREPARED) { const k = g.artist ?? '?'; (byArtist.get(k) ?? byArtist.set(k, []).get(k)!).push(g); }
+    for (const [artist, gs] of [...byArtist.entries()].sort((a, b) => a[0].localeCompare(b[0]))) group(`by ${artist}`, gs);
+    select.value = current;
+    select.addEventListener('change', () => { const g = GENOME_BY_KEY[select.value]; if (g) onPick(g); });
+    row.appendChild(select);
+    return { row, select };
+  }
+
+  /**
+   * Phase 52 — pick a prepared genome: its transforms, final transform, camera (an artist flame frames itself, `52.D3`)
+   * and credit; an artist flame's gradient becomes the palette (`52.D2`). Ours clear the camera and the credit.
+   */
+  private applyPreparedGenome(pg: PreparedGenome): void {
+    const live: FlameConfig = { ...this.liveFlame(), genome: pg.key, transforms: structuredClone(pg.genome.transforms) };
+    if (pg.genome.finalTransform) live.finalTransform = structuredClone(pg.genome.finalTransform); else delete live.finalTransform;
+    if (pg.camera) live.camera = structuredClone(pg.camera); else delete live.camera;
+    if (pg.artist) live.credit = `${pg.artist} — ${pg.pack ?? ''} (Fractorium examples, GPL-3.0)`; else delete live.credit;
+    this.commitFlame(live);
+    if (pg.gradient) this.controls.setOverlayPalette(gradientPalette(pg.gradient));
+  }
+
+  private buildFlameSection(): HTMLElement {
+    const sec = document.createElement('div');
+    sec.className = 'sl-section';
+    const title = document.createElement('div');
+    title.className = 'sl-section-title';
+    title.textContent = 'Flame';
+    title.title = TAB_TIPS['composer.flame']!;
+    sec.appendChild(title);
+    const cfg = resolveFlame(this.liveFlame());
+    const F = (): FlameConfig => resolveFlame(this.liveFlame());
+
+    // ---- Genome: a prepared one, or the edited / random one this preset carries ----
+    const prepared = PREPARED_GENOMES.map((g) => [g.key, g.label] as const);
+    const g = this.genomeSelectRow(cfg.genome, (pg) => this.applyPreparedGenome(pg));
+    const roll = document.createElement('button');
+    roll.className = 'sl-btn sl-btn-sm';
+    roll.textContent = 'New random genome';
+    roll.title = TAB_TIPS['composer.flRandom']!;
+    roll.setAttribute('aria-label', 'New random genome');
+    roll.addEventListener('click', () => {
+      const p = this.state?.workingPreset;
+      if (!p) return;
+      const res = newRandomGenome(Math.floor(Math.random() * 1e9));
+      if (res.genome === null) {
+        if (this.flameMessageEl) { this.flameMessageEl.textContent = 'No random genome passed the filter in 40 tries — press again.'; this.flameMessageEl.style.display = ''; }
+        return;
+      }
+      // One History entry: the figure as it was (`pushSnapshot` is the only way to add history).
+      const before = structuredClone(p);
+      before.generators.particleCount = this.controls.getParticleCount();
+      this.state?.pushSnapshot(`${p.metadata.name} — before a new random genome`, before);
+      this.commitFlame({ ...this.liveFlame(), genome: `random-${res.seed}`, transforms: res.genome.transforms.map((t) => ({ ...t })) });
+    });
+    g.row.appendChild(roll);
+    sec.appendChild(g.row);
+    const msg = document.createElement('p');
+    msg.className = 'sl-row-note';
+    msg.style.display = 'none';
+    sec.appendChild(msg);
+    this.flameMessageEl = msg;
+
+    // Phase 52 — who designed the flame (an artist genome or an imported file), and its own camera
+    if (cfg.credit) {
+      const cr = document.createElement('p');
+      cr.className = 'sl-row-note';
+      cr.textContent = `By ${cfg.credit}`;
+      cr.title = TAB_TIPS['composer.flCredit']!;
+      sec.appendChild(cr);
+    }
+    if (cfg.camera) {
+      const camRow = document.createElement('div');
+      camRow.className = 'sl-vfx-row';
+      camRow.title = TAB_TIPS['composer.flCamera']!;
+      const lab = document.createElement('span');
+      lab.className = 'sl-vfx-label';
+      lab.textContent = 'Framing';
+      camRow.appendChild(lab);
+      const txt = document.createElement('span');
+      txt.className = 'sl-row-note';
+      txt.textContent = "The flame's own camera";
+      camRow.appendChild(txt);
+      const auto = document.createElement('button');
+      auto.className = 'sl-btn sl-btn-sm';
+      auto.textContent = 'Auto-fit';
+      auto.title = TAB_TIPS['composer.flCamera']!;
+      auto.setAttribute('aria-label', 'Auto-fit the flame');
+      auto.addEventListener('click', () => { const live = { ...this.liveFlame() }; delete live.camera; this.commitFlame(live); });
+      camRow.appendChild(auto);
+      sec.appendChild(camRow);
+    }
+
+    sec.appendChild(this.framingRow('Depth from Colour', TAB_TIPS['composer.flDepth']!, {
+      min: 0, max: 1, step: 0.01, get: () => F().depthFromColour,
+      set: (v) => this.commitFlame({ ...this.liveFlame(), depthFromColour: v }), fmt: (v) => (v === 0 ? '0 (flat)' : v.toFixed(2)),
+    }));
+
+    // ---- The transforms: one collapsible each. An edit makes the genome the preset's own. ----
+    const editT = (i: number, patch: (t: FlameTransformConfig) => FlameTransformConfig): void => {
+      const live = F();
+      const ts = live.transforms.map((t) => ({ ...t }));
+      ts[i] = patch(ts[i]!);
+      const own = GENOME_BY_KEY[live.genome] !== undefined ? 'own' : live.genome;
+      this.commitFlame({ ...this.liveFlame(), genome: own, transforms: ts });
+    };
+    const DEG = 180 / Math.PI;
+    cfg.transforms.forEach((t0, i) => {
+      const n = i + 1;
+      // No count badge: a transform has no "how many are active" to report (its variation is the first row inside).
+      const group = makeCollapsible({ text: `Transform ${n}`, tip: TAB_TIPS['composer.flTransform']! });
+      const body = group.body;
+      if (t0.variations) {
+        // Phase 52 (`52.D5`) — the flam3 term model: each variation with its weight (and stage), summed
+        t0.variations.forEach((term, j) => {
+          const label = `${term.stage === 'pre' ? 'Pre ' : term.stage === 'post' ? 'Post ' : ''}Variation ${n}.${j + 1}`;
+          const r = this.iterSelectRow(label, TAB_TIPS['composer.flTerm']!,
+            VARIATION_NAMES.map((v) => [v, VARIATION_LABELS[v]] as const), term.name,
+            (v) => editT(i, (t) => ({ ...t, variations: t.variations!.map((u, k) => (k === j ? { ...u, name: v as FlameVariationName } : u)) })));
+          body.appendChild(r.row);
+          body.appendChild(this.framingRow(`Amount ${n}.${j + 1}`, TAB_TIPS['composer.flTermWeight']!, {
+            min: -2, max: 2, step: 0.005, get: () => F().transforms[i]!.variations?.[j]?.weight ?? 0,
+            set: (v) => editT(i, (t) => ({ ...t, variations: t.variations!.map((u, k) => (k === j ? { ...u, weight: v } : u)) })),
+            fmt: (v) => v.toFixed(3),
+          }));
+        });
+        const addTerm = document.createElement('button');
+        addTerm.className = 'sl-btn sl-btn-sm';
+        addTerm.textContent = '+ Add variation';
+        addTerm.title = TAB_TIPS['composer.flAddTerm']!;
+        addTerm.setAttribute('aria-label', `Add a variation to transform ${n}`);
+        addTerm.addEventListener('click', () => editT(i, (t) => ({ ...t, variations: [...(t.variations ?? []), { name: 'spherical', weight: 0.1 }] })));
+        body.appendChild(addTerm);
+        body.appendChild(this.framingRow(`Opacity ${n}`, TAB_TIPS['composer.flOpacity']!, {
+          min: 0, max: 1, step: 0.01, get: () => F().transforms[i]!.opacity ?? 1,
+          set: (v) => editT(i, (t) => ({ ...t, opacity: v })), fmt: (v) => v.toFixed(2),
+        }));
+        body.appendChild(this.framingRow(`Colour Speed ${n}`, TAB_TIPS['composer.flColourSpeed']!, {
+          min: 0, max: 1, step: 0.01, get: () => F().transforms[i]!.colorSpeed ?? 0.5,
+          set: (v) => editT(i, (t) => ({ ...t, colorSpeed: v })), fmt: (v) => v.toFixed(2),
+        }));
+      } else {
+        body.appendChild(this.iterSelectRow(`Variation ${n}`, TAB_TIPS['composer.flVariation']!,
+          VARIATION_NAMES.map((v) => [v, VARIATION_LABELS[v]] as const), t0.variation,
+          (v) => editT(i, (t) => ({ ...t, variation: v as FlameVariationName }))).row);
+      }
+      const H = (): AffineHandles => toHandles(F().transforms[i]!);
+      const setH = (k: keyof AffineHandles, v: number): void => editT(i, (t) => fromHandles({ ...toHandles(t), [k]: v }, t));
+      const rows: Array<[string, string, { min: number; max: number; step: number; get: () => number; set: (v: number) => void; fmt: (v: number) => string }]> = [
+        ...(t0.variations ? [] : [[`Weight ${n}`, TAB_TIPS['composer.flWeight']!, { min: 0, max: 1, step: 0.01, get: () => F().transforms[i]!.weight, set: (v: number) => editT(i, (t) => ({ ...t, weight: v })), fmt: (v: number) => v.toFixed(2) }]] as typeof rows),
+        [`Chance ${n}`, TAB_TIPS['composer.flChance']!, { min: 0, max: 10, step: 0.01, get: () => F().transforms[i]!.chance, set: (v) => editT(i, (t) => ({ ...t, chance: v })), fmt: (v) => v.toFixed(2) }],
+        [`Colour ${n}`, TAB_TIPS['composer.flColour']!, { min: 0, max: 1, step: 0.01, get: () => F().transforms[i]!.colour, set: (v) => editT(i, (t) => ({ ...t, colour: v })), fmt: (v) => v.toFixed(2) }],
+        [`Rotate ${n}`, TAB_TIPS['composer.flRotate']!, { min: -180, max: 180, step: 0.5, get: () => H().rotate * DEG, set: (v) => setH('rotate', v / DEG), fmt: (v) => `${v.toFixed(1)}°` }],
+        [`Scale X ${n}`, TAB_TIPS['composer.flScaleX']!, { min: 0.05, max: 1.5, step: 0.005, get: () => H().scaleX, set: (v) => setH('scaleX', v), fmt: (v) => v.toFixed(3) }],
+        [`Scale Y ${n}`, TAB_TIPS['composer.flScaleY']!, { min: -1.5, max: 1.5, step: 0.005, get: () => H().scaleY, set: (v) => setH('scaleY', v), fmt: (v) => v.toFixed(3) }],
+        [`Shear ${n}`, TAB_TIPS['composer.flShear']!, { min: -1.5, max: 1.5, step: 0.005, get: () => H().shear, set: (v) => setH('shear', v), fmt: (v) => v.toFixed(3) }],
+        [`Offset X ${n}`, TAB_TIPS['composer.flOffsetX']!, { min: -2, max: 2, step: 0.005, get: () => H().offsetX, set: (v) => setH('offsetX', v), fmt: (v) => v.toFixed(3) }],
+        [`Offset Y ${n}`, TAB_TIPS['composer.flOffsetY']!, { min: -2, max: 2, step: 0.005, get: () => H().offsetY, set: (v) => setH('offsetY', v), fmt: (v) => v.toFixed(3) }],
+      ];
+      for (const [label, tip, spec] of rows) body.appendChild(this.framingRow(label, tip, spec));
+      sec.appendChild(group.wrap);
+    });
+
+    const arow = document.createElement('div');
+    arow.className = 'sl-vfx-row';
+    const add = document.createElement('button');
+    add.className = 'sl-btn sl-btn-sm';
+    add.textContent = '+ Add transform';
+    add.title = TAB_TIPS['composer.flAdd']!;
+    add.setAttribute('aria-label', 'Add transform');
+    add.disabled = cfg.transforms.length >= FLAME_MAX_TRANSFORMS;
+    add.addEventListener('click', () => {
+      const live = F();
+      if (live.transforms.length >= FLAME_MAX_TRANSFORMS) return;
+      const k = live.transforms.length;
+      const t: FlameTransformConfig = { variation: 'linear', weight: 1, chance: 1, colour: (k % 4) / 3,
+        a: 0.5, b: 0, c: 0.4 * Math.cos(k), d: 0, e: 0.5, f: 0.4 * Math.sin(k) };
+      const own = GENOME_BY_KEY[live.genome] !== undefined ? 'own' : live.genome;
+      this.commitFlame({ ...this.liveFlame(), genome: own, transforms: [...live.transforms, t] });
+    });
+    const rem = document.createElement('button');
+    rem.className = 'sl-btn sl-btn-sm';
+    rem.textContent = '− Remove transform';
+    rem.title = TAB_TIPS['composer.flRemove']!;
+    rem.setAttribute('aria-label', 'Remove the last transform');
+    rem.disabled = cfg.transforms.length <= FLAME_MIN_TRANSFORMS;
+    rem.addEventListener('click', () => {
+      const live = F();
+      if (live.transforms.length <= FLAME_MIN_TRANSFORMS) return;
+      const own = GENOME_BY_KEY[live.genome] !== undefined ? 'own' : live.genome;
+      this.commitFlame({ ...this.liveFlame(), genome: own, transforms: live.transforms.slice(0, -1),
+        rotateTransform: Math.min(live.rotateTransform, live.transforms.length - 2) });
+    });
+    arow.appendChild(add);
+    arow.appendChild(rem);
+    sec.appendChild(arow);
+    const readout = document.createElement('p');
+    readout.className = 'sl-row-note';
+    sec.appendChild(readout);
+    this.iteratedReadoutEl = readout;
+
+    sec.appendChild(this.iterSelectRow('Motion', TAB_TIPS['composer.flMotion']!,
+      [['off', 'Off'], ['rotate', 'Rotate a transform'], ['morph', 'Morph between genomes'], ['route', 'Route']], cfg.motion,
+      (v) => this.commitFlame({ ...this.liveFlame(), motion: v as FlameConfig['motion'] })).row);
+    if (cfg.motion === 'off') {
+      // Phase 52 — refill: a still flame renews a share of its points each second, so the trail fills the figure in
+      sec.appendChild(this.framingRow('Refill', TAB_TIPS['composer.flRefill']!, {
+        min: 0, max: FLAME_MAX_REFILL, step: 0.05, get: () => F().refill ?? 0,
+        set: (v) => { const live = { ...this.liveFlame() }; if (v > 0) live.refill = v; else delete live.refill; this.commitFlame(live); },
+        fmt: (v) => (v === 0 ? '0 (fixed points)' : `${v.toFixed(2)} / s`),
+      }));
+    }
+    if (cfg.motion === 'rotate') {
+      sec.appendChild(this.iterSelectRow('Rotate', TAB_TIPS['composer.flRotateWhich']!,
+        cfg.transforms.map((_, i) => [String(i), `Transform ${i + 1}`] as const), String(cfg.rotateTransform),
+        (v) => this.commitFlame({ ...this.liveFlame(), rotateTransform: Number(v) })).row);
+      sec.appendChild(this.framingRow('Turn Time', TAB_TIPS['composer.flTurnTime']!, {
+        ...ComposerTab.logTime(4, 600), get: () => F().turnTime,
+        set: (v) => this.commitFlame({ ...this.liveFlame(), turnTime: v }),
+      }));
+    }
+    if (cfg.motion === 'morph') {
+      sec.appendChild(this.iterSelectRow('Morph To', TAB_TIPS['composer.flMorphTo']!, prepared, cfg.morphTo,
+        (v) => this.commitFlame({ ...this.liveFlame(), morphTo: v })).row);
+      sec.appendChild(this.framingRow('Morph Time', TAB_TIPS['composer.flMorphTime']!, {
+        ...ComposerTab.logTime(4, 600), get: () => F().morphTime,
+        set: (v) => this.commitFlame({ ...this.liveFlame(), morphTime: v }),
+      }));
+    }
+    if (cfg.motion === 'route') {
+      sec.appendChild(this.iterSelectRow('Route', TAB_TIPS['composer.flRoute']!,
+        GENOME_ROUTES.map((r) => [r.key, r.label] as const), cfg.route,
+        (v) => this.commitFlame({ ...this.liveFlame(), route: v })).row);
+      sec.appendChild(this.framingRow('Route Time', TAB_TIPS['composer.flRouteTime']!, {
+        ...ComposerTab.logTime(10, 900), get: () => F().routeTime,
+        set: (v) => this.commitFlame({ ...this.liveFlame(), routeTime: v }),
+      }));
+    }
+    return sec;
+  }
 
   /**
    * v8 `36.11` — **the self-similar curve body**, shown in place of the three wave slots.
@@ -4397,15 +5026,15 @@ export class ComposerTab implements TabModule {
     const genFlags = own !== null ? null : generatorFlagsFor(rule);
     // v8 `39.C` — a custom generator's Twist / Stretch rows exist iff some piece is MARKED for them.
     if (ownSteps !== null && ownSteps.some((s) => s.kind === 'move' && s.twistable)) {
-      this.appendCurveTriple(sec, 'Twist', TAB_TIPS['composer.twist']!, 'twist',
+      this.appendCurveTriple(sec, 'Copy Twist', TAB_TIPS['composer.twist']!, 'twist',
         CUSTOM_RANGES.twist[0], CUSTOM_RANGES.twist[1], ANGLE_STEP, deg);
     }
     if (ownSteps !== null && ownSteps.some((s) => s.kind === 'move' && s.stretchable)) {
-      this.appendCurveTriple(sec, 'Stretch', TAB_TIPS['composer.stretch']!, 'stretch',
+      this.appendCurveTriple(sec, 'Copy Stretch', TAB_TIPS['composer.stretch']!, 'stretch',
         CUSTOM_RANGES.stretch[0], CUSTOM_RANGES.stretch[1], CURVE_STEP, (v) => `${v.toFixed(2)}×`);
     }
     if (genFlags !== null && genFlags.twistable.length > 0) {
-      const twistRows = rowsAdded(() => this.appendCurveTriple(sec, 'Twist', TAB_TIPS['composer.twist']!, 'twist',
+      const twistRows = rowsAdded(() => this.appendCurveTriple(sec, 'Copy Twist', TAB_TIPS['composer.twist']!, 'twist',
         genFlags.twistRange[0], genFlags.twistRange[1], ANGLE_STEP, deg));
       /*
        * ⚠️⚠️ **ON A CELL RULE TWIST AND YAW ARE MUTUALLY EXCLUSIVE, AND EACH IS DISABLED WITH ITS REASON
@@ -4416,14 +5045,14 @@ export class ComposerTab implements TabModule {
       if (genFlags.cells !== undefined) {
         const note = document.createElement('p');
         note.className = 'sl-composer-precondition';
-        note.textContent = 'On this rule Twist works at the lattice angle only, so Twist and Yaw take turns: '
-          + 'set Twist and its wobble to 0 to change Yaw, or Yaw back to its landmark with no wobble to use Twist.';
+        note.textContent = 'On this rule Copy Twist works at the lattice angle only, so Copy Twist and Yaw take turns: '
+          + 'set Copy Twist and its wobble to 0 to change Yaw, or Yaw back to its landmark with no wobble to use Copy Twist.';
         sec.appendChild(note);
         this.curveExclusion = { yawRows, twistRows, landmark: rule.publishedAngle, note };
       }
     }
     if (genFlags !== null && genFlags.stretchable.length > 0) {
-      this.appendCurveTriple(sec, 'Stretch', TAB_TIPS['composer.stretch']!, 'stretch',
+      this.appendCurveTriple(sec, 'Copy Stretch', TAB_TIPS['composer.stretch']!, 'stretch',
         genFlags.stretchRange[0], genFlags.stretchRange[1], CURVE_STEP, (v) => `${v.toFixed(2)}×`);
     }
 
@@ -4555,7 +5184,7 @@ export class ComposerTab implements TabModule {
         // Quantised to half a second in the STORED unit, so an authored 12 s reads back as 12.0 s exactly.
         fromPos: (q: number) => Math.round((lo + q * (hi - lo)) * 2) / 2,
       });
-      sec.appendChild(this.framingRow('Growth time', TAB_TIPS['composer.growthTime']!, {
+      sec.appendChild(this.framingRow('Growth Time', TAB_TIPS['composer.growthTime']!, {
         min: 0, max: 1, step: 1 / 128,
         get: () => this.liveLSystem().growthTime ?? GROWTH_DEFAULTS.time,
         set: (v) => this.commitLSystem({ ...this.liveLSystem(), growthTime: v }),
@@ -5385,7 +6014,7 @@ export class ComposerTab implements TabModule {
     sec: HTMLElement, label: string, key: CurveKey,
     lo: number, hi: number, step: number, fmt: (v: number) => string,
   ): void {
-    sec.appendChild(this.framingRow(`${label} size`, TAB_TIPS['composer.curveDepth']!, {
+    sec.appendChild(this.framingRow(`${label} Wobble`, TAB_TIPS['composer.curveDepth']!, {
       min: lo, max: hi, step,
       get: () => curveMV(this.liveLSystem(), key).amplitude,
       set: (v) => {
@@ -5394,14 +6023,22 @@ export class ComposerTab implements TabModule {
       },
       toPos: (v) => v, fromPos: (q) => q, fmt,
     }));
-    sec.appendChild(this.framingRow(`${label} rate`, TAB_TIPS['composer.curveRate']!, {
+    sec.appendChild(this.framingRow(`${label} Rate`, TAB_TIPS['composer.curveRate']!, {
       min: 0, max: OP_RATE_MAX, step: CURVE_STEP,
       get: () => curveMV(this.liveLSystem(), key).frequency,
       set: (v) => {
         const live = this.liveLSystem();
         this.commitLSystem({ ...live, [key]: { ...curveMV(live, key), frequency: v } });
       },
-      toPos: (v) => v, fromPos: (q) => q, fmt: (v) => v.toFixed(2),
+      toPos: (v) => v, fromPos: (q) => q,
+      // Phase 53 (`53.3`) — a rate reads as the PERIOD it gives, like every rate in Visual FX (the same law, the same
+      // clock: `resolveOp` on the wave clock), never as a bare number
+      fmt: (v) => {
+        if (v === 0) return 'Off';
+        // the preset's figure-wide sweep speed — `this.model` is the WAVE model and is null on a curve
+        const secs = modulatorSeconds(v, this.state?.workingPreset?.generators.waveSpeed ?? 0.05);
+        return secs === null ? 'figure paused' : periodPhrase({ seconds: secs, repeats: true });
+      },
     }));
   }
 }

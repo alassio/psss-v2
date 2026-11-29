@@ -142,6 +142,20 @@ const EXTRA_SHOTS = [
     preset: 'Lorenz Strand',
     scrollTo: 'Speed Rate' },
   /*
+   * Phase 47 — the Julia map. ⚠️ PRESETS, for the strand's reason: the map and the Motion rows exist only on a live
+   * escape-time attractor. `scrollTo` leaves its target at the BOTTOM: on a still Julia preset the anchor is `Motion`
+   * (the map, its fields and the readout above it); during a Tour it is `Tour Time`, the last motion row; on a
+   * Mandelbrot preset no row follows the map, so the anchor is the read-only note's own text.
+   */
+  { tab: 'visual-fx', file: 'lab-visual-fx-julia-map', group: 'Figure', preset: 'Julia Trap Bloom', scrollTo: 'Motion' },
+  { tab: 'visual-fx', file: 'lab-visual-fx-julia-tour', group: 'Figure', preset: 'Julia Grand Tour', scrollTo: 'Tour Time' },
+  // Colour Travels and Colour Travel Rate under the Escape angle mapping; the anchor is the last row of the pair.
+  // ⚠️ `Colour Travel Rate`, NOT `Travel Rate` — that label is now Travel's breathing rate in the Figure group, and
+  // `scrollTo` takes the FIRST visible match, so the old anchor would scroll to the wrong section.
+  { tab: 'visual-fx', file: 'lab-visual-fx-colour-travels', group: 'Colour', preset: 'Julia Rabbit Travelling Colours', scrollTo: 'Colour Travel Rate' },
+  { tab: 'visual-fx', file: 'lab-visual-fx-mandelbrot-map', group: 'Figure', preset: 'Mandelbrot Escape Angle',
+    scrollTo: 'The rectangle is this Mandelbrot preset’s view window; the map is read-only here.' },
+  /*
    * The cross-tab settings search, open over Visual FX. ⚠️ **`symme` is chosen because it shows all three
    * kinds of row the manual explains**: two controls with the SAME name told apart only by their path
    * (Visual FX's and Sliders' `Symmetry`), and two rows that matched only on their TOOLTIP, each carrying
@@ -282,6 +296,11 @@ const EXTRA_SHOTS = [
   // ⚠️ `scrollTo` leaves its target at the BOTTOM, so the anchor is the LAST thing the shot must hold.
   { tab: 'composer', file: 'lab-composer-customize-moore', preset: 'Curve Weave', options: ['Customize'], scrollTo: '+ Start step' },
   { tab: 'composer', file: 'lab-composer-setup', group: 'Framing & Preview' },
+  // The two iterated figure types: a necklace (the shape map, the μ fields, Depth and its readout, Motion Loop with its two
+  // rows — `Loop Radius` is the last) and an artist flame (the grouped Genome list, the credit, Framing with Auto-fit,
+  // Depth from Colour — the anchor, so the rows above it are what the frame holds).
+  { tab: 'composer', file: 'lab-composer-limitset', preset: 'Necklace Loop', scrollTo: 'Loop Radius' },
+  { tab: 'composer', file: 'lab-composer-flame', preset: 'Flame Grand Julian', scrollTo: 'Depth from Colour' },
 
   /*
    * ---- Materials ----

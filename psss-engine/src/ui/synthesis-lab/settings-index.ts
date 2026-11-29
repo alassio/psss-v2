@@ -98,7 +98,9 @@ const HEAD_CLASSES = ['sl-vfx-group-head', 'sl-vfx-sub-head'];
  */
 // `.sl-picker` (v8 2026-11-13): the Mixer's deck picker is a CHOOSER of presets, not settings — its tile names and
 // buttons would otherwise be indexed as controls while it is open.
-const SKIP_SUBTREES = '.pg-filter-drawer, .pg-fd-summary, .sl-search-results, .sl-picker';
+// `.sl-julia-map-canvas` (Phase 47): the Julia map is a picture you click, not a setting; its number fields and
+// buttons sit OUTSIDE the wrapper and are indexed as usual.
+const SKIP_SUBTREES = '.pg-filter-drawer, .pg-fd-summary, .sl-search-results, .sl-picker, .sl-julia-map-canvas';
 
 /** Is this element a gate -- something that can switch a sibling block off? */
 function isGate(el: Element): boolean {

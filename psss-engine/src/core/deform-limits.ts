@@ -239,7 +239,7 @@ export function fmtChannelAmount(a: number): string {
  * `tsc` will stop you; this list is where you then add the value.
  */
 export const CHANNEL_DRIVERS: readonly ChannelDriver[] =
-  ['index', 'velocity', 'depth', 'colourPhase', 'escape'];
+  ['index', 'velocity', 'depth', 'colourPhase', 'escape', 'trap', 'basin', 'scale', 'flameColour'];
 
 /*
  * ⚠️⚠️ **DROPPED FEATURE, RECORD ONLY — THERE IS NO EXPORT UNDER THIS COMMENT AND THAT IS DELIBERATE.**

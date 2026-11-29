@@ -349,13 +349,14 @@ for (const k of [...tabRead.found].sort()) {
 ok();
 
 const dialogKeys = tableKeys(tips, 'DIALOG_TIPS');
-const dialogRead = subscriptLiterals('DIALOG_TIPS', ['ui/synthesis-lab/export.ts']);
+// Phase 52: the flame picker (`flame-import.ts`) is the second dialog owner
+const dialogRead = subscriptLiterals('DIALOG_TIPS', ['ui/synthesis-lab/export.ts', 'ui/synthesis-lab/flame-import.ts']);
 if (dialogRead.found.size < 10) fail('H', `found only ${dialogRead.found.size} DIALOG_TIPS reads in export.ts — the scan is broken`);
 else ok();
 if (dialogRead.dynamic > 0) fail('H', `${dialogRead.dynamic} DIALOG_TIPS read(s) use a non-literal key`);
 else ok();
 for (const k of [...dialogKeys].sort()) {
-  if (!dialogRead.found.has(k)) fail('H', `DIALOG_TIPS['${k}'] is read nowhere in export.ts — dead entry`);
+  if (!dialogRead.found.has(k)) fail('H', `DIALOG_TIPS['${k}'] is read nowhere in export.ts or flame-import.ts — dead entry`);
 }
 for (const k of [...dialogRead.found].sort()) {
   if (!dialogKeys.has(k)) fail('H', `export.ts reads DIALOG_TIPS['${k}'], which the table does not define`);
@@ -444,7 +445,7 @@ const UI_FILES = [
   // number in a sentence, so a sentence cap would be the wrong instrument. Their wording is owned by that
   // module's own comments and by `fieldcheck`.
   'ui/synthesis-lab/tabs/transmap.ts',
-  'ui/synthesis-lab/panel.ts', 'ui/synthesis-lab/export.ts', 'ui/preview-grid/panel.ts',
+  'ui/synthesis-lab/panel.ts', 'ui/synthesis-lab/export.ts', 'ui/synthesis-lab/flame-import.ts', 'ui/preview-grid/panel.ts',
   // ⚠️ `filter-drawer.ts` (v8 22.4/22.5) is the phase's only new writer of visible copy, and the ceiling is the
   // instrument that matters there: the empty state EXPLAINS itself, which is precisely the shape that grows into
   // a paragraph. Its measured texts are two short ones; the variable half is composed at runtime and is

@@ -97,6 +97,17 @@ export interface AttractorState {
    * form being progressively redrawn rather than as noise.
    */
   cursor: number;
+  /**
+   * Phase 47 (`47.4`) — the On-the-set layout's per-particle BRANCH history (the last three signs of `±√(z − c)`,
+   * newest in bit 0). Allocated lazily by `iterateJuliaOnSet` only; absent on every other path.
+   */
+  bits?: Uint8Array;
+  /** Phase 47 — true once the On-the-set cloud has been contracted onto the set (its warm-up ran). */
+  onsetWarm?: boolean;
+  /** Phase 47 — the last frame's constant and how many frames it has held still (`[re, im, frames]`). */
+  onsetC?: Float64Array;
+  /** Phase 47 — per particle, the constant it was last carried to (`[re, im]` × count): the follow step's origin. */
+  onsetPrev?: Float64Array;
 }
 
 export function createAttractorState(count: number): AttractorState {
@@ -143,7 +154,7 @@ export function initAttractorState(
   const type = params.type;
   const start = Math.max(0, Math.min(count, fromIndex));
 
-  if (type === 'julia' || type === 'mandelbrot') {
+  if (hasEscapeField(type)) {
     // Distribute particles in the bounds rectangle
     const [xMin, yMin, xMax, yMax] = params.bounds;
     for (let i = start; i < count; i++) {
@@ -591,7 +602,7 @@ function isDiscreteMap(type: AttractorParams['type']): boolean {
  * and `dejong` are flat and have no escape field, so the sets differ already.
  */
 export function hasEscapeField(type: AttractorParams['type']): boolean {
-  return type === 'julia' || type === 'mandelbrot';
+  return type === 'julia' || type === 'mandelbrot' || type === 'newton';
 }
 
 /**
@@ -615,6 +626,7 @@ export const ATTRACTOR_FLATNESS: Record<AttractorParams['type'], boolean> = {
   dejong: true,
   julia: true,
   mandelbrot: true,
+  newton: true,
   lorenz: false,
   rossler: false,
   thomas: false,
@@ -720,6 +732,29 @@ export interface EscapeFlowOpts {
    * tile grid and a main-view grid never stand in for each other.
    */
   gridSize?: number;
+  /**
+   * Phase 47 (`47.2`) — a grid the CALLER built (the moving, time-sliced grid of a figure whose constant moves). Absent:
+   * the cached still grid for `params`, as before.
+   */
+  grid?: EscapeGrid;
+  /** Phase 47 (`47.6`) — the orbit trap the still grid records (`null`/absent: none — the pre-Phase-47 grid). */
+  trap?: TrapSpec | null;
+  /** Phase 47 — per-particle trap distance, normalised to ~[0, 1] by the grid's 95th percentile. */
+  outTrap?: Float32Array;
+  /** Phase 47 — per-particle Newton basin, `(root + 0.5) / n` (0 where no root was reached). */
+  outBasin?: Float32Array;
+  /** Phase 47 (`47.4`) — `julia` only: the On-the-set layout (inverse iteration) instead of the escape flow. */
+  onset?: boolean;
+  /** Phase 47 — per-particle branch history on the On-the-set layout, `(bits + 0.5) / 8`. */
+  outBranch?: Float32Array;
+  /** Phase 51 (`51.2`) — the still grid also records the ESCAPE ANGLE (`51.D5`). */
+  angle?: boolean;
+  /** Phase 51 — per-particle escape angle in turns (the grid's nearest cell; −1 where none). */
+  outAngle?: Float32Array;
+  /** Phase 51 (`51.D8`) — 1 where the flow RESPAWNED the particle this frame, else 0 (a Float32Array: it is grown with its siblings). */
+  outRespawn?: Float32Array;
+  /** Phase 51 — this frame's model-space step length per particle (0 on a respawn). */
+  outStep?: Float32Array;
 }
 
 export function iterateAttractor(
@@ -765,11 +800,29 @@ export function iterateAttractor(
       iterateNoseHoover(state, count, p[0]!, p[1]! * ts);
       break;
     case 'julia':
-      iterateJuliaFlow(state, count, p[0]!, p[1]!, params.bounds, params.maxIter ?? 256, ts, ray, outEscape, gridSize);
+      if (opts?.onset) {
+        iterateJuliaOnSet(state, count, p[0]!, p[1]!, ts, opts.outBranch);
+      } else if (opts?.grid || opts?.trap || opts?.outTrap || opts?.angle || opts?.outRespawn) {
+        const g = opts.grid ?? buildEscapeGrid('julia', [p[0]!, p[1]!], params.bounds, gridSize, opts.trap ?? null, opts.angle === true);
+        advanceEscapeFlow(state, count, g, ts, ray, outEscape, opts.outTrap, undefined, opts);
+      } else {
+        iterateJuliaFlow(state, count, p[0]!, p[1]!, params.bounds, params.maxIter ?? 256, ts, ray, outEscape, gridSize);
+      }
       break;
     case 'mandelbrot':
-      iterateMandelbrotFlow(state, count, params.bounds, params.maxIter ?? 256, ts, ray, outEscape, gridSize);
+      if (opts?.grid || opts?.trap || opts?.outTrap || opts?.angle || opts?.outRespawn) {
+        const g = opts.grid ?? buildEscapeGrid('mandelbrot', [], params.bounds, gridSize, opts.trap ?? null, opts.angle === true);
+        advanceEscapeFlow(state, count, g, ts, ray, outEscape, opts.outTrap, undefined, opts);
+      } else {
+        iterateMandelbrotFlow(state, count, params.bounds, params.maxIter ?? 256, ts, ray, outEscape, gridSize);
+      }
       break;
+    case 'newton': {
+      // Phase 47 (`47.5`) — particles flow along the contours of Newton's convergence field (the same flow law).
+      const g = opts?.grid ?? buildEscapeGrid('newton', p, params.bounds, gridSize, null, opts?.angle === true);
+      advanceEscapeFlow(state, count, g, ts, ray, outEscape, undefined, opts?.outBasin, opts);
+      break;
+    }
   }
 
   // --- Normalisation to [-1, 1] ---
@@ -787,15 +840,19 @@ export function iterateAttractor(
   const flat = isFlatAttractor(type);
   const discrete = isDiscreteMap(type);
 
-  if (type === 'julia' || type === 'mandelbrot') {
+  if (hasEscapeField(type)) {
     const [xMin, yMin, xMax, yMax] = params.bounds;
+    // Phase 47 — the On-the-set layout draws the EMA-chased `rx`/`ry` (inverse iterates hop, like the maps).
+    const onset = type === 'julia' && opts?.onset === true;
+    const sx = onset ? state.rx : state.x;
+    const sy = onset ? state.ry : state.y;
     const xRange = (xMax - xMin) || 4;
     const yRange = (yMax - yMin) || 4;
     const xCenter = (xMin + xMax) / 2;
     const yCenter = (yMin + yMax) / 2;
     for (let i = 0; i < count; i++) {
-      outX[i] = (state.x[i]! - xCenter) / (xRange / 2);
-      outY[i] = (state.y[i]! - yCenter) / (yRange / 2);
+      outX[i] = (sx[i]! - xCenter) / (xRange / 2);
+      outY[i] = (sy[i]! - yCenter) / (yRange / 2);
       outZ[i] = 0; // escape time is not a coordinate — see `isFlatAttractor`
     }
     return;
@@ -1042,14 +1099,35 @@ function iterateNoseHoover(s: AttractorState, count: number, a: number, dt: numb
 // Matches legacy: precomputed 512×512 blurred grid, bilinear sampling, central differences
 
 const GRID_SIZE = 512;
+/** Phase 47 — the main view's escape-grid size, for a caller that builds a moving grid itself. */
+export const ESCAPE_GRID_SIZE = GRID_SIZE;
 
-interface EscapeGrid {
+/** The types that build an escape (or, for `newton`, convergence) grid — `hasEscapeField`'s set. */
+export type EscapeType = 'julia' | 'mandelbrot' | 'newton';
+
+export interface EscapeGrid {
   data: Float32Array;
   bounds: [number, number, number, number];
   maxIter: number;
   size: number;
-  fracType: 'julia' | 'mandelbrot';
+  fracType: EscapeType;
   params: number[];
+  /** Phase 47 (`47.6`) — the orbit-trap distance per cell, when the grid was built with a trap (raw, unblurred). */
+  trap?: Float32Array;
+  trapSpec?: TrapSpec;
+  /** The trap channel's 95th percentile over followable cells — the per-particle value is `trap / trapScale`. */
+  trapScale?: number;
+  /** Phase 47 (`47.5`) — `newton` only: the root index each cell converges to (−1: none). */
+  basin?: Float32Array;
+  /** Phase 47 — a BLENDED moving grid only: the previous grid's basins and the blend position (`advanceMovingGrid`). */
+  basinBack?: Float32Array;
+  blendAlpha?: number;
+  /**
+   * Phase 51 (`51.D5`) — the ESCAPE ANGLE per cell, in turns `[0, 1)`; −1 where the point never escapes. Julia and
+   * Mandelbrot: `arg z` at bailout. Newton: `(root + approach angle) / n`. Raw and UNBLURRED (a blur across the
+   * `1 → 0` wrap would paint a false seam).
+   */
+  angle?: Float32Array;
   /**
    * Interleaved `x, y` model-space positions where the flow field is KNOWN to be followable — i.e. cells
    * that pass the same three tests `escapeFlowStep` applies before it will move a particle. Empty when the
@@ -1183,6 +1261,15 @@ function cellHash(gx: number, gy: number): number {
  * Starfish and Spiral Galaxy have the same 100 % figure with ranges of 490.7 and 756.4 and read correctly.
  * **When choosing a new window, measure (valid fraction, edge cells, escape range) — not just the first.**
  */
+/** `collectSeeds`' density taper, shared with the sliced builder (Phase 47) so the two cannot drift apart. */
+function seedKeep(bounds: [number, number, number, number], dx: number, dy: number, gx: number, gy: number): boolean {
+  const r = maskRadius(bounds, bounds[0] + (gx + 0.5) * dx, bounds[1] + (gy + 0.5) * dy);
+  if (r >= 1) return false;
+  if (r <= 1 - MASK_TAPER) return true;
+  // Linear in radius across the band: 1.0 at the inner edge falling to 0.0 at the ellipse.
+  return cellHash(gx, gy) < (1 - r) / MASK_TAPER;
+}
+
 function collectSeeds(grid: Float32Array, size: number, maxIter: number, bounds: [number, number, number, number]): Float32Array {
   const ok = (v: number): boolean => v >= 0 && v > 2 && v < maxIter - 2;
   const dx = (bounds[2] - bounds[0]) / size;
@@ -1198,13 +1285,7 @@ function collectSeeds(grid: Float32Array, size: number, maxIter: number, bounds:
    * a cue that thinning delivers for free: fewer particles per unit area reads as a fade, because the eye
    * judges the edge of a particle cloud by local density.
    */
-  const keep = (gx: number, gy: number): boolean => {
-    const r = maskRadius(bounds, bounds[0] + (gx + 0.5) * dx, bounds[1] + (gy + 0.5) * dy);
-    if (r >= 1) return false;
-    if (r <= 1 - MASK_TAPER) return true;
-    // Linear in radius across the band: 1.0 at the inner edge falling to 0.0 at the ellipse.
-    return cellHash(gx, gy) < (1 - r) / MASK_TAPER;
-  };
+  const keep = (gx: number, gy: number): boolean => seedKeep(bounds, dx, dy, gx, gy);
 
   // Pass 1 — count, twice: boundary-adjacent cells and all valid cells.
   let nEdge = 0;
@@ -1307,12 +1388,16 @@ const PARAMS_REUSE_TOLERANCE = 0.002;
 
 function canReuseGrid(
   g: EscapeGrid,
-  fracType: 'julia' | 'mandelbrot',
+  fracType: EscapeType,
   params: number[],
   bounds: [number, number, number, number],
   size: number = GRID_SIZE,
+  trap: TrapSpec | null = null,
+  angle = false,
 ): boolean {
   if (g.fracType !== fracType || g.size !== size) return false;
+  if (!sameTrap(g.trapSpec ?? null, trap)) return false;
+  if ((g.angle !== undefined) !== angle) return false;   // Phase 51 — an angle grid is a different request
   if (g.params.length !== params.length) return false;
 
   const span = Math.max(bounds[2] - bounds[0], bounds[3] - bounds[1]);
@@ -1320,7 +1405,7 @@ function canReuseGrid(
 
   // A grid whose adaptive iteration count would differ is NOT interchangeable: `escapeFlowStep` gates
   // on `iter >= maxIter - 2` to detect interior points, so a mismatch changes which particles respawn.
-  if (computeAdaptiveMaxIter(bounds) !== g.maxIter) return false;
+  if (maxIterFor(fracType, bounds) !== g.maxIter) return false;
 
   const boundsTol = span * BOUNDS_REUSE_TOLERANCE;
   for (let i = 0; i < 4; i++) {
@@ -1365,13 +1450,15 @@ function blurGrid(grid: Float32Array, size: number, passes: number): void {
 }
 
 function buildEscapeGrid(
-  fracType: 'julia' | 'mandelbrot', params: number[], bounds: [number, number, number, number], gridSize: number = GRID_SIZE,
+  fracType: EscapeType, params: number[], bounds: [number, number, number, number], gridSize: number = GRID_SIZE,
+  trap: TrapSpec | null = null,
+  angle = false,
 ): EscapeGrid {
   const cache = gridSize === GRID_SIZE ? cachedGrids : cachedTileGrids;
   const cap = gridSize === GRID_SIZE ? MAX_CACHED_GRIDS : MAX_CACHED_TILE_GRIDS;
   for (let i = 0; i < cache.length; i++) {
     const g = cache[i]!;
-    if (canReuseGrid(g, fracType, params, bounds, gridSize)) {
+    if (canReuseGrid(g, fracType, params, bounds, gridSize, trap, angle)) {
       // Promote to most-recently-used so alternating between two configurations keeps both alive.
       if (i > 0) {
         cache.splice(i, 1);
@@ -1379,6 +1466,17 @@ function buildEscapeGrid(
       }
       return g;
     }
+  }
+
+  // Phase 47 — a trap grid or a Newton grid runs the sliced builder to completion (one code path for the extra
+  // channels); the plain julia/mandelbrot build below is untouched, so every pre-Phase-47 grid stays bit-identical.
+  if (trap !== null || fracType === 'newton' || angle) {
+    const work = startWork(fracType, params, bounds, gridSize, trap, angle);
+    let done: EscapeGrid | null = null;
+    while (done === null) done = stepWork(work, gridSize * 8);
+    cache.unshift(done);
+    if (cache.length > cap) cache.length = cap;
+    return done;
   }
 
   const size = gridSize;
@@ -1438,6 +1536,14 @@ function sampleGrid(grid: EscapeGrid, x: number, y: number): number {
 
 // Simple seeded PRNG for deterministic random respawn (no Math.random in iteration)
 let _rngState = 12345;
+/**
+ * Phase 47 — put the shared respawn sequence back to its start. ⚠️ **For checkers only**: two generators run one after
+ * the other draw DIFFERENT respawns from this one module-global sequence, so an identity comparison (`juliacheck` §E)
+ * must start each run from the same state — never called by the engine.
+ */
+export function resetAttractorRng(): void {
+  _rngState = 12345;
+}
 function pseudoRandom(): number {
   _rngState = (_rngState * 1664525 + 1013904223) & 0x7fffffff;
   return _rngState / 0x7fffffff;
@@ -1573,7 +1679,10 @@ const FLOW_MAX_STEPS = 1;
 function advanceEscapeFlow(
   s: AttractorState, count: number, grid: EscapeGrid, dtScale: number,
   ray: boolean, outEscape: Float32Array | undefined,
+  outTrap?: Float32Array, outBasin?: Float32Array,
+  extra?: { outAngle?: Float32Array; outRespawn?: Float32Array; outStep?: Float32Array },
 ): void {
+  const outAngle = extra?.outAngle, outRespawn = extra?.outRespawn, outStep = extra?.outStep;
   const whole = Math.floor(dtScale);
   const frac = dtScale - whole;
   const respawn: [number, number] = [0, 0];
@@ -1592,6 +1701,8 @@ function advanceEscapeFlow(
     const steps = Math.min(FLOW_MAX_STEPS, whole + (pseudoRandom() < frac ? 1 : 0));
     let x = s.x[i]!;
     let y = s.y[i]!;
+    const x0 = x, y0 = y;
+    let respawned = false;
     for (let n = 0; n < steps; n++) {
       const result = escapeFlowStep(grid, x, y, ray);
       if (result) {
@@ -1601,6 +1712,7 @@ function advanceEscapeFlow(
         pickRespawn(grid, respawn);
         x = respawn[0];
         y = respawn[1];
+        respawned = true;
         break; // a fresh seed gets its first real step on the next frame, not the same one
       }
     }
@@ -1628,7 +1740,40 @@ function advanceEscapeFlow(
      * the driver has no way to read.
      */
     if (outEscape && outEscape.length > i) outEscape[i] = norm;
+    // Phase 51 (`51.D8`) — the respawn as the FLOW knows it (never inferred from a jump), and the step it took.
+    if (outRespawn && outRespawn.length > i) outRespawn[i] = respawned ? 1 : 0;
+    if (outStep && outStep.length > i) outStep[i] = respawned ? 0 : Math.hypot(x - x0, y - y0);
+    if (outAngle && outAngle.length > i) {
+      const cell = grid.angle ? gridCell(grid, x, y) : -1;
+      outAngle[i] = cell >= 0 ? grid.angle![cell]! : -1;
+    }
+    // Phase 47 — the extra channels, read at the particle's cell (nearest; the trap/basin fields are not smooth).
+    if (outTrap || outBasin) {
+      const cell = gridCell(grid, x, y);
+      if (outTrap && outTrap.length > i) {
+        // RAW (unclamped) distance over the grid's scale: the generator spreads it over 0..1 by the particles' own
+        // percentiles (`normaliseField`) — a clamp here pinned three quarters of a cloud at 1 (measured).
+        outTrap[i] = cell >= 0 && grid.trap ? grid.trap[cell]! / (grid.trapScale ?? 1) : 0;
+      }
+      if (outBasin && outBasin.length > i) {
+        const n = Math.max(1, Math.round(grid.params[0] ?? 1));
+        // A blended moving grid: each particle takes the NEW basin once the blend passes its own hashed threshold, so
+        // the recolouring is spread over the refresh instead of landing on one frame (a category cannot be lerped).
+        const src = grid.basinBack && cellHash(i, 977) >= (grid.blendAlpha ?? 1) ? grid.basinBack : grid.basin;
+        const b = cell >= 0 && src ? src[cell]! : -1;
+        outBasin[i] = b >= 0 ? (b + 0.5) / n : 0;
+      }
+    }
   }
+}
+
+/** The grid cell index containing model-space `(x, y)`, or −1 outside the window. */
+function gridCell(grid: EscapeGrid, x: number, y: number): number {
+  const { bounds, size } = grid;
+  const gx = Math.floor((x - bounds[0]) / (bounds[2] - bounds[0]) * size);
+  const gy = Math.floor((y - bounds[1]) / (bounds[3] - bounds[1]) * size);
+  if (gx < 0 || gx >= size || gy < 0 || gy >= size) return -1;
+  return gy * size + gx;
 }
 
 function iterateJuliaFlow(
@@ -1689,6 +1834,593 @@ function smoothEscapeMandelbrot(cRe: number, cIm: number, maxIter: number): numb
   if (i === maxIter) return maxIter;
   const mag2 = zr * zr + zi * zi;
   return i - Math.log2(Math.log2(mag2)) + 4;
+}
+
+// ═══════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+// Phase 47 — orbit traps, Newton basins, the moving (time-sliced) grid and the On-the-set layout
+// ═══════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+
+/**
+ * Phase 47 (`47.2`, `47.6`) — which orbit trap a grid also records. `point`: the orbit's closest approach to `point`;
+ * `axis`: its closest approach to the real axis (`vertical` = the imaginary axis instead).
+ * ⚠️ **A grid built WITHOUT a trap is the exact pre-Phase-47 grid** — the trap loop is a separate function, so the plain
+ * build's arithmetic (and every still preset's figure, `47.D10`) is untouched.
+ */
+export interface TrapSpec {
+  kind: 'point' | 'axis';
+  point: [number, number];
+  vertical: boolean;
+}
+
+function sameTrap(a: TrapSpec | null | undefined, b: TrapSpec | null | undefined): boolean {
+  if (!a || !b) return !a && !b;
+  return a.kind === b.kind && a.vertical === b.vertical && a.point[0] === b.point[0] && a.point[1] === b.point[1];
+}
+
+/** The smooth escape value (same law as `smoothEscapeJulia/Mandelbrot`) plus the trap distance, written to `trapOut[0]`. */
+function smoothEscapeTrap(
+  zr: number, zi: number, cRe: number, cIm: number, maxIter: number, trap: TrapSpec, trapOut: Float64Array,
+): number {
+  let best = Infinity;
+  const pointTrap = trap.kind === 'point', tx = trap.point[0], ty = trap.point[1], vertical = trap.vertical;
+  let i = 0;
+  for (; i < maxIter; i++) {
+    const zr2 = zr * zr;
+    const zi2 = zi * zi;
+    if (zr2 + zi2 > 256) break;
+    const newZr = zr2 - zi2 + cRe;
+    zi = 2 * zr * zi + cIm;
+    zr = newZr;
+    let d: number;
+    if (pointTrap) { const ex = zr - tx, ey = zi - ty; d = ex * ex + ey * ey; } else { const e = vertical ? zr : zi; d = e * e; }
+    if (d < best) best = d;
+  }
+  trapOut[0] = Number.isFinite(best) ? Math.sqrt(best) : 0;
+  if (i === maxIter) return maxIter;
+  const mag2 = zr * zr + zi * zi;
+  return i - Math.log2(Math.log2(mag2)) + 4;
+}
+
+/**
+ * Phase 51 (`51.D5`) — the smooth escape value with the SAME arithmetic as `smoothEscapeJulia`/`Mandelbrot` (so a grid
+ * built with it holds the same field), plus the optional trap distance and the ESCAPE ANGLE: `arg z` at the first
+ * iterate past the grid's bailout (`|z|² > 256`), in turns; −1 where the point never escapes.
+ */
+function smoothEscapeFull(
+  zr: number, zi: number, cRe: number, cIm: number, maxIter: number,
+  trap: TrapSpec | null, trapOut: Float64Array, angOut: Float64Array,
+): number {
+  let best = Infinity;
+  const pointTrap = trap !== null && trap.kind === 'point';
+  const tx = trap ? trap.point[0] : 0, ty = trap ? trap.point[1] : 0, vertical = trap ? trap.vertical : false;
+  let i = 0;
+  for (; i < maxIter; i++) {
+    const zr2 = zr * zr;
+    const zi2 = zi * zi;
+    if (zr2 + zi2 > 256) break;
+    const newZr = zr2 - zi2 + cRe;
+    zi = 2 * zr * zi + cIm;
+    zr = newZr;
+    if (trap !== null) {
+      let d: number;
+      if (pointTrap) { const ex = zr - tx, ey = zi - ty; d = ex * ex + ey * ey; } else { const e = vertical ? zr : zi; d = e * e; }
+      if (d < best) best = d;
+    }
+  }
+  trapOut[0] = trap !== null && Number.isFinite(best) ? Math.sqrt(best) : 0;
+  if (i === maxIter) { angOut[0] = -1; return maxIter; }
+  const a = Math.atan2(zi, zr) / (2 * Math.PI);
+  angOut[0] = a < 0 ? a + 1 : a;
+  const mag2 = zr * zr + zi * zi;
+  return i - Math.log2(Math.log2(mag2)) + 4;
+}
+
+/** Newton's convergence field: iterations to reach a root (smooth), and which root. `basinOut[0]` = root index (−1: none). */
+const NEWTON_MAX_ITER = 64;
+const NEWTON_EPS = 1e-3;
+function smoothNewton(x: number, y: number, params: number[], basinOut: Float64Array, angOut?: Float64Array): number {
+  const n = Math.max(0, Math.min(6, Math.round(params[0] ?? 0)));
+  let zr = x, zi = y;
+  for (let i = 0; i < NEWTON_MAX_ITER; i++) {
+    // Newton step for p(z) = Π (z − r_k):  z ← z − 1 / Σ 1/(z − r_k)
+    let sr = 0, si = 0;
+    for (let k = 0; k < n; k++) {
+      const dr = zr - params[1 + 2 * k]!, di = zi - params[2 + 2 * k]!;
+      const m = dr * dr + di * di;
+      if (m < NEWTON_EPS * NEWTON_EPS) {
+        basinOut[0] = k;
+        // Phase 51 — the direction the orbit arrived from, inside the root's own band of the palette (`51.D5`).
+        if (angOut) { const t = Math.atan2(di, dr) / (2 * Math.PI); angOut[0] = (k + (t < 0 ? t + 1 : t)) / Math.max(1, n); }
+        const d = Math.sqrt(m);
+        // A smooth count: the fractional part from how far below the tolerance this step landed.
+        const frac = d > 1e-300 ? Math.max(0, Math.min(1, Math.log(NEWTON_EPS / d) / Math.log(1 / NEWTON_EPS))) : 1;
+        return i + 1 - frac;
+      }
+      sr += dr / m; si -= di / m;
+    }
+    const sm = sr * sr + si * si;
+    if (!(sm > 1e-300)) break;
+    zr -= sr / sm; zi += si / sm;
+    if (!Number.isFinite(zr) || !Number.isFinite(zi)) break;
+  }
+  basinOut[0] = -1;
+  if (angOut) angOut[0] = -1;
+  return NEWTON_MAX_ITER;
+}
+
+/** A trap channel's scale: the 95th percentile at the SEED cells (where the particles live), so the value is ~[0, 1]. */
+function trapScale(trap: Float32Array, size: number, bounds: [number, number, number, number], seeds: Float32Array): number {
+  const vals: number[] = [];
+  const n = seeds.length >> 1;
+  const step = Math.max(1, Math.floor(n / 4096));
+  for (let k = 0; k < n; k += step) {
+    const gx = Math.floor((seeds[2 * k]! - bounds[0]) / (bounds[2] - bounds[0]) * size);
+    const gy = Math.floor((seeds[2 * k + 1]! - bounds[1]) / (bounds[3] - bounds[1]) * size);
+    if (gx >= 0 && gx < size && gy >= 0 && gy < size) vals.push(trap[gy * size + gx]!);
+  }
+  if (vals.length === 0) return 1;
+  vals.sort((a, b) => a - b);
+  const s = vals[Math.floor(vals.length * 0.95)]!;
+  return s > 1e-9 ? s : 1;
+}
+
+/** Iteration count for a window, by type (Newton's is its own fixed budget). */
+function maxIterFor(fracType: EscapeType, bounds: [number, number, number, number]): number {
+  return fracType === 'newton' ? NEWTON_MAX_ITER : computeAdaptiveMaxIter(bounds);
+}
+
+/**
+ * Phase 47 (`47.2`) — **one grid built in SLICES across frames** (the measured choice over a GPU builder — the build
+ * record has the figures): the escape field row by row, then the three blur passes, then the two seed passes, each
+ * frame spending a fixed BUDGET of work units (one unit = one escape iteration; a blur row costs `3·size`, a seed row
+ * `6·size`, a Newton step `2.5 × roots`, a trap iteration 1.6), double-buffered so the flow always reads a COMPLETE grid. Deterministic (the budget counts iterations, not
+ * milliseconds), so a checker can drive it under Node.
+ *
+ * ⚠️ **For `julia`/`mandelbrot` without a trap the result is BIT-IDENTICAL to `buildEscapeGrid`'s plain build** — the
+ * same cell functions, the same blur arithmetic (ping-ponged instead of copied back: the border cells are never
+ * written, and both buffers start as the same copy), the same seed predicates in the same order (`collectSeeds`).
+ * `juliacheck` asserts it; a figure whose constant starts to move must not jump.
+ */
+interface GridWork {
+  fracType: EscapeType;
+  params: number[];
+  bounds: [number, number, number, number];
+  size: number;
+  maxIter: number;
+  trap: TrapSpec | null;
+  data: Float32Array;
+  trapData: Float32Array | null;
+  basin: Float32Array | null;
+  /** Phase 51 — the escape angle per cell (`51.D5`), when requested. */
+  angleData: Float32Array | null;
+  tmp: Float32Array | null;
+  /** 0 escape rows · 1 blur · 2 seed count · 3 seed collect */
+  phase: 0 | 1 | 2 | 3;
+  row: number;
+  pass: number;
+  nEdge: number;
+  nAll: number;
+  edgeOnly: boolean;
+  stride: number;
+  seen: number;
+  seeds: Float32Array | null;
+  w: number;
+}
+
+/** The moving-grid state a generator owns while its constant (or Newton's roots) moves. */
+export interface MovingGrid {
+  /** The newest COMPLETE grid (bit-identical to the plain build — `juliacheck` §H). */
+  front: EscapeGrid | null;
+  /** The complete grid before it, blended towards `front` while the next one builds. */
+  back: EscapeGrid | null;
+  work: GridWork | null;
+  /** Frames since `front` completed, and how many frames the build before it took (the blend's clock). */
+  sinceDone: number;
+  lastFrames: number;
+  workFrames: number;
+  /** The blended grid handed to the flow (reused; its arrays are rewritten each frame while blending). */
+  blend: EscapeGrid | null;
+}
+
+export function createMovingGrid(): MovingGrid {
+  return { front: null, back: null, work: null, sinceDone: 0, lastFrames: 1, workFrames: 0, blend: null };
+}
+
+function startWork(fracType: EscapeType, params: number[], bounds: [number, number, number, number], size: number,
+  trap: TrapSpec | null, angle = false): GridWork {
+  return {
+    fracType, params: params.slice(), bounds: [bounds[0], bounds[1], bounds[2], bounds[3]], size,
+    maxIter: maxIterFor(fracType, bounds), data: new Float32Array(size * size),
+    // COPIED: the caller's spec may be a reused object, and a cached grid's `trapSpec` must not move with it.
+    trap: trap ? { kind: trap.kind, point: [trap.point[0], trap.point[1]], vertical: trap.vertical } : null,
+    trapData: trap !== null && fracType !== 'newton' ? new Float32Array(size * size) : null,
+    basin: fracType === 'newton' ? new Float32Array(size * size) : null,
+    angleData: angle ? new Float32Array(size * size) : null,
+    tmp: null, phase: 0, row: 0, pass: 0,
+    nEdge: 0, nAll: 0, edgeOnly: false, stride: 1, seen: 0, seeds: null, w: 0,
+  };
+}
+
+/** Is the cell an EDGE seed cell? `julia`/`mandelbrot`: a 4-neighbour is unfollowable (`collectSeeds`); `newton`: a
+ *  4-neighbour converges to another root — the basin border, where the braided figure lives. */
+function seedEdge(w: GridWork, idx: number, ok: (v: number) => boolean): boolean {
+  const g = w.data, size = w.size;
+  if (w.basin) {
+    const b = w.basin, v = b[idx]!;
+    return b[idx - 1] !== v || b[idx + 1] !== v || b[idx - size] !== v || b[idx + size] !== v;
+  }
+  return !ok(g[idx - 1]!) || !ok(g[idx + 1]!) || !ok(g[idx - size]!) || !ok(g[idx + size]!);
+}
+
+/** Advance a work item by `budget` work units. Returns the finished grid when done. */
+function stepWork(w: GridWork, budget: number): EscapeGrid | null {
+  const { size, bounds, maxIter } = w;
+  const dx = (bounds[2] - bounds[0]) / size;
+  const dy = (bounds[3] - bounds[1]) / size;
+  const ok = (v: number): boolean => v >= 0 && v > 2 && v < maxIter - 2;
+  let spent = 0;
+  while (spent < budget) {
+    if (w.phase === 0) {
+      const gy = w.row;
+      const py = bounds[1] + (gy + 0.5) * dy;
+      const base = gy * size;
+      const data = w.data;
+      if (w.fracType === 'newton') {
+        const bOut = new Float64Array(1), aOut = w.angleData ? new Float64Array(1) : undefined;
+        for (let gx = 0; gx < size; gx++) {
+          const v = smoothNewton(bounds[0] + (gx + 0.5) * dx, py, w.params, bOut, aOut);
+          data[base + gx] = v;
+          w.basin![base + gx] = bOut[0]!;
+          if (aOut) w.angleData![base + gx] = aOut[0]!;
+          spent += v * Math.max(1, w.params[0] ?? 1) * 2.5; // a Newton step costs ~2.5 escape iterations per root
+        }
+      } else if (w.angleData !== null) {
+        // Phase 51 — the escape angle (with the trap, if one is also requested): one loop, the plain arithmetic.
+        const tOut = new Float64Array(1), aOut = new Float64Array(1), trap = w.trap, td = w.trapData, ad = w.angleData;
+        const julia = w.fracType === 'julia';
+        for (let gx = 0; gx < size; gx++) {
+          const px = bounds[0] + (gx + 0.5) * dx;
+          const v = julia
+            ? smoothEscapeFull(px, py, w.params[0]!, w.params[1]!, maxIter, trap, tOut, aOut)
+            : smoothEscapeFull(0, 0, px, py, maxIter, trap, tOut, aOut);
+          data[base + gx] = v;
+          if (td) td[base + gx] = tOut[0]!;
+          ad[base + gx] = aOut[0]!;
+          spent += v * 1.8;   // the angle's atan2 and the optional trap: ~1.8 plain iterations
+        }
+      } else if (w.trap !== null) {
+        const tOut = new Float64Array(1), trap = w.trap, td = w.trapData!;
+        const julia = w.fracType === 'julia';
+        for (let gx = 0; gx < size; gx++) {
+          const px = bounds[0] + (gx + 0.5) * dx;
+          const v = julia
+            ? smoothEscapeTrap(px, py, w.params[0]!, w.params[1]!, maxIter, trap, tOut)
+            : smoothEscapeTrap(0, 0, px, py, maxIter, trap, tOut);
+          data[base + gx] = v;
+          td[base + gx] = tOut[0]!;
+          spent += v * 1.6;   // a trap iteration also measures its distance: ~1.6 plain iterations (measured)
+        }
+      } else if (w.fracType === 'julia') {
+        const cr = w.params[0]!, ci = w.params[1]!;
+        for (let gx = 0; gx < size; gx++) {
+          const v = smoothEscapeJulia(bounds[0] + (gx + 0.5) * dx, py, cr, ci, maxIter);
+          data[base + gx] = v;
+          spent += v;
+        }
+      } else {
+        for (let gx = 0; gx < size; gx++) {
+          const v = smoothEscapeMandelbrot(bounds[0] + (gx + 0.5) * dx, py, maxIter);
+          data[base + gx] = v;
+          spent += v;
+        }
+      }
+      spent += size;
+      w.row++;
+      if (w.row >= size) {
+        w.phase = 1; w.row = 1; w.pass = 0;
+        w.tmp = new Float32Array(w.data); // the same borders in both buffers; the interior is overwritten
+      }
+    } else if (w.phase === 1) {
+      // Blur — `blurGrid`'s three 3×3 passes, row-sliced, ping-ponged between `data` and `tmp`.
+      const g = w.data, tmp = w.tmp!;
+      const y = w.row;
+      for (let x = 1; x < size - 1; x++) {
+        const idx = y * size + x;
+        tmp[idx] = (
+          g[idx - size - 1]! + g[idx - size]! + g[idx - size + 1]! +
+          g[idx - 1]! + g[idx]! * 4 + g[idx + 1]! +
+          g[idx + size - 1]! + g[idx + size]! + g[idx + size + 1]!
+        ) / 12.0;
+      }
+      spent += 3 * size;
+      w.row++;
+      if (w.row >= size - 1) {
+        w.data = tmp; w.tmp = g;
+        w.pass++;
+        w.row = 1;
+        if (w.pass >= 3) { w.phase = 2; w.tmp = null; }
+      }
+    } else if (w.phase === 2) {
+      // Seed pass 1 — `collectSeeds`' count, one row.
+      const gy = w.row, g = w.data;
+      for (let gx = 1; gx < size - 1; gx++) {
+        const idx = gy * size + gx;
+        if (!ok(g[idx]!)) continue;
+        if (!seedKeep(bounds, dx, dy, gx, gy)) continue;
+        w.nAll++;
+        if (seedEdge(w, idx, ok)) w.nEdge++;
+      }
+      spent += 6 * size;
+      w.row++;
+      if (w.row >= size - 1) {
+        w.edgeOnly = w.nEdge >= 64;
+        const total = w.edgeOnly ? w.nEdge : w.nAll;
+        w.stride = Math.max(1, Math.ceil(total / MAX_SEEDS));
+        w.seeds = new Float32Array(total === 0 ? 0 : Math.ceil(total / w.stride) * 2);
+        w.phase = 3; w.row = 1; w.seen = 0; w.w = 0;
+      }
+    } else {
+      // Seed pass 2 — `collectSeeds`' collect, one row; then the finished grid.
+      const out = w.seeds!, g = w.data, gy = w.row;
+      for (let gx = 1; gx < size - 1 && w.w < out.length; gx++) {
+        const idx = gy * size + gx;
+        if (!ok(g[idx]!)) continue;
+        if (!seedKeep(bounds, dx, dy, gx, gy)) continue;
+        if (w.edgeOnly && !seedEdge(w, idx, ok)) continue;
+        if (w.seen++ % w.stride !== 0) continue;
+        out[w.w++] = bounds[0] + (gx + 0.5) * dx;
+        out[w.w++] = bounds[1] + (gy + 0.5) * dy;
+      }
+      spent += 6 * size;
+      w.row++;
+      if (w.row >= size - 1 || w.w >= out.length) {
+        const seeds = w.w === out.length ? out : out.subarray(0, w.w);
+        return {
+          data: w.data, bounds: w.bounds, maxIter, size, fracType: w.fracType, params: w.params, seeds,
+          ...(w.trapData ? { trap: w.trapData, trapSpec: w.trap!, trapScale: trapScale(w.trapData, size, w.bounds, seeds) } : {}),
+          ...(w.basin ? { basin: w.basin } : {}),
+          ...(w.angleData ? { angle: w.angleData } : {}),
+        };
+      }
+    }
+  }
+  return null;
+}
+
+/**
+ * Phase 47 (`47.2`) — the work units a moving grid spends per frame: ~1 ms on the reference machine (one unit = one
+ * escape iteration). A 512² grid of a typical Julia window refreshes in ~40 frames; a 64² tile grid in one.
+ */
+export const MOVING_GRID_BUDGET = 300_000;
+
+/**
+ * Phase 47 (`47.2`) — the grid a MOVING figure flows over this frame. Starts from the cached still grid (no first-frame
+ * stall), then keeps a fresh grid coming in slices of `budget` work units for the latest request. Returns the newest
+ * complete grid.
+ */
+export function advanceMovingGrid(
+  m: MovingGrid, fracType: EscapeType, params: number[], bounds: [number, number, number, number], size: number,
+  trap: TrapSpec | null, budget: number = MOVING_GRID_BUDGET, angle = false,
+): EscapeGrid {
+  if (m.front === null) m.front = buildEscapeGrid(fracType, params, bounds, size, trap, angle);
+  const differs = (g: EscapeGrid): boolean =>
+    g.fracType !== fracType || g.size !== size || g.params.length !== params.length
+    || g.params.some((v, i) => v !== params[i]) || g.bounds.some((v, i) => v !== bounds[i])
+    || !sameTrap(g.trapSpec ?? null, trap) || (g.angle !== undefined) !== angle;
+  if (m.work === null && differs(m.front)) { m.work = startWork(fracType, params, bounds, size, trap, angle); m.workFrames = 0; }
+  m.sinceDone++;
+  if (m.work !== null) {
+    m.workFrames++;
+    const done = stepWork(m.work, Math.max(1, budget));
+    if (done !== null) {
+      /*
+       * ⚠️ The next blend starts from the field the flow is reading NOW — a frozen copy of the current blend when one
+       * is part-way (`juliacheck` §H2). Starting from the old `front` jumped the field whenever this build finished in
+       * fewer frames than the last one, because the blend had not yet reached it: measured 14x the median frame.
+       */
+      const blending = m.back !== null && m.blend !== null && m.blend.data.length === m.front.data.length
+        && m.sinceDone < m.lastFrames;
+      m.back = blending ? { ...m.blend!, data: m.blend!.data.slice(), ...(m.blend!.trap ? { trap: m.blend!.trap.slice() } : {}),
+        ...(m.blend!.angle ? { angle: m.blend!.angle.slice() } : {}) } : m.front;
+      m.front = done;
+      m.work = null;
+      m.lastFrames = Math.max(1, m.workFrames);
+      m.sinceDone = 0;
+    }
+  }
+  /*
+   * ⚠️⚠️ **THE FLOW READS A BLEND OF THE LAST TWO COMPLETE GRIDS, NOT THE NEWEST ONE — measured, owner report
+   * 2026-11-20** ("Julia Grand Tour and the Newton demos stutter, updated a few times per second"). A grid completes
+   * about once a second; handing it to the flow as it lands made the field JUMP: `phase47/t12-stutter.mts`
+   * counted ~1 frame per second moving 11x the median frame on the Julia demos, and on Newton the escape and basin
+   * COLOURS switched across the whole figure at once. So the field is interpolated `back -> front` over as many frames
+   * as the last build took: continuous in time, one refresh (~1 s) behind the constant. The basin (a category) is
+   * dithered instead — each particle switches at its own point of the blend (`advanceEscapeFlow`).
+   */
+  if (m.back === null || m.back.size !== m.front.size || m.back.maxIter !== m.front.maxIter) return m.front;
+  const a = Math.min(1, m.sinceDone / m.lastFrames);
+  if (a >= 1 && m.work === null) { m.back = null; return m.front; }   // settled: the newest grid itself
+  const f = m.front, b = m.back, n = f.data.length;
+  let g = m.blend;
+  if (g === null || g.data.length !== n) {
+    g = { ...f, data: new Float32Array(n) };
+    m.blend = g;
+  }
+  const d = g.data, fd = f.data, bd = b.data;
+  /*
+   * ⚠️ A PLAIN lerp, interior cells included — measured against switching each interior cell at its own hashed point
+   * (`phase47/t13-spike-diag.mts`, the Grand Tour, 4 000 particles, 329 frames): the switch spread the
+   * respawns out but MULTIPLIED them (9 685 against 1 987 — a salt-and-pepper boundary that contour-followers keep
+   * hitting, a constant sparkle); the lerp leaves 2 frames with a respawn burst, where the tour crosses into a new bulb
+   * and the set really changes. `juliacheck` §H2 holds the flow's own motion smooth and bounds those bursts.
+   */
+  for (let i = 0; i < n; i++) d[i] = bd[i]! + (fd[i]! - bd[i]!) * a;
+  g.bounds = f.bounds; g.maxIter = f.maxIter; g.size = f.size; g.fracType = f.fracType; g.params = f.params; g.seeds = f.seeds;
+  if (f.trap && b.trap) {
+    const td = (g.trap && g.trap.length === n && g.trap !== f.trap) ? g.trap : new Float32Array(n);
+    for (let i = 0; i < n; i++) td[i] = b.trap[i]! + (f.trap[i]! - b.trap[i]!) * a;
+    g.trap = td; g.trapSpec = f.trapSpec!; g.trapScale = (b.trapScale ?? 1) + ((f.trapScale ?? 1) - (b.trapScale ?? 1)) * a;
+  } else if (f.trap) { g.trap = f.trap; g.trapSpec = f.trapSpec!; g.trapScale = f.trapScale ?? 1; }
+  if (f.basin) { g.basin = f.basin; g.basinBack = b.basin ?? f.basin; g.blendAlpha = a; }
+  /*
+   * Phase 51 (`51.D6`) — the angle blends CIRCULARLY (by unit vector): a plain lerp from 0.95 to 0.05 passes through
+   * 0.5, a full false turn. Newton's angle is `(root + a) / n`: within one root's band it blends circularly inside the
+   * band; a cell whose root changes switches at the halfway point (a category cannot be blended).
+   */
+  if (f.angle && b.angle) {
+    const ad = (g.angle && g.angle.length === n && g.angle !== f.angle) ? g.angle : new Float32Array(n);
+    const fa = f.angle, ba = b.angle, newton = f.fracType === 'newton', nr = Math.max(1, Math.round(f.params[0] ?? 1));
+    for (let i = 0; i < n; i++) {
+      const u = fa[i]!, v = ba[i]!;
+      if (u < 0 || v < 0) { ad[i] = a < 0.5 ? v : u; continue; }
+      let ku = 0, kv = 0, uu = u, vv = v;
+      if (newton) { ku = Math.floor(u * nr); kv = Math.floor(v * nr); if (ku !== kv) { ad[i] = a < 0.5 ? v : u; continue; } uu = u * nr - ku; vv = v * nr - kv; }
+      const t = Math.atan2(Math.sin(2 * Math.PI * vv) * (1 - a) + Math.sin(2 * Math.PI * uu) * a,
+        Math.cos(2 * Math.PI * vv) * (1 - a) + Math.cos(2 * Math.PI * uu) * a) / (2 * Math.PI);
+      const w = t < 0 ? t + 1 : t;
+      ad[i] = newton ? (ku + w) / nr : w;
+    }
+    g.angle = ad;
+  } else if (f.angle) g.angle = f.angle;
+  return g;
+}
+
+// ── On the set: the Julia set itself, followed as the constant moves (`47.4`) ───────────────────────────────────────
+
+/**
+ * Phase 47 — **the On-the-set layout puts every particle ON the Julia set and keeps it there while `c` moves.**
+ *
+ * ## Placing (once): random inverse iteration
+ *
+ * `z ← ±√(z − c)` with a random sign contracts any start onto the set and distributes the cloud by the set's own
+ * (harmonic) measure — `ONSET_WARM_STEPS` steps from a hashed start.
+ *
+ * ## Following (each frame `c` moved): pull the forward orbit back under the new constant
+ *
+ * ⚠️⚠️ **Re-running random inverse iteration every frame was built first and MEASURED WRONG**: each re-iterated particle
+ * lands on an UNRELATED point of the set (a random preimage), so even with `c` still the cloud streamed across itself
+ * — a mean drawn hop of **2.7 % of the figure per frame** behind the maps' subset + EMA. Instead, a particle is
+ * carried by the set's own motion: its forward orbit `z₀ … z₈` under the OLD constant is pulled back under the NEW one,
+ * `u₈ = z₈`, `uₖ = the root of ±√(uₖ₊₁ − c′) nearest zₖ`. The pull-back contracts the `Δc` error by the set's
+ * expansion over eight steps, and the nearest-root choice keeps every particle continuous. **With `c` still nothing is
+ * computed and nothing moves** (a still figure is exactly still); with `c` moving each point glides with the set.
+ *
+ * ⚠️ **The depth is 8 because a bifurcation crossing needs it, and a QUARTER of the cloud is followed per frame because
+ * the cost needs that** (measured, `phase47/t10*`, 20 000 particles): on a small loop every depth from 2 to 8
+ * keeps 91 % of the points on the set, but straight from the rabbit into the basilica depth 2 keeps 4.7 %, depth 6
+ * 45 %, depth 8 75 %; following everyone every frame costs 5.3 ms, a quarter per frame (`ONSET_FOLLOW_STRIDE`) 1.33 ms
+ * at the same 75 %. Each particle remembers the constant it was last carried to (`onsetPrev`), so a slice is always
+ * pulled from its own last state — and once `c` stops, the slices catch up within the stride and then nothing runs.
+ *
+ * A small share (`ONSET_REFRESH_FRACTION` per moving frame) is re-placed by fresh inverse iteration, so the cloud
+ * re-equilibrates after a long journey (crossing a bifurcation the following loses points into clusters).
+ *
+ * The branch channel is each particle's 3-symbol ADDRESS: the sides of the imaginary axis (the preimage of the
+ * critical ray, the standard partition) its first three forward iterates fall on — so the colours paint the set's
+ * self-similar pieces.
+ */
+const ONSET_WARM_STEPS = 40;
+const ONSET_PULL_STEPS = 8;
+const ONSET_REFRESH_FRACTION = 1 / 900;
+const ONSET_FOLLOW_STRIDE = 4;
+
+function onsetPlace(s: AttractorState, i: number, cre: number, cim: number, hashed: boolean): void {
+  let zr = hashed ? cellHash(i, 1) * 2 - 1 : pseudoRandom() * 2 - 1;
+  let zi = hashed ? cellHash(i, 2) * 2 - 1 : pseudoRandom() * 2 - 1;
+  for (let k = 0; k < ONSET_WARM_STEPS; k++) {
+    const ar = zr - cre, ai = zi - cim;
+    const r = Math.sqrt(ar * ar + ai * ai);
+    let sr = Math.sqrt(Math.max(0, (r + ar) * 0.5));
+    let si = Math.sqrt(Math.max(0, (r - ar) * 0.5));
+    if (ai < 0) si = -si;
+    const neg = hashed ? cellHash(i, 3 + k) < 0.5 : pseudoRandom() < 0.5;
+    if (neg) { sr = -sr; si = -si; }
+    zr = sr; zi = si;
+  }
+  s.x[i] = Number.isFinite(zr) ? zr : 0;
+  s.y[i] = Number.isFinite(zi) ? zi : 0;
+}
+
+/** The 3-symbol address of `z` under `c`: bit k = the k-th forward iterate lies left of the imaginary axis. */
+function onsetAddress(zr: number, zi: number, cre: number, cim: number): number {
+  let bits = 0;
+  for (let k = 0; k < 3; k++) {
+    if (zr < 0) bits |= 1 << k;
+    const nr = zr * zr - zi * zi + cre;
+    zi = 2 * zr * zi + cim;
+    zr = nr;
+  }
+  return bits;
+}
+
+const _orbR = new Float64Array(ONSET_PULL_STEPS + 1);
+const _orbI = new Float64Array(ONSET_PULL_STEPS + 1);
+
+function onsetFollow(s: AttractorState, i: number, c0r: number, c0i: number, c1r: number, c1i: number): void {
+  let zr = s.x[i]!, zi = s.y[i]!;
+  for (let k = 0; k <= ONSET_PULL_STEPS; k++) {
+    _orbR[k] = zr; _orbI[k] = zi;
+    const nr = zr * zr - zi * zi + c0r;
+    zi = 2 * zr * zi + c0i;
+    zr = nr;
+  }
+  let ur = _orbR[ONSET_PULL_STEPS]!, ui = _orbI[ONSET_PULL_STEPS]!;
+  for (let k = ONSET_PULL_STEPS - 1; k >= 0; k--) {
+    const ar = ur - c1r, ai = ui - c1i;
+    const r = Math.sqrt(ar * ar + ai * ai);
+    let sr = Math.sqrt(Math.max(0, (r + ar) * 0.5));
+    let si = Math.sqrt(Math.max(0, (r - ar) * 0.5));
+    if (ai < 0) si = -si;
+    // the root nearest the old orbit point
+    if ((sr - _orbR[k]!) ** 2 + (si - _orbI[k]!) ** 2 > (sr + _orbR[k]!) ** 2 + (si + _orbI[k]!) ** 2) { sr = -sr; si = -si; }
+    ur = sr; ui = si;
+  }
+  if (Number.isFinite(ur) && Number.isFinite(ui)) { s.x[i] = ur; s.y[i] = ui; }
+}
+
+function iterateJuliaOnSet(
+  s: AttractorState, count: number, cre: number, cim: number, dtScale: number, outBranch: Float32Array | undefined,
+): void {
+  if (!s.bits || s.bits.length !== count || !s.onsetPrev || s.onsetPrev.length !== 2 * count) {
+    s.bits = new Uint8Array(count);
+    s.onsetPrev = new Float64Array(2 * count);
+    s.onsetWarm = false;
+  }
+  const last = s.onsetC ?? (s.onsetC = new Float64Array(3));   // [re, im, frames since it last changed]
+  const pv = s.onsetPrev;
+  const snap = (i: number): void => {
+    s.rx[i] = s.x[i]!;
+    s.ry[i] = s.y[i]!;
+    s.bits![i] = onsetAddress(s.x[i]!, s.y[i]!, cre, cim);
+  };
+  if (!s.onsetWarm) {
+    for (let i = 0; i < count; i++) { onsetPlace(s, i, cre, cim, true); pv[2 * i] = cre; pv[2 * i + 1] = cim; snap(i); }
+    s.onsetWarm = true;
+    s.renderReady = true;
+    last[0] = cre; last[1] = cim; last[2] = ONSET_FOLLOW_STRIDE;
+  } else {
+    const moving = last[0] !== cre || last[1] !== cim;
+    last[2] = moving ? 0 : last[2]! + 1;
+    last[0] = cre; last[1] = cim;
+    // Follow while moving and for one stride after it stops (every slice catches up); then nothing is computed.
+    if (last[2]! <= ONSET_FOLLOW_STRIDE) {
+      const phase = s.cursor % ONSET_FOLLOW_STRIDE;
+      for (let i = phase; i < count; i += ONSET_FOLLOW_STRIDE) {
+        if (pv[2 * i] === cre && pv[2 * i + 1] === cim) continue;
+        onsetFollow(s, i, pv[2 * i]!, pv[2 * i + 1]!, cre, cim);
+        pv[2 * i] = cre; pv[2 * i + 1] = cim;
+        snap(i);
+      }
+      if (moving) {
+        const refresh = Math.min(count, Math.round(count * ONSET_REFRESH_FRACTION * Math.max(1, dtScale)));
+        for (let n = 0, c = (s.cursor * 7919) % count; n < refresh; n++, c = c + 1 === count ? 0 : c + 1) {
+          onsetPlace(s, c, cre, cim, false); pv[2 * c] = cre; pv[2 * c + 1] = cim; snap(c);
+        }
+      }
+      s.cursor = (s.cursor + 1) % (ONSET_FOLLOW_STRIDE * 1000003);
+    }
+  }
+  if (outBranch) for (let i = 0; i < count && i < outBranch.length; i++) outBranch[i] = (s.bits[i]! + 0.5) / 8;
 }
 
 /**
@@ -1881,5 +2613,11 @@ export const ATTRACTOR_PRESETS: AttractorPreset[] = [
   // iso-contour structure, so they are NOT the same case and were kept.
   { name: 'Mandelbrot Starfish', type: 'mandelbrot', params: [2.0, 0, 0, 0], bounds: [-0.375, 0.659, -0.369, 0.665], maxIter: 600 },
   { name: 'Mandelbrot Spiral Galaxy', type: 'mandelbrot', params: [2.0, 0, 0, 0], bounds: [-0.761, -0.085, -0.759, -0.083], maxIter: 800 },
+
+  // Phase 47 (`47.5`) — Newton basins, params `[n, re₁, im₁, …]`. ⚠️ **APPENDED, NEVER INSERTED** (`47.D19`):
+  // `attractorIndex` is a POSITION in this table, so an insertion would re-point every saved preset after it.
+  { name: 'Newton Triad', type: 'newton', params: [3, 1, 0, -0.5, 0.8660254037844386, -0.5, -0.8660254037844386], bounds: [-1.8, -1.8, 1.8, 1.8], maxIter: 64 },
+  { name: 'Newton Quartet', type: 'newton', params: [4, 1.0, 0.2, -0.8, 0.6, -0.3, -1.0, 0.7, -0.6], bounds: [-1.8, -1.8, 1.8, 1.8], maxIter: 64 },
+  { name: 'Newton Pentagon', type: 'newton', params: [5, 0, 1, -0.9510565162951535, 0.3090169943749475, -0.5877852522924731, -0.8090169943749475, 0.5877852522924731, -0.8090169943749475, 0.9510565162951535, 0.3090169943749475], bounds: [-1.8, -1.8, 1.8, 1.8], maxIter: 64 },
 
 ];
