@@ -5,6 +5,9 @@ import type { ConformalConfig, IfsTransform, ParallaxConfig, ProceduralFlowConfi
 import { ProceduralFlowGenerator } from './procedural-flow.ts';
 import { defaultIfsParams } from './ifs-presets.ts';
 import { compileProgram, TRAIL_SANITISE_GLSL } from '../core/gl-program.ts';
+import { FLUID_FEEDBACK_UNIFORMS, FLUID_FEEDBACK_FUNCTIONS, FLUID_FEEDBACK_LOOKS } from './fluid-feedback-glsl.ts';
+import { LEGACY_UNIFORMS, type FluidFeedbackUniforms } from './fluid-feedback.ts';
+import { retimeBlend } from '../core/effect-step.ts';
 import {
   bandSplitOf,
   buildChainPlan,
@@ -197,6 +200,8 @@ export class TranslationMapProcessor {
   private uDispersionLoc: WebGLUniformLocation | null = null;
   private uGlowBoostLoc: WebGLUniformLocation | null = null;
   private uFeedbackPresentLoc: WebGLUniformLocation | null = null;
+  /** Phase 54 — the Drive x Focus uniforms (`fluid-feedback.ts` builds them, `fluidcheck` holds them). */
+  private fbLocs: Record<string, WebGLUniformLocation | null> = {};
   private uMaxOffsetLoc: WebGLUniformLocation | null = null;
   private uResolutionLoc: WebGLUniformLocation | null = null;
   private uStaticCountLoc: WebGLUniformLocation | null = null;
@@ -258,6 +263,8 @@ export class TranslationMapProcessor {
    * preview tiles too, and a tile that renders style 11 without wiring the band must degrade to the raw scale,
    * not to a dead frame.
    */
+  /** Phase 54 — a Fluid Feedback layer with Focus 'Depth' reads the depth texture too (`setFluidNeedsDepth`). */
+  private fluidNeedsDepth = false;
   private depthBandLo = 0;
   private depthBandHi = 1;
   private uIfsFrameLoc: WebGLUniformLocation | null = null;
@@ -309,6 +316,12 @@ export class TranslationMapProcessor {
   private fluidVelocityTex: WebGLTexture | null = null;
   private fluidAmplify = 1.0;
   private fluidGlowBoost = 0.0;
+  /** Phase 54 — this frame's Drive x Focus uniforms; `LEGACY_UNIFORMS` (fbNew 0) is the pre-54 path. */
+  private fluidExt: FluidFeedbackUniforms = LEGACY_UNIFORMS;
+  /** Phase 55 — the animation step (`55.3`, `55.6`); null = the pre-55 per-frame push and blends. */
+  private effectStep: number | null = null;
+  private uFollowSpeedLoc: WebGLUniformLocation | null = null;
+  private uEffectStepLoc: WebGLUniformLocation | null = null;
 
   /**
    * Chromatic dispersion over the whole chain, 0..0.5 — see the upload site and `overlay.transMapDispersion`.
@@ -451,6 +464,11 @@ export class TranslationMapProcessor {
     this.uDispersionLoc = gl.getUniformLocation(this.program, 'uDispersion');
     this.uGlowBoostLoc = gl.getUniformLocation(this.program, 'uGlowBoost');
     this.uFeedbackPresentLoc = gl.getUniformLocation(this.program, 'uFeedbackPresent');
+    this.uFollowSpeedLoc = gl.getUniformLocation(this.program, 'uFollowSpeed');
+    this.uEffectStepLoc = gl.getUniformLocation(this.program, 'uEffectStep');
+    this.fbLocs = {};
+    for (const n of ['uFbNew', 'uFbGain', 'uFbLRef', 'uFbDrive', 'uFbWakeRot', 'uFbDrip', 'uFbDripRadial', 'uFbFocus',
+      'uFbFocusP', 'uFbShape', 'uFbShapeP', 'uFbShapeQ', 'uFbLook', 'uFbWakeMix', 'uFbDepthBand']) this.fbLocs[n] = gl.getUniformLocation(this.program, n);
     this.uMaxOffsetLoc = gl.getUniformLocation(this.program, 'uMaxOffset');
     this.uResolutionLoc = gl.getUniformLocation(this.program, 'uResolution');
     this.uStaticCountLoc = gl.getUniformLocation(this.program, 'uStaticCount');
@@ -725,8 +743,11 @@ export class TranslationMapProcessor {
    * uploads `uParallaxAmount = 0` in exactly the cases this returns false, so a stale depth texture cannot be
    * sampled as if it held geometry.
    */
+  /** Phase 54 — whether Fluid Feedback's Focus reads depth; ORed into `needsDepth()` and the shader's depth gate. */
+  setFluidNeedsDepth(on: boolean): void { this.fluidNeedsDepth = on; }
+
   needsDepth(): boolean {
-    return this.enabled && this.plan.needsDepth;
+    return this.enabled && (this.plan.needsDepth || this.fluidNeedsDepth);
   }
 
   /** The config last handed to `init`/`setChain`, kept so a chain edit can rebuild the static field. */
@@ -910,7 +931,7 @@ export class TranslationMapProcessor {
     gl.bindTexture(gl.TEXTURE_2D, (historyLive ? this.texHistory : null) ?? fallback);
     gl.uniform1i(this.uHistoryLoc, 5);
 
-    const depthLive = this.plan.needsDepth && this.depthTex !== null;
+    const depthLive = (this.plan.needsDepth || this.fluidNeedsDepth) && this.depthTex !== null;
     gl.activeTexture(gl.TEXTURE6);
     gl.bindTexture(gl.TEXTURE_2D, (depthLive ? this.depthTex : null) ?? fallback);
     gl.uniform1i(this.uDepthLoc, 6);
@@ -1091,6 +1112,11 @@ export class TranslationMapProcessor {
     const feedback = fluidTex !== fallback ? 1 : 0;
     gl.uniform1f(this.uFeedbackPresentLoc, feedback);
     gl.uniform1f(this.uAmplifyLoc, this.fluidAmplify);
+    // Phase 54 — uFbNew is 0 unless a fluid layer is BEING DRAWN and its block is non-neutral: the same
+    // "a flag must die with its resource" rule as uFeedbackPresent above.
+    this.uploadFluidExt(gl, feedback ? this.fluidExt : LEGACY_UNIFORMS);
+    gl.uniform1i(this.uFollowSpeedLoc, this.effectStep === null ? 0 : 1);
+    gl.uniform1f(this.uEffectStepLoc, this.effectStep ?? 1);
     // ⚠️ **`uDispersion` is NOT gated on `feedback`, and that is the 2026-08-20 change.** It used to be
     // `feedback ? this.fluidDispersion : 0`, sitting between two uniforms that ARE style-6 semantics — which
     // is how a general warp modifier came to look like a Fluid Feedback feature. The shader applies it to the
@@ -1198,7 +1224,9 @@ export class TranslationMapProcessor {
     gl.uniform1i(this.uIfsCountLoc, transforms.length);
     // The echo's `uMix` is an opacity, not a displacement — the one place `uMix` lerps a COLOUR. Style 4
     // fades with the attractor blend like every style but 6.
-    gl.uniform1f(this.uIfsMixLoc, Math.max(0, Math.min(1, this.mix * layer.weight * this.fractalFade)));
+    const echoMix = Math.max(0, Math.min(1, this.mix * layer.weight * this.fractalFade));
+    // Phase 55 (55.6): the echo's per-frame opacity, re-timed as a blend; null = the pre-55 value itself.
+    gl.uniform1f(this.uIfsMixLoc, this.effectStep === null ? echoMix : retimeBlend(echoMix, this.effectStep));
     // This pass carries its own copy of `sanitiseTrail` and can be the terminal write to texA, so it needs
     // the diagnostic release value too. 0 on every shipped path.
     gl.uniform1f(this.uIfsDiagSentinelLoc, this.diagSentinel);
@@ -1260,6 +1288,8 @@ export class TranslationMapProcessor {
     gl.uniform1i(this.uDepthLoc, 6);
     gl.uniform4f(this.uLayerWeightLoc, 0, 0, 0, 0);
     gl.uniform1f(this.uMixLoc, 0);
+    this.uploadFluidExt(gl, LEGACY_UNIFORMS);
+    gl.uniform1i(this.uFollowSpeedLoc, 0);
     // Set explicitly even though this path is an identity copy: it SHARES the warp program, so an unset value
     // here is whatever the last warp pass uploaded — the "assign every uniform every pass" habit invariant 4
     // exists for. It also keeps the guard armed on an all-muted chain, which is a state worth probing.
@@ -1361,6 +1391,36 @@ export class TranslationMapProcessor {
    * caller that kept passing it would compile clean while doing exactly that (invariant 13's class: a control
    * still wired, no longer to the thing it names). Dropping the parameter makes every such caller a type error.
    */
+  /**
+   * Phase 54 — this frame's Drive x Focus uniforms (`fluidFeedbackUniforms()` in `fluid-feedback.ts`). Uploaded only while
+   * a fluid layer is drawn; any other pass uploads `LEGACY_UNIFORMS`.
+   */
+  setFluidFeedbackExt(u: FluidFeedbackUniforms): void { this.fluidExt = u; }
+
+  /** Phase 55 — the animation step for this frame's warp, Time Warp and echo; null with Effects follow Speed off. */
+  setEffectStep(s: number | null): void { this.effectStep = s !== null && Number.isFinite(s) ? Math.max(0, s) : null; }
+
+  private uploadFluidExt(gl: WebGL2RenderingContext, u: FluidFeedbackUniforms): void {
+    const L = this.fbLocs;
+    gl.uniform1i(L.uFbNew ?? null, u.fbNew);
+    gl.uniform1f(L.uFbGain ?? null, u.gain);
+    gl.uniform1f(L.uFbLRef ?? null, u.lRef);
+    gl.uniform1i(L.uFbDrive ?? null, u.drive);
+    gl.uniform2f(L.uFbWakeRot ?? null, u.wakeRot[0], u.wakeRot[1]);
+    gl.uniform2f(L.uFbDrip ?? null, u.drip[0], u.drip[1]);
+    gl.uniform1f(L.uFbDripRadial ?? null, u.dripRadial);
+    gl.uniform1i(L.uFbFocus ?? null, u.focus);
+    gl.uniform4f(L.uFbFocusP ?? null, u.focusP[0], u.focusP[1], u.focusP[2], u.focusP[3]);
+    gl.uniform1i(L.uFbShape ?? null, u.shape);
+    gl.uniform4f(L.uFbShapeP ?? null, u.shapeP[0], u.shapeP[1], u.shapeP[2], u.shapeP[3]);
+    gl.uniform2f(L.uFbShapeQ ?? null, u.shapeQ[0], u.shapeQ[1]);
+    gl.uniform3f(L.uFbLook ?? null, u.look[0], u.look[1], u.look[2]);
+    gl.uniform2f(L.uFbWakeMix ?? null, u.wakeMix[0], u.wakeMix[1]);
+    // The figure's depth band (texture units, 0 far .. 1 near) for Focus 'Depth'; the identity when there is no depth.
+    const dLive = this.fluidNeedsDepth && this.depthTex !== null && this.depthBandHi - this.depthBandLo > 1e-6;
+    gl.uniform2f(L.uFbDepthBand ?? null, dLive ? this.depthBandLo : 0, dLive ? 1 / (this.depthBandHi - this.depthBandLo) : 1);
+  }
+
   setFluidFeedbackParams(amplify: number, glowBoost: number): void {
     this.fluidAmplify = amplify;
     this.fluidGlowBoost = glowBoost;
@@ -1525,6 +1585,8 @@ export class TranslationMapProcessor {
     this.uStaticFieldLoc = null; this.uFlowFieldLoc = null; this.uFluidFieldLoc = null;
     this.uLayerWeightLoc = null; this.uAmplifyLoc = null; this.uDispersionLoc = null;
     this.uGlowBoostLoc = null; this.uFeedbackPresentLoc = null; this.uMaxOffsetLoc = null;
+    this.fbLocs = {};
+    this.uFollowSpeedLoc = null; this.uEffectStepLoc = null;
     this.uResolutionLoc = null; this.uStaticCountLoc = null;
     this.uStaticStyleLoc = null; this.uStaticCentreLoc = null; this.uStaticRatioLoc = null;
     this.uStaticWaveXLoc = null; this.uStaticWaveYLoc = null;
@@ -2183,6 +2245,8 @@ export class TranslationMapProcessor {
       uniform float uAmplify;
       uniform float uDispersion;
       uniform float uGlowBoost;
+${FLUID_FEEDBACK_UNIFORMS}      uniform int uFollowSpeed;
+      uniform float uEffectStep;
       uniform float uFeedbackPresent;
       uniform float uMaxOffset;
       uniform vec2 uResolution;
@@ -2537,6 +2601,7 @@ export class TranslationMapProcessor {
         return vec2(-d.y, d.x) * f * uVortexGain / uResolution;
       }
 
+${FLUID_FEEDBACK_FUNCTIONS}
       void main() {
         // Every field contributes a RELATIVE offset, so the layers simply add. The static family is
         // evaluated here from its 1D waves; flow and fluid still arrive as full-resolution textures.
@@ -2545,6 +2610,11 @@ export class TranslationMapProcessor {
         // The fluid velocity texture stores small UV-space values (~0.001-0.01); scale up so the
         // amplify slider (1-10) produces visible pixel warping.
         vec2 flOff = texture(uFluidField, vUv).rg * uLayerWeight.z * uAmplify * 50.0;
+        // Phase 54 (54.D9): the line above is the pre-54 expression VERBATIM and the legacy path is exactly it; a layer
+        // with any non-neutral Phase 54 key (uFbNew != 0) overwrites it with the Drive x Focus offset. fbFlowLocal weights
+        // the loop looks below and stays 0 on the legacy path, so they cannot run there.
+        float fbFlowLocal = 0.0;
+        if (uFbNew != 0) flOff = fbOffset(fbFlowLocal);
         // Style 7. uLayerWeight.w carries weight x fade, and the gain is already zero when no style-7 layer
         // is live -- so this whole term costs 4 texture fetches only when the layer exists (the caller skips
         // the gain upload otherwise, and the branch below skips the fetches).
@@ -2596,6 +2666,9 @@ export class TranslationMapProcessor {
         // Clamp the SUM, not the parts — and only for a multi-layer chain. uMaxOffset < 0 means "never",
         // which is how a single field layer keeps the pre-chain shader's exact unbounded behaviour.
         vec2 off = (sOff + fOff + flOff + rOff + vOff + cOff) * uMix * edgeFade * parallax;
+        // Phase 55 (55.3): with Effects follow Speed every field layer's per-frame push is scaled by the animation step,
+        // BEFORE the NaN release and the offset clamp below (invariant 20's order). uFollowSpeed 0 = the line above alone.
+        if (uFollowSpeed != 0) off *= uEffectStep;
         // ⚠️ **Released to ZERO if non-finite, and this is at the SOURCE on purpose** (invariant 20,
         // 2026-08-22). A NaN here is not one bad texel: it is the sampling COORDINATE for every fetch below,
         // so the whole frame becomes undefined in a single draw, and this pass writes the buffer the next
@@ -2774,11 +2847,19 @@ export class TranslationMapProcessor {
           // Boolean select, never mix(x, y, float), if the history texel is non-finite (invariant 20): a NaN
           // multiplied by a zero weight is still NaN, so an arithmetic lerp would ADD the NaN back.
           bool histBad = any(notEqual(hist, hist)) || any(greaterThan(abs(hist), vec4(1e30)));
-          fragColor = histBad ? fragColor : mix(fragColor, hist, uTimeWarpAmount * w);
+          if (uFollowSpeed == 0) {
+            fragColor = histBad ? fragColor : mix(fragColor, hist, uTimeWarpAmount * w);
+          } else {
+            // Phase 55 (55.6): a per-frame blend applied s times is 1 - (1 - a)^s.
+            float twA = 1.0 - pow(max(1.0 - uTimeWarpAmount * w, 0.0), uEffectStep);
+            fragColor = histBad ? fragColor : mix(fragColor, hist, twA);
+          }
         }
 
+${FLUID_FEEDBACK_LOOKS}
         // Additive glow: adds brightness in flow regions without compounding in the feedback loop
         float glow = uGlowBoost * strength * 8.0;
+        if (uFollowSpeed != 0) glow *= uEffectStep;   // Phase 55 — added per frame
         fragColor.rgb += glow * fragColor.rgb / (1.0 + fragColor.rgb);
         // Fade output to black at edges — kills border accumulation in the feedback loop
         fragColor.rgb *= edgeFade;

@@ -117,6 +117,7 @@ substantially the original mathematics. The full account is
   - [6.2 Effective trail length](#62-effective-trail-length)
   - [6.3 Two overrides, and both make the real trail shorter than the handle says](#63-two-overrides-and-both-make-the-real-trail-shorter-than-the-handle-says)
   - [6.4 Warp First](#64-warp-first)
+  - [6.5 Two clocks, and Effects follow Speed](#65-two-clocks-and-effects-follow-speed)
 - [7. Stage 7 — Translation Map: Warping the Image](#7-stage-7--translation-map-warping-the-image)
   - [7.1 The chain model](#71-the-chain-model)
   - [7.2 The displacement unit](#72-the-displacement-unit)
@@ -2165,15 +2166,22 @@ decide whether the network condenses into a few strong veins or stays a diffuse 
 
 ### 2.6 Fluid advection
 
-Blends each particle's position toward being carried by a fluid velocity field, against a spring back
-to its mathematical position on the curve:
+Displaces each particle by the wake the figure itself has stirred into the fluid velocity field (the same
+field Fluid Feedback reads, [§7.5](#75-fluid-feedback)). Every particle keeps a persistent OFFSET from its
+mathematical position on the curve; each frame the field is sampled at the particle's curve position (not its
+displaced one, so the figure cannot feed on its own output), added into the offset, and the offset decays:
 
 ```
-  p ← (1 − γ) · p + γ · advect(p, v)   ,   then pulled toward p_curve with strength k
+  o  ←  ( o + 0.5 · v(p_curve) ) · r          r = exp(−k_ret · dt),  k_ret from Return
+  o  ←  clamp( o , ±0.12 · Blend )            per axis, in screen fractions
+  p  =  p_curve + o
 ```
 
-`γ` is `Blend` and `k` is `Return`. High `k` lets the fluid only ripple the figure; low `k` lets it wash
-the figure away entirely.
+`Blend` is the CEILING of the offset — 12 % of the screen at Blend 1 — not a gain: while the wake is weak, raising
+it changes nothing, and once offsets reach the ceiling the figure moves as one block. `Return` sets the decay `r`
+and with it both how fast an offset fades and how large it settles (≈ `0.5 · v · r / (1 − r)`: about 50× the wake at
+Return 0, 10× at 2, 4.5× at 5). The decay is converted to a continuous rate, so the look is the same at any frame
+rate. A still figure stirs no wake, so it is not displaced at any Blend.
 
 ### 2.7 Buoyancy and smoke (Materials)
 
@@ -2744,6 +2752,51 @@ wake behind a solid subject.
 
 > ⚠️ **It needs a long trail to show.** On a preset whose trail lives one frame there is no history to
 > displace, and both orders produce identical output.
+
+### 6.5 Two clocks, and Effects follow Speed
+
+**Speed** scales the figure's clock: the waves, every rotation, the materials, sparks, crystals, curl noise, physarum, the
+liquid pool, cohesion, Fluid Advection, the Translation Map's force on particles, and the *pattern* motion of the warp layers
+(their drift, Procedural Flow's evolution) all advance by Speed. Everything that **fades or accumulates from frame to frame**
+counts frames instead: the trail (§6.1), each warp layer's push on the picture, Fluid Feedback's loop, the dye field, Time
+Warp's history and the Fractal Feedback echo. So by default a preset at Speed 0.5 is not the same picture at half pace: the
+figure moves half as far per frame while its trail fades at the same per-frame rate, so on screen its trails are about half
+as long, and every warp still pushes the picture at full strength each frame.
+
+**Effects follow Speed** (Framing & Timing, below Speed) makes the second group advance by the same step as the first,
+`s = Speed` per frame, by the exact re-timing of each per-frame operation:
+
+| Per-frame operation | Re-timed |
+|---|---|
+| a retention `r` — the trail's Trail Decay, the dye field's decay | `r^s` |
+| a blend weight `a` — Time Warp's history, the echo's opacity | `1 − (1 − a)^s` |
+| a displacement `x` — every warp layer's push, Fluid Feedback's steady push and looks | `x · s` (first order for the zoom styles, which compound) |
+
+The figure still draws into the trail once per frame, so at Speed `s` each stretch of trail collects `1/s` times the
+deposits. The image is therefore scaled before grading by the accumulation ratio
+
+```
+  k = (1 − d^s) / (1 − d)          d = the trail's per-frame retention
+```
+
+which restores a steady point's brightness exactly (`k = 1` for a preset without a trail, `k ≈ s` for a long one). It is
+applied to the image entering the tone mapper (bloom is added inside the grade, so it is covered) and to the plain present
+when tone mapping is off. ⚠️ **Approximate where the image is not linear**: bloom's threshold and the Fluid Feedback glow see
+the uncompensated trail.
+
+**At Speed 0 the picture holds still, like a paused video**: the trail is neither faded nor drawn into nor warped, and the last
+picture stays on screen until Speed rises again.
+
+Three limits are worth knowing:
+
+- **Fluid Feedback's current keeps its own per-frame memory.** Its blur and Field Decay belong to a velocity field that
+  Fluid Advection, the liquid pool and the dye field share, so the switch does not re-time them; Fluid Feedback's slow motion
+  is therefore close to its normal-speed look rather than identical. With the switch on, Fluid Feedback's own Timebase is not
+  used.
+- **Very slow motion is slightly softer.** Each unit of animation has more frames, and every frame with a warp resamples the
+  picture once more.
+- **The preview tiles** follow the switch for their trail and warps but do not apply the brightness compensation, because
+  tiles omit grading; a slowed preset's tile can look a little brighter than the full view.
 
 ---
 
@@ -3350,6 +3403,96 @@ is the loop inside the *velocity field* (Step 2), and `Trail Persist` is the loo
 (Step 4). Either one alone produces something that looks like flow; the characteristic style-6 look —
 motion that continues after the figure has left — needs both, and a runaway needs only one of them set
 too high.
+
+#### Strength, timebase, Drive and Focus
+
+Beyond the four controls, a Fluid Feedback layer chooses **what pushes the picture (Drive)**, **where the push is
+strong (Focus × Shape)**, **how strong the current is taken to be (Strength)**, **what clock Trail Persist counts on
+(Timebase)**, and three **looks inside the loop**. Every one acts only on what this style READS: the shared velocity
+field is never written, so Fluid Advection, the liquid pool and the dye field see exactly the same field whatever
+these are set to, and no other Translation Map layer is changed by them.
+
+**Two read paths.** With Strength *The preset's own*, Drive *Wake* at angle 0, Focus *Everywhere*, Shape *None* and
+all three looks at 0, the warp is exactly Step 3's expression above and nothing else runs. ⚠️ That expression samples
+the field at the trail's own coordinate, while the field is stored with its vertical axis the other way round (the
+particle renderer flips y, the field's splat does not) — so on this path a pixel reads the wake of the figure at the
+vertically MIRRORED height, and the wake's vertical component is in the opposite convention. Any other setting reads
+the field at the correct place, with the vertical component converted, so a wake at angle 0 pushes the picture WITH
+the motion where the motion happened.
+
+**Strength.** *The preset's own* uses the field as the figure stirs it — and that differs between presets by a factor
+of about 70 at equal settings (fast, coherent figures stir far more than slow or scattered ones; the particle count
+does not explain it). *Levelled* divides the field by its own slow level and multiplies by a reference:
+
+```
+  v  =  field · L_ref / L          L = slow 95th percentile of the field's magnitude, L_ref = 0.0125
+```
+
+`L` is measured on the GPU from a 64 × 64 reduction of the field (each cell the mean magnitude of an 8 × 8 block),
+read back asynchronously every 10 frames, and its 95th percentile over the cells above 1 % of the maximum is averaged
+with a **6 s** time constant — slow enough to average out the figure's own changes of speed, so the strength does not
+breathe with them. The gain `L_ref / L` then **glides** toward each new reading with a 0.5 s time constant instead of
+stepping, so the readings never show as a twitch. `L_ref` is the median of that level over the library's Fluid Feedback
+presets, so Warp Amplify 1 means "a typical preset's strength" on every figure. Until the first reading lands, the layer
+uses the field as stirred; a preset change starts the level afresh.
+
+**Timebase.** *Per frame* applies Trail Persist once per frame, so the trail lasts longer in seconds on a slower
+screen. *Per second* reads Trail Persist as the retention per 1/60 s and converts it each frame, `persist^(dt · 60)`,
+so the trail lasts the same time at any frame rate (identical at 60 fps). That conversion, and the steady push below,
+use a **smoothed** frame time, so ordinary frame-to-frame variation does not reach the motion as uneven steps. The field's
+own decay (Field Decay) is per frame on both.
+
+**Drive** — the push, in UV per frame (the picture content moves by the negative of the sampling offset):
+
+| Drive | Push |
+|---|---|
+| *Wake* | the (levelled) field turned by **Wake Angle**: 0 with the motion, 180 against it, ±90 sideways |
+| *Gravity* | a steady push of **Drip Speed** screen heights per second in the direction **Drip Angle** (0 = down) |
+| *Fountain* / *Drain* | a steady push of Drip Speed outward from / inward to the screen centre |
+
+Every drive is multiplied by the layer's weight and Warp Amplify. The steady drives exist where the figure is still,
+and they count the same clock as the trail: under Timebase *Per frame* a fixed 1/60 s step per frame (so a slow frame
+delays the motion rather than jerking it), under *Per second* the smoothed frame time.
+
+The steady drives take the figure's wake in two ways, in units of the steady push `c` (a wake at the level `L_ref`
+counts 1, `w = v / L_ref`):
+
+```
+  Wake Bend:  c ← |c| · normalize( c/|c| + 1.73 · bend · w )      the direction turns toward the wake, the strength stays
+  Wake Mix:   c ← c + mix · |c| · w                                 the wake is added on top
+```
+
+Both at 0 are the pure steady push; both mean the same on every figure only under Strength *Levelled*.
+
+**Focus × Shape** — a weight in [0, 1] per pixel that multiplies the push (and the looks below):
+
+| Focus | Weight |
+|---|---|
+| *Everywhere* | 1 |
+| *Motion* | rises with the levelled field's magnitude against `L_ref` |
+| *Stillness* | the picture's presence × (1 − Motion): lit pixels where the figure is slow |
+| *Brightness* | rises with the picture's luminance |
+| *Depth* | rises toward the near side — the figure's depth, remapped over its own near-to-far band (the depth pass runs for this Focus even without a Parallax layer) |
+| *Hue* | a window of Focus Hue Width around Focus Hue, faded out on unsaturated colours |
+
+**Focus Softness** sets the width of the ramp and **Focus Invert** swaps it. The **Shape** multiplies: *Spot* (a soft
+disc of Shape Size at Shape X, Y), *Waterline* (everything below the height Shape Y), *Ring* (a band at radius Shape
+Size), each with Shape Softness and Shape Invert; Shape X and Y can drift by **Shape X / Y Wobble** at **Shape X / Y
+Rate** (cycles per second, shown as a period). Motion and Stillness need Strength *Levelled* to mean the same on every
+figure.
+
+**Looks inside the loop** — each weighted by Focus × the local flow, so a pixel with no flow or Focus 0 is untouched,
+and each bounded so it cannot run away in the feedback loop:
+
+| Look | Law | Bound |
+|---|---|---|
+| **Crispness** | the sample is sharpened against its four neighbours | clamped to the neighbourhood's own range |
+| **Flow Hue** | the colour's hue turns by Flow Hue turns per second | a rotation about the grey axis: adds no energy |
+| **Thick / Thin** | converging field brightens (`rgb += k · rgb/(1+rgb)`), spreading field dims (× ≥ 0.5) | self-limiting, as the glow |
+
+A layer added in the Lab starts at the four controls' defaults with Strength *The preset's own*, Timebase *Per frame*,
+Drive *Wake* at angle 0, Focus *Everywhere*, no shape and the looks at 0 — the first read path above; everything else
+is a choice made in the panel.
 
 ### 7.6 Density Refraction
 
@@ -4884,6 +5027,12 @@ Two gates are *not* members of that set and must not be counted with them:
 - **`physarum` is gated at the FIELD, not the block.** The block ships whole — a block-level gate would
   destroy its other eight fields — and only `trailColour` is dropped when it equals the inherit
   sentinel. Omitting that one key is safe **only because the import path normalises it back**.
+- **`fluidFeedback` rides the chain, not a value.** It is written whenever the chain carries a Fluid Feedback layer
+  — a muted one included, so an A/B mute keeps its tuning — and written whole: the four controls plus every
+  Strength, Timebase, Drive, Focus, Shape and look key the layer holds. Those keys are flat and optional; an absent
+  one reads as its starting value (the preset's own strength, per frame, Wake, Everywhere, no shape, looks at 0), so
+  a block that carries only the four controls imports exactly as it always looked. Loading a preset replaces the live
+  block whole — nothing of the previous preset's block survives into the next.
 
 #### The four figure-operator gates
 
@@ -5206,14 +5355,13 @@ worth stating, because a references chapter that does not state them invites the
   the parameter sets this engine ships; they are cited to reference galleries and secondary write-ups,
   which is the honest provenance. Wikipedia links are for terms of art, not for authority.
 
-> **Links checked.** All 72 were resolved; **48 were opened and their content checked against
+> **Links checked.** Of the 82, **68 resolve**; **53 were opened and their content checked against
 > the claim made here**, including all 43 Wikipedia titles (via the API, so a renamed article would show
 > as missing) and all six section anchors. **Four corrections came out of the content check, not the
 > liveness check** — a dead anchor (`Phosphor#Persistence`, which does not exist; Wikipedia's own
 > redirect points at `Cathode ray tube#Phosphor persistence`), a title that is not what the entry called
 > it (Karis), an attribution two sources dispute (Aizawa/Langford), and a platform rule this document had
-> credited to a specification it is not stated in (the WebGL feedback loop). ⚠️ **24 could not be opened
-> because the publisher blocks automated fetching** — ACM ×10, Springer, Wiley, MIT Press and the rest —
+> credited to a specification it is not stated in (the WebGL feedback loop). ⚠️ **14 could not be opened because the publisher refuses automated fetching** (12 × 403, 2 × 406) — ACM ×10, Wiley, MIT Press and two article sites —
 > and **a 403 is a fact about the fetcher, not about the link**; their DOIs all resolved to the right
 > publisher, so they are recorded as presumed good and **not** as verified. **Re-date this line if the
 > links are ever checked again; it is the first claim here to go stale.**
@@ -5382,6 +5530,44 @@ worth stating, because a references chapter that does not state them invites the
   <https://dl.acm.org/doi/10.5555/846276.846298>
 - **Advection–diffusion** — the equation the dye field integrates ([§2.4](#24-dye-field)).
   <https://en.wikipedia.org/wiki/Convection%E2%80%93diffusion_equation>
+- **Mark J. Harris, *Fast Fluid Dynamics Simulation on the GPU*, GPU Gems, chapter 38, 2004** — the GPU form of Stam's
+  method: advection, divergence, a Jacobi pressure solve and gradient subtraction as separate passes. Those four passes are
+  exactly the programs the fluid field compiles and does not run ([§7.5](#75-fluid-feedback)).
+  <https://developer.nvidia.com/gpugems/gpugems/part-vi-beyond-triangles/chapter-38-fast-fluid-dynamics-simulation-gpu>
+- **Ronald Fedkiw, Jos Stam and Henrik Wann Jensen, *Visual Simulation of Smoke*, SIGGRAPH 2001** — vorticity confinement,
+  the standard way to put swirls back into a smoothed field. ⚠️ **Cited as NOT implemented**: the field here has no
+  vorticity term, which is one reason Fluid Feedback streams and smears rather than curls.
+- **Pavel Dobryakov, *WebGL Fluid Simulation*, 2017**, and **Memo Akten's MSAFluid** — interactive fluids whose velocity is
+  INJECTED by an input's motion (a pointer, a hand). The same idea as Fluid Feedback's wake, with the figure's own
+  particles as the input. <https://github.com/PavelDoGreat/WebGL-Fluid-Simulation>
+
+### Image feedback and the Translation Map
+
+The Translation Map — the original PSSS's own term for a filter that relocates every pixel by a sum of waves, applied to the
+fading trail every frame — belongs to the **feedback-warp** family: the previous picture is displaced, decayed and fed back
+as the next frame's input. ⚠️ **This family has almost no scholarly literature; the practitioners hold it**, so most entries
+here are software.
+
+- **James P. Crutchfield, *Space-time dynamics in video feedback*, Physica D 10, 1984** — the scientific study of the loop
+  itself: a picture fed back through a transformation self-organises. The analogue ancestor is the camera pointed at its
+  own monitor.
+- **Nullsoft, *Advanced Visualization Studio* (Winamp, around 1999)** — per-pixel displacement of the previous frame
+  ("Movement", "Dynamic Movement") followed by a fade: the same construction as a static Translation Map layer.
+- **Ryan Geiss, *MilkDrop* (2001)** — per-vertex warp equations on a coarse mesh deform the feedback buffer every frame,
+  then decay; the most thoroughly documented instance of the family. <https://www.geisswerks.com/milkdrop/> Its successors
+  keep it alive: **projectM** <https://github.com/projectM-visualizer/projectm> and **Butterchurn**, a WebGL port
+  <https://github.com/jberg/butterchurn>.
+- **Jarke J. van Wijk, *Image Based Flow Visualization*, SIGGRAPH 2002** — each frame the previous image is advected along
+  a flow field and blended with fresh input: structurally the closest published relative of Fluid Feedback's loop (warp the
+  trail by the current, add the new figure, decay), there used to visualise flows.
+- **Fabrice Neyret, *Advected Textures*, SCA 2003** — a texture carried by a flow while staying recognisable; the same
+  tension as Fluid Feedback's between flowing and keeping the figure.
+- **Brian Cabral and Leith Leedom, *Imaging Vector Fields Using Line Integral Convolution*, SIGGRAPH 1993** — a flow field
+  drawn as streaks; what the steady drives' streaks resemble.
+
+What is specific here is the combination: the figure's own particles stir the current that warps the figure's own trail,
+with separate memories for the current and the picture, and a Drive × Focus that can make the slow parts of the figure flow
+while the fast ones hold.
 
 ### Shading
 
@@ -5821,6 +6007,10 @@ fix.
 | **A presentation set, on the preset it was designed from** | — | you pick the material on its own reference preset and nothing appears to happen | **correct — that is the test that it works.** Each set reproduces its reference preset's grading, departing only in the palette pair, so there it is a near no-op. A **visible** change means the set has drifted from its demo. |
 | **The four sets not being on all nine materials** | — | picking `Smoke`, `Fog`, `Ice`, `Organic` or `Liquid` changes the material and leaves the grading alone | **deliberate** — those five carry no presentation set. Only `Fire`, `Ember`, `Plasma` and `LiquidLight` carry a set. |
 | **Trail Decay, under TransMap's Fluid Feedback style** | — | it does nothing at all; the trail follows a different number | that style **replaces** it with its own **Persist** control. |
+| **Fluid Feedback's Focus *Motion* or *Stillness*** | Strength *Levelled* | under *The preset's own* the line under Focus says so, and "slow" means something different on every figure, so the same setting flows on one preset and not on another | set Strength to *Levelled*; the threshold is then the library's typical strength |
+| **Fluid Feedback's Timebase *Per second*, on Field Decay** | — | Field Decay still counts per frame | only Trail Persist is converted; the field's memory is per frame on both settings |
+| **A Fluid Feedback cross-fade in the Mixer** | both decks running Fluid Feedback live | the whole block snaps at the midpoint, so you get one deck's flow or the other's | with both decks live every slider blends and the pickers snap at the midpoint |
+| **Randomise, on Fluid Feedback's four controls** | Strength *Levelled* | Trail Persist, Warp Amplify, Field Decay and Glow Boost never move | on a levelled layer they vary within their ranges; on *The preset's own* they stay, because there the same nudge breaks one figure and does nothing to the next. Drive, Focus and Shape are never switched |
 | **`volumeRender.velocityStretch`** | — | it is **gone** —, having had no consumer and no primitive to act on | none needed. `material.velocityStretch` is a *different, live* field — |
 | **Any `volumeRender` / `sparks` / `buoyancy` field, through the Mixer** | an intermediate value between the two decks | the block **snaps whole** at the fader's midpoint, so you get one deck's value or the other's, never a default and never a blend | set it on the working preset after the crossfade, as before |
 | **A category's own fader** | `follow master` **unticked** | the fader is **greyed and will not move**; while following, the row mirrors the master by construction | untick `follow master` — the row adopts the master's current position, so the picture does not jump |

@@ -1,6 +1,7 @@
 import type {
   WaveConfig, AttractorParams, RenderMode, ChannelDriver, FigureType, LSystemConfig, LimitSetConfig, FlameConfig,
 } from '../core/interfaces.ts';
+import type { FluidFeedbackExt } from '../post-processors/fluid-feedback.ts';
 import type { FilmLookParams, PaletteMapping } from '../renderers/film-looks.ts';
 
 // ⚠️ **The `FilmLookParams` import above is TYPE-ONLY and creates no dependency edge** (triage I11).
@@ -1147,7 +1148,12 @@ export interface CrystalRenderConfig {
   accretionBudget: number;      // 1–40, default 8 — max accretions per frame
 }
 
-export interface FluidFeedbackConfig {
+/**
+ * The Fluid Feedback block. The five fields below are the pre-54 ones; `FluidFeedbackExt` adds Phase 54's Drive x Focus,
+ * level, timebase and loop looks — every one optional, absent = neutral (`fluid-feedback.ts` → `fluidFeedbackOf`). ⚠️ The
+ * Phase 54 keys are FLAT (`54.D14`): this block is copied with one spread.
+ */
+export interface FluidFeedbackConfig extends FluidFeedbackExt {
   persist: number;      // trail decay override (0.90–0.99), default 0.96
   amplify: number;      // velocity multiplier (1–10), default 1.0
   /**
@@ -1371,6 +1377,13 @@ export interface OverlayState {
   ifsParams?:            IfsTransform[];
   curlNoise?:            CurlNoiseConfig;
   speedFactor?:          number;
+  /**
+   * Phase 55 — **"Effects follow Speed"**: with `true`, everything that fades or accumulates frame by frame (the trail, each
+   * warp's per-frame push, Fluid Feedback's loop, the dye field, Time Warp, the echo) advances by `speedFactor` per frame, so
+   * the picture unfolds as if played slower or faster. Absent / `false` = today, exactly (a branch, `55.D9`); written only
+   * when `true`.
+   */
+  effectsFollowSpeed?:   boolean;
   /**
    * Figure Scale — a multiplier on the uniform canvas fit. 0.2–5, default 1.
    *

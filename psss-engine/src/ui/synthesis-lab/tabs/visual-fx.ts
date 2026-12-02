@@ -1,4 +1,5 @@
 import type { TabModule } from '../../../exploration/tab-module.ts';
+import { fluidFeedbackOf, FLUID_FEEDBACK_SLIDERS, type FluidFeedbackSliderKey, type FluidDrive, type FocusSource, type FocusShape } from '../../../post-processors/fluid-feedback.ts';
 import type { FigureType, LSystemConfig, LimitSetConfig, FlameConfig } from '../../../core/interfaces.ts';
 import type { ExplorationState, TabId } from '../../../exploration/state.ts';
 import type { RibbonMode } from '../../../renderers/ribbon-renderer.ts';
@@ -1070,6 +1071,9 @@ export interface VisualFxControls {
   setAttractorBlend(v: number): void;
   getSpeedFactor(): number;
   setSpeedFactor(v: number): void;
+  /** Phase 55 — "Effects follow Speed" (`overlay.effectsFollowSpeed`): the frame-counted effects advance by Speed. */
+  getEffectsFollowSpeed(): boolean;
+  setEffectsFollowSpeed(on: boolean): void;
   /** Figure Scale: multiplier on the generator's uniform canvas fit. 0.2-5, default 1, log track. */
   getFigureScale(): number;
   setFigureScale(v: number): void;
@@ -1472,6 +1476,10 @@ export interface VisualFxControls {
   setForceGateHalfLife(v: number): void;
   getFluidFeedback(): FluidFeedbackConfig;
   setFluidFeedback(cfg: Partial<FluidFeedbackConfig>): void;
+  /** Phase 54 `54.D1` — reset the block to today's defaults exactly (a freshly added layer). */
+  resetFluidFeedbackFresh(): void;
+  /** Phase 54 — the current's slow level (0 until measured), for the panel's readout. */
+  getFluidLevel(): number;
   getProceduralFlowConfig(): ProceduralFlowConfig;
   setProceduralFlowConfig(config: Partial<ProceduralFlowConfig>): void;
   getSnapshot(): OverlayState;
@@ -2641,6 +2649,7 @@ export class VisualFxTab implements TabModule {
       if (elem) elem.style.display = visible ? '' : 'none';
     };
     show(this.customizePanel, this.controls.getFilmLook() === CUSTOMIZE_FILM_LOOK);
+    this.syncFluidRows();   // Phase 54 — a preset load re-shows the rows its block's pickers select
 
     /**
      * ⚠️ **THE LAYER PANEL IS ALWAYS VISIBLE. It must never be gated on chain length.**
@@ -2981,6 +2990,11 @@ export class VisualFxTab implements TabModule {
       set: v => this.controls.setSpeedFactor(v),
       toPos: SPEED_TRACK.toPos, fromPos: SPEED_TRACK.fromPos, fmt: fmtSpeed,
       settleOnRelease: true,
+    })));
+    // Phase 55 (`55.7`, `55.D3`) — the scope of Speed, right below it; the Composer carries the same row (one setter).
+    tgt.appendChild(this.makeRow('Effects follow Speed', this.check({
+      key: 'effectsFollowSpeed', get: () => this.controls.getEffectsFollowSpeed(),
+      set: v => { this.controls.setEffectsFollowSpeed(v); this.syncFluidRows(); },
     })));
     /**
      * Particle Number — 1–50 000 on the cubic track defined at the top of this file.
@@ -5922,6 +5936,9 @@ export class VisualFxTab implements TabModule {
       if (!Number.isFinite(style)) return;
       const chain = this.controls.getTransMapChain();
       if (chain.some(l => l.style === style)) return;
+      // Phase 54 `54.D1` — a FRESH Fluid Feedback layer starts from today's defaults exactly (owner, 2026-11-30) — never
+      // from whatever block the session last held.
+      if (style === 6) this.controls.resetFluidFeedbackFresh();
       chain.push(makeLayer(style as TransMapLayer['style']));
       this.commitChain(chain);
     });
@@ -8317,7 +8334,123 @@ export class VisualFxTab implements TabModule {
       get: () => fb().glowBoost, set: v => this.controls.setFluidFeedback({ glowBoost: v }),
     })));
 
+    /*
+     * Phase 54 (`54.8`, `54.D8`) — Drive x Focus, the level and the loop looks. COMPACT: three pickers, and only the rows the
+     * chosen option reads are shown (`syncFluidRows`). ⚠️ A hidden row's value stays authored and exported — `display: none`
+     * stops a row being SEEN, never working (the strand rows' rule). Every bound comes from `FLUID_FEEDBACK_SLIDERS`, the ONE
+     * owner the Mixer and the Randomiser read too. A picker's `set` re-syncs the rows itself (the Julia motion picker's shape).
+     */
+    const ext = (): ReturnType<typeof fluidFeedbackOf> => fluidFeedbackOf(fb());
+    const R = FLUID_FEEDBACK_SLIDERS;
+    const rows = this.fluidRows = [] as { row: HTMLElement; when: (r: ReturnType<typeof fluidFeedbackOf>) => boolean }[];
+    let target: HTMLElement = panel;   // where the rows go; the "More …" section switches it below
+    const add = (row: HTMLElement, when: (r: ReturnType<typeof fluidFeedbackOf>) => boolean): void => {
+      rows.push({ row, when }); target.appendChild(row);
+    };
+    const setExt = (patch: Partial<FluidFeedbackConfig>): void => { this.controls.setFluidFeedback(patch); this.syncFluidRows(); };
+    const deg = (v: number): string => `${Math.round(v)}°`;
+    const period = (v: number): string => `${(1 / v).toFixed(v < 0.1 ? 0 : 1)} s`;
+    // ⚠️ The descriptor key is passed as a LITERAL at every call site (`{ key: 'fluidFeedback.x' }`): tipcheck and fluidcheck
+    // find descriptors by that text, and a key built from a template would be invisible to both.
+    const sl = (d: { key: `fluidFeedback.${FluidFeedbackSliderKey}` }, label: string,
+      when: (r: ReturnType<typeof fluidFeedbackOf>) => boolean, fmt?: (v: number) => string): void => {
+      const key = d.key.slice('fluidFeedback.'.length) as FluidFeedbackSliderKey;
+      add(this.makeRow(label, this.slider({
+        key: d.key, min: R[key].min, max: R[key].max, step: R[key].step, ...(fmt ? { fmt } : {}),
+        get: () => (ext() as unknown as Record<string, number>)[key]!, set: v => this.controls.setFluidFeedback({ [key]: v }),
+      })), when);
+    };
+
+    panel.appendChild(this.makeRow('Strength', this.select({
+      key: 'fluidFeedback.level', options: [['legacy', 'The preset’s own'], ['auto', 'Levelled']],
+      get: () => ext().level, set: v => setExt({ level: v as 'legacy' | 'auto' }),
+    })));
+    const timebaseSel = this.select({
+      key: 'fluidFeedback.timebase', options: [['frames', 'Per frame'], ['seconds', 'Per second']],
+      get: () => ext().timebase, set: v => setExt({ timebase: v as 'frames' | 'seconds' }),
+    });
+    this.fluidTimebaseSel = timebaseSel;
+    panel.appendChild(this.makeRow('Timebase', timebaseSel));
+    // Phase 55 (`55.D4`) — with Effects follow Speed on, the switch decides the clock: the row is disabled and says why,
+    // inline (`26.D4`); its stored value is kept for when the switch is off.
+    const timebaseNote = document.createElement('div');
+    timebaseNote.className = 'sl-vfx-note';
+    timebaseNote.textContent = 'Effects follow Speed is on, so this layer runs at Speed and Timebase is not used.';
+    add(timebaseNote, () => this.controls.getEffectsFollowSpeed());
+
+    panel.appendChild(this.makeRow('Drive', this.select({
+      key: 'fluidFeedback.drive', options: [['wake', 'Wake'], ['gravity', 'Gravity'], ['fountain', 'Fountain'], ['drain', 'Drain']],
+      get: () => ext().drive, set: v => setExt({ drive: v as FluidDrive }),
+    })));
+    sl({ key: 'fluidFeedback.wakeAngle' }, 'Wake Angle', r => r.drive === 'wake', deg);
+    sl({ key: 'fluidFeedback.dripSpeed' }, 'Drip Speed', r => r.drive !== 'wake');
+    sl({ key: 'fluidFeedback.dripAngle' }, 'Drip Angle', r => r.drive === 'gravity', deg);
+    sl({ key: 'fluidFeedback.wakeMix' }, 'Wake Mix', r => r.drive !== 'wake');
+    sl({ key: 'fluidFeedback.wakeBend' }, 'Wake Bend', r => r.drive !== 'wake');
+
+    panel.appendChild(this.makeRow('Focus', this.select({
+      key: 'fluidFeedback.focus',
+      options: [['everywhere', 'Everywhere'], ['motion', 'Motion'], ['stillness', 'Stillness'], ['brightness', 'Brightness'],
+        ['depth', 'Depth'], ['hue', 'Hue']],
+      get: () => ext().focus, set: v => setExt({ focus: v as FocusSource }),
+    })));
+    const levelNote = document.createElement('div');
+    levelNote.className = 'sl-vfx-note';
+    levelNote.textContent = 'Motion and Stillness judge speed against the levelled current — set Strength to Levelled.';
+    add(levelNote, r => (r.focus === 'motion' || r.focus === 'stillness') && r.level === 'legacy');
+    sl({ key: 'fluidFeedback.focusSoftness' }, 'Focus Softness', r => r.focus !== 'everywhere');
+    sl({ key: 'fluidFeedback.focusHue' }, 'Focus Hue', r => r.focus === 'hue', deg);
+    sl({ key: 'fluidFeedback.focusHueWidth' }, 'Focus Hue Width', r => r.focus === 'hue', deg);
+    add(this.makeRow('Focus Invert', this.check({
+      key: 'fluidFeedback.focusInvert', get: () => ext().focusInvert, set: v => this.controls.setFluidFeedback({ focusInvert: v }),
+    })), r => r.focus !== 'everywhere');
+
+    panel.appendChild(this.makeRow('Shape', this.select({
+      key: 'fluidFeedback.shape', options: [['none', 'None'], ['spot', 'Spot'], ['waterline', 'Waterline'], ['ring', 'Ring']],
+      get: () => ext().shape, set: v => setExt({ shape: v as FocusShape }),
+    })));
+    sl({ key: 'fluidFeedback.shapeX' }, 'Shape X', r => r.shape === 'spot' || r.shape === 'ring');
+    sl({ key: 'fluidFeedback.shapeY' }, 'Shape Y', r => r.shape !== 'none');
+    sl({ key: 'fluidFeedback.shapeSize' }, 'Shape Size', r => r.shape === 'spot' || r.shape === 'ring');
+    sl({ key: 'fluidFeedback.shapeSoftness' }, 'Shape Softness', r => r.shape !== 'none');
+    add(this.makeRow('Shape Invert', this.check({
+      key: 'fluidFeedback.shapeInvert', get: () => ext().shapeInvert, set: v => this.controls.setFluidFeedback({ shapeInvert: v }),
+    })), r => r.shape !== 'none');
+    sl({ key: 'fluidFeedback.shapeXWobble' }, 'Shape X Wobble', r => r.shape === 'spot' || r.shape === 'ring');
+    sl({ key: 'fluidFeedback.shapeXRate' }, 'Shape X Rate', r => (r.shape === 'spot' || r.shape === 'ring') && r.shapeXWobble > 0, period);
+    sl({ key: 'fluidFeedback.shapeYWobble' }, 'Shape Y Wobble', r => r.shape !== 'none');
+    sl({ key: 'fluidFeedback.shapeYRate' }, 'Shape Y Rate', r => r.shape !== 'none' && r.shapeYWobble > 0, period);
+
+    sl({ key: 'fluidFeedback.flowHue' }, 'Flow Hue', () => true);
+    /*
+     * Phase 54 `54.D12` — PROVISIONAL "More …" (the build's call, for the owner's review): Crispness and Thick / Thin gave no
+     * picture distinguishable from the reference at their maxima on the probe presets (P4, re-tuned in P3b and P3c), so they
+     * sit in a collapsed section — a clickable heading like "Fields" (owner 2026-12-01: a checkbox read as a setting). Its
+     * activity badge counts the looks in use, so a preset that sets either one signals it on the closed heading.
+     */
+    const more = this.makeCollapsibleSection(this.groupTitle('More …'));
+    this.fluidMore = more;
+    panel.appendChild(more.wrap);
+    target = more.body;
+    sl({ key: 'fluidFeedback.crispness' }, 'Crispness', () => true);
+    sl({ key: 'fluidFeedback.thickThin' }, 'Thick / Thin', () => true);
+    target = panel;
+
+    this.syncFluidRows();
     return panel;
+  }
+
+  /** Phase 54 — the Fluid Feedback rows the chosen Drive / Focus / Shape read; the rest hidden (values kept). */
+  private fluidRows: { row: HTMLElement; when: (r: ReturnType<typeof fluidFeedbackOf>) => boolean }[] = [];
+  /** Phase 54 — the collapsed "More …" section; its badge counts the looks in use. */
+  private fluidMore: { setCount: (n: number) => void } | null = null;
+  /** Phase 55 — Fluid Feedback's Timebase select, disabled while Effects follow Speed is on. */
+  private fluidTimebaseSel: HTMLSelectElement | null = null;
+  private syncFluidRows(): void {
+    const r = fluidFeedbackOf(this.controls.getFluidFeedback());
+    for (const { row, when } of this.fluidRows) row.style.display = when(r) ? '' : 'none';
+    this.fluidMore?.setCount((r.crispness > 0 ? 1 : 0) + (r.thickThin > 0 ? 1 : 0));
+    if (this.fluidTimebaseSel) this.fluidTimebaseSel.disabled = this.controls.getEffectsFollowSpeed();
   }
 
   // ---- Procedural Flow sub-section (style 5) ----------------------------------------------------

@@ -1377,7 +1377,7 @@ console.log('\n=== H. dispersion is chain-level, and self-limits instead of bein
   // 7. The field it replaced must still EXIST in FluidFeedbackConfig — deleting it would make every old
   //    export fail to parse its own dispersion. Same class as `overlay.dye`: import-compatibility only.
   chk('FluidFeedbackConfig.dispersion is retained for import compatibility',
-    /interface FluidFeedbackConfig\s*\{[\s\S]{0,400}?dispersion\s*:\s*number\s*;/.test(types),
+    /interface FluidFeedbackConfig(?:\s+extends\s+\w+)?\s*\{[\s\S]{0,400}?dispersion\s*:\s*number\s*;/.test(types),   // Phase 54: the type extends FluidFeedbackExt
     'removing it would silently zero the fringing of every pre-2026-08-20 export');
 
   // 8. Parity: no shipped preset carries dispersion in either spelling, so the ungating cannot have altered a

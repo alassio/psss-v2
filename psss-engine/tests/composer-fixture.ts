@@ -49,6 +49,10 @@ export interface TestHook {
   canvas: { width: number; height: number };
   particleCount: number;
   lastFrameError: string | null;
+  /** Phase 54 — the fluid current's slow level; 0 until a levelled Fluid Feedback layer has measured it. */
+  fluidLevel: number;
+  /** Phase 55 — "Effects follow Speed". */
+  effectsFollowSpeed: boolean;
 }
 
 /** ⚠️ **The authoritative key list, exported so the spec asserts the CONTRACT rather than re-typing it.**
@@ -58,6 +62,7 @@ export const TEST_HOOK_KEYS: ReadonlyArray<keyof TestHook> = [
   'pos', 'elapsedTime', 'speedFactor', 'renderMode', 'material', 'filmLook',
   'bypassVisualFx', 'bypassMaterials', 'snapshotIsFrozen', 'presetName',
   'figureScale', 'symmetryFold', 'symmetryMirror', 'canvas', 'particleCount', 'lastFrameError',
+  'fluidLevel', 'effectsFollowSpeed',
 ];
 
 /**
@@ -382,7 +387,7 @@ export const FRAMING_SECTION_TITLE = 'Framing & Timing';
  * `Material Organic` is the one library entry that qualifies.
  */
 export const FRAMING_ROW_LABELS = [
-  'Figure Scale', 'Speed', 'Particle Number', 'Rotation', 'Mirror',
+  'Figure Scale', 'Speed', 'Effects follow Speed', 'Particle Number', 'Rotation', 'Mirror',
 ] as const;
 
 /** ⚠️ **The flat-pane caption, and it must NOT name an axis or a cause** (107b). A winding of 0 flattens a pane
@@ -543,17 +548,22 @@ export class ComposerPage {
       if (!c) return { ok: false, why: 'no #canvas element' };
       const gl = c.getContext('webgl2');
       if (!gl) return { ok: false, why: 'canvas has no webgl2 context' };
-      const w = 64, h = 64;
+      /*
+       * ⚠️ **THE WHOLE CANVAS, NOT A CENTRE PATCH (2026-11-29).** This read a 64×64 centre patch on the belief
+       * "the figure is centred", and the boot preset (`Aurora Borealis`) falsified it: a wide 3-D band that sits
+       * in the canvas's upper half and crosses the centre only part of its sweep (brightest channel per tenth of
+       * the height measured 21·206·224·223·128·25·10·10·10·9), so the check failed by TIMING on a frame that was
+       * plainly drawn. What this assertion stands for is "some pixel is lit" (the doc above), and a black frame
+       * is black everywhere — so the full read keeps the failure it exists for and drops the luck.
+       */
+      const w = c.width, h = c.height;
       const px = new Uint8Array(w * h * 4);
-      // Read a centre patch: the figure is centred and the margins are legitimately black.
-      const x = Math.max(0, Math.floor(c.width / 2 - w / 2));
-      const y = Math.max(0, Math.floor(c.height / 2 - h / 2));
-      gl.readPixels(x, y, w, h, gl.RGBA, gl.UNSIGNED_BYTE, px);
+      gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, px);
       let maxV = 0;
       for (let i = 0; i < px.length; i += 4) {
         maxV = Math.max(maxV, px[i]!, px[i + 1]!, px[i + 2]!);
       }
-      return { ok: maxV > 8, why: `brightest centre channel = ${maxV}` };
+      return { ok: maxV > 8, why: `brightest channel on the canvas = ${maxV}` };
     });
     expect(lit.ok, `the engine did not draw a lit frame — ${lit.why}. `
       + 'A failed shader compile links, binds and no-ops to BLACK with a silent console, so this is the '

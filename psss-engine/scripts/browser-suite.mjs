@@ -18,6 +18,9 @@ const GROUPS = [
   ['07-', '08-', '09-'],
   ['10-', '11-', '12-'],
   ['13-'],
+  // ⚠️ `14-` was in NO group until 2026-11-30, so the full suite never ran the Phase 48/52/53 browser tests. A new spec
+  // file is a new entry here — this list is the suite's only enumeration of its files.
+  ['14-', '15-'],
 ];
 const extra = process.argv.slice(2);
 const results = [];

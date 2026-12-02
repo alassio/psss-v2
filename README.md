@@ -1,8 +1,8 @@
 # PSSS V2 — new generation Particle Systems Screen Saver
 
-<!-- LATEST-RELEASE:BEGIN — generated from release-notes/v1.25.0.md; edit that file, never this block -->
-> **🆕 Latest release: [v1.25.0](https://github.com/alassio/psss-v2/releases/tag/v1.25.0)** — **New since v1.15.2: two new kinds of figure — limit sets and fractal flames — flames read from `.flame` files, moving fractals, and deformations that breathe.** The Composer can now draw a Kleinian necklace, the Apollonian gasket and 3-D sphere dust as one continuous stroke, and fractal flames from a few transforms and their variations, with 107 artist flames and a family of Sierpiński designs to start from. The Lab's Import reads the `.flame` files of Apophysis, JWildfire, Fractorium and flam3. Julia and Mandelbrot figures now move and colour themselves, Twist, Taper and Bend can breathe like the other deformations, and the controls that animate a value now share one set of names.
-> [What's new, and the downloads →](https://github.com/alassio/psss-v2/releases/tag/v1.25.0)
+<!-- LATEST-RELEASE:BEGIN — generated from release-notes/v1.27.0.md; edit that file, never this block -->
+> **🆕 Latest release: [v1.27.0](https://github.com/alassio/psss-v2/releases/tag/v1.27.0)** — **New since v1.25.0: Fluid Feedback you can steer — what pushes the picture, where it flows, and how strong it is — and a switch that makes the whole picture slow down or speed up with Speed.** Fluid Feedback can now be levelled to the same strength on every figure, pushed by gravity, a fountain or a drain as well as by the figure's own wake, and limited to where the figure is still, bright, near, of one colour, or inside a shape. Its streams can change colour as they travel. **Effects follow Speed** makes the trail, the warps, Fluid Feedback, the dye field and the echoes run at the figure's Speed, so a slower Speed shows the same picture unfolding slower. Eleven new presets show the new looks.
+> [What's new, and the downloads →](https://github.com/alassio/psss-v2/releases/tag/v1.27.0)
 <!-- LATEST-RELEASE:END -->
 
 [![A live frame from the PSSS V2 engine — click to run it in your browser](manual-images/hero.png)](https://alassio.github.io/psss-v2/)

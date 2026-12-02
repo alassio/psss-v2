@@ -734,6 +734,7 @@ the drifting. These are saved with the preset.
 |---|---|---|
 | **Figure Scale** | 0.2×–5× | Multiplies the automatic canvas fit. The fit keeps the preset's authored aspect ratio, so a wide window letterboxes rather than stretching — raise this to fill the screen, or go past 1× to frame part of a large figure |
 | **Speed** | 0.01×–5× | Master time multiplier. It scales the wave motion *and* every rotation rate together, so the figure keeps its exact shape and only its tempo changes. At **0** the figure freezes in its current pose, which is how to study a still frame |
+| **Effects follow Speed** | on / off | Makes the trail, the Translation Map warps, Fluid Feedback, the dye field and the echoes run at Speed too. Off (the default), a slower Speed gives shorter trails and relatively stronger warps; on, the same picture unfolds slower or faster. At Speed **0** the whole picture holds still, like a paused video. The Composer's Framing & Timing has the same switch |
 | **Particle Number** | 1–200 000 | How many particles trace the curve. More fills the curve into a continuous surface; fewer leaves it as discrete points and costs less per frame. The slider covers 1–50 000 in steps of 100; the field beside it takes any whole number up to 200 000 (type it and press Enter) — above 50 000 the slider rests at its end and the field shows the real count. Arrange copies on the Composer tab needs exact counts; the flame figures use 120 000–150 000 |
 | **Rotation X / Y / Z** | ±10 rpm | Full turns per minute, one slider per axis. Left of centre is clockwise, right counter-clockwise, centre none. X and Y tumble the figure toward and across the camera; Z spins it in the picture plane |
 | **Travel X / Y / Z** | ±1.00 half-extent | Slides the figure steadily along each axis **as it is drawn**, so instead of a closed loop you get an open arc — a spring, a conical spiral, a barber-pole stripe. One slider per axis, centre is off and the slider snaps to it |
@@ -1692,6 +1693,37 @@ a current that keeps flowing after the figure has moved on.
 | **Warp Amplify** | The loop gain — whether the motion settles into a steady flow or runs away into chaos |
 | **Field Decay** | How long the flow remembers its own history. Near 1 it has momentum; lower values track the figure closely |
 | **Glow Boost** | Extra brightness for the feedback trail, so the flowing part stands out from the figure feeding it |
+| **Strength** | *The preset's own*: the current is as strong as this figure happens to stir it — fast, smooth figures stir far more than slow or scattered ones, so the same Warp Amplify can be subtle on one preset and wild on the next. *Levelled*: the current is scaled to a typical strength, so Warp Amplify means the same on every figure |
+| **Timebase** | *Per frame*: Trail Persist counts frames, so the trail lasts longer on a slower screen. *Per second*: the trail lasts the same time on any screen |
+| **Drive** | What pushes the picture. *Wake*: the figure's own motion. *Gravity*: a steady push in one direction, which also moves the parts of the picture where the figure stands still. *Fountain* / *Drain*: a steady push outward from, or inward to, the centre |
+| **Wake Angle** | *(Wake)* Turns the push. 0 follows the motion; 180 pushes against it, so the figure lags as if dragged through honey; ±90 pushes sideways and shears the streams into marbling |
+| **Drip Speed** | *(Gravity, Fountain, Drain)* How fast the steady push moves the picture, in screen heights per second |
+| **Drip Angle** | *(Gravity)* The direction: 0 is straight down, positive values turn it clockwise |
+| **Wake Mix** | *(Gravity, Fountain, Drain)* Adds the figure's own wake on top of the steady push, so the figure stirs the picture while it runs downhill, outward or inward. At 1 a typical wake moves the picture as far as the steady push |
+| **Wake Bend** | *(Gravity, Fountain, Drain)* Turns the steady push toward the figure's wake without making it stronger — the streams curve around the moving figure like water around a hand |
+| **Focus** | Where the push is strong: *Everywhere*; where the figure *moves*; where it is *still*; where the picture is *bright*; on the *near* side (*Depth*); or one colour range (*Hue*) |
+| **Focus Softness**, **Focus Invert** | How gently Focus fades from strong to weak, and swapping the two |
+| **Focus Hue**, **Focus Hue Width** | *(Hue)* The colour picked out, and how wide a band around it |
+| **Shape** | An optional area the push is limited to: a *Spot*, everything below a *Waterline*, or a *Ring*. It combines with Focus |
+| **Shape X**, **Shape Y**, **Shape Size**, **Shape Softness**, **Shape Invert** | Where the shape sits (0–1 across and down the screen; for the Waterline, Shape Y is its height), how big the Spot or Ring is, how soft its edge, and putting the push outside it instead |
+| **Shape X Wobble** / **Rate**, **Shape Y Wobble** / **Rate** | Let the shape drift left–right or up–down. Wobble is how far, Rate how fast — shown as the time for one swing |
+| **More …** | A heading you click to open: it holds two further looks, Crispness and Thick / Thin, whose effect is subtle on most figures. The number on the closed heading shows how many of them the preset uses |
+| **Crispness** | Keeps flowing streams sharp instead of letting them soften as they travel — ink lines rather than smoke |
+| **Flow Hue** | Turns the colour of flowing light a little every frame, so a stream's colour shows how long it has been travelling |
+| **Thick / Thin** | Brightens where the current gathers and dims where it spreads, so the flow shows density like ink in water |
+
+Rows appear only for the Drive, Focus and Shape you have chosen; the values of hidden rows are kept.
+
+![The Fluid Feedback section on a preset whose Drive is Gravity: the four controls, Strength and Timebase, the Drive with its steady-push rows, Focus, Shape, Flow Hue and the opened More … heading](manual-images/lab-visual-fx-fluid-feedback.png)
+
+> **Making it predictable.** If the same settings flow strongly on one preset and hardly at all on another, set
+> **Strength** to *Levelled*: the figure's own speed then no longer decides the strength, and Warp Amplify does. A
+> Fluid Feedback layer you add yourself starts as it always has — *The preset's own* and *Per frame* — so levelling
+> is a choice you make here.
+
+> **Dripping light.** *Gravity* with Focus *Stillness* lets the slow and still parts of the figure run downward
+> while the moving parts stay crisp — like paint running down a wall. Trail Persist decides how long the drips get.
+> *Motion* and *Stillness* need Strength *Levelled* to mean the same on every figure; the panel says so when it is not.
 
 > **Fluid Feedback brings its own trail.** It replaces the normal trail persistence, so while it is
 > running the **Trail Decay** slider no longer tells you the real trail length.
@@ -1941,8 +1973,8 @@ dye becomes the whole picture, stirred by something you cannot see.
 
 | Control | Effect |
 |---|---|
-| **Blend (γ)** | Blends the particles' positions toward being carried by a fluid velocity field, so the figure is dragged and sheared as if suspended in a current. 0 is off |
-| **Return (k)** | How strongly each particle is pulled back to its mathematical position on the curve. High values let the fluid only ripple the figure; low values let it wash the figure away entirely |
+| **Blend (γ)** | How far the figure's own wake may push each particle — at most about a tenth of the screen at 1. The figure is dragged and stretched along the way it is moving. 0 is off; a figure that stands still is not moved at any value |
+| **Return (k)** | How quickly a pushed particle settles back onto the curve. Low values give a slow, strong drift; high values a quick, small ripple |
 
 ##### Curl Noise
 
@@ -2290,7 +2322,7 @@ itself makes no claim about saving, because it straddles the line; each section 
 The header carries a badge when a preview switch is **off** — so a preview that is not showing the
 preset says so even with the group shut.
 
-**Framing & Timing** is the same size, speed, count and rotation controls as the Visual FX tab, on
+**Framing & Timing** is the same size, speed, **Effects follow Speed**, count and rotation controls as the Visual FX tab, on
 exactly the same values — a change here is a change there, and both are saved with the preset.
 
 > ⚠️ **The link is one-way while both tabs are open.** Dragging one of these sliders in Visual FX will
@@ -4124,7 +4156,8 @@ line in another will disappoint as soon as it rotates.
 |---|---|
 | **Figure Scale** | fills the frame without touching the edges |
 | **Particle Number** | start around 3000–5000; raise it once you know the trail length |
-| **Animation Speed** | slow enough to follow the shape |
+| **Speed** | slow enough to follow the shape |
+| **Effects follow Speed** | tick it when you slow a preset down and want its trails and flow to keep their look |
 
 Then set **rotation** so the figure turns. A completely static 3D figure reads as flat; a slow turn is
 what reveals it as an object.

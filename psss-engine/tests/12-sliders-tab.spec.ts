@@ -107,7 +107,13 @@ test.describe('v8 26.10 — the Sliders tab', () => {
     const turbulence = content.locator('[aria-label="Turbulence"]');
     await expect(turbulence).toBeDisabled();
 
-    const cell = content.locator('.sl-slider-cell', { has: content.locator('[aria-label="Turbulence"]') });
+    /*
+     * ⚠️ **`has:` IS QUERIED INSIDE EACH CELL, so its locator must be RELATIVE — `page.locator(…)`, never
+     * `content.locator(…)`** (2026-11-29). The chained form asks for a `.sl-tab-content` INSIDE the cell, matches
+     * 0 cells, and every clause below it went vacuous: this one failed, while Flow's `toBeHidden`, Warmth's
+     * `if (isVisible)` and Symmetry's `if (isVisible)` all passed asserting nothing (probe: 0 cells vs 1).
+     */
+    const cell = content.locator('.sl-slider-cell', { has: composer.page.locator('[aria-label="Turbulence"]') });
     const reason = cell.locator('.sl-slider-reason');
     await expect(reason, 'the reason must be IN the row and VISIBLE — 26.D4 is explicit that it is not '
       + 'hidden and not tooltip-only, because a tooltip is only found by someone who already suspects the '
@@ -119,7 +125,7 @@ test.describe('v8 26.10 — the Sliders tab', () => {
      * this half, a panel that disabled every row would pass the half above. `Flow` is live on all 274.
      */
     await expect(content.locator('[aria-label="Flow"]')).toBeEnabled();
-    const flowCell = content.locator('.sl-slider-cell', { has: content.locator('[aria-label="Flow"]') });
+    const flowCell = content.locator('.sl-slider-cell', { has: composer.page.locator('[aria-label="Flow"]') });
     await expect(flowCell.locator('.sl-slider-reason')).toBeHidden();
   });
 
@@ -134,7 +140,7 @@ test.describe('v8 26.10 — the Sliders tab', () => {
     const content = composer.page.locator(SEL.tabContent);
 
     await expect(content.locator('[aria-label="Warmth"]')).toBeEnabled();
-    const cell = content.locator('.sl-slider-cell', { has: content.locator('[aria-label="Warmth"]') });
+    const cell = content.locator('.sl-slider-cell', { has: composer.page.locator('[aria-label="Warmth"]') });
     const reason = cell.locator('.sl-slider-reason');
     // Either law is acceptable on the boot preset; what must hold is that a LIVE row is never disabled and
     // that when a palette is in force the line says so rather than claiming the row is dead.
@@ -204,7 +210,7 @@ test.describe('v8 26.10 — the Sliders tab', () => {
       await composer.boot();
       await composer.openTab(TAB);
       const content = composer.page.locator(SEL.tabContent);
-      const cell = content.locator('.sl-slider-cell', { has: content.locator('[aria-label="Symmetry"]') });
+      const cell = content.locator('.sl-slider-cell', { has: composer.page.locator('[aria-label="Symmetry"]') });
       const reason = cell.locator('.sl-slider-reason');
       if (await reason.isVisible()) {
         // The reason reports what the row cannot move; it must never assert the snap is accurate.

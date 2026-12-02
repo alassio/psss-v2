@@ -64,6 +64,7 @@ technical manual.
 | `curl-noise.ts` | Divergence-free curl noise in model space, the turbulence field. | §2.1 |
 | `deform-limits.ts` | The limits and readouts of the model-space operators (twist, box fold, taper, bend and the rest), shared by the engine and the UI. | §1.3 |
 | `fractal-fold.ts` | The Fractal Fold: box fold and ball fold composed with a feedback term. Imports nothing. | §1.3 |
+| `effect-step.ts` | Effects follow Speed's re-timing laws: a retention, a blend and the trail's exposure compensation for an animation step. Imports nothing. | §6.1 |
 | `symmetry-groups.ts` | 3-D Symmetry as data: where the copies of a figure sit for each solid, built by closure. Imports nothing. | §1.3 |
 
 ### `src/generators/` — where the particles are and what colour they take
@@ -160,6 +161,9 @@ technical manual.
 | `flow-archetypes.ts` | The Procedural Flow presets. | §7.4 |
 | `ifs-presets.ts` | The Fractal Feedback (IFS) transforms. | §7.9 |
 | `fluid-advection.ts` | Fluid advection: the velocity field particles write and the image is carried by. | §2.6, §7.5 |
+| `fluid-feedback.ts` | Fluid Feedback's Drive × Focus, level, timebase and loop looks: the resolver, the neutral branch and the shader's uniforms. | §7.5 |
+| `fluid-feedback-glsl.ts` | The GLSL of Fluid Feedback's Drive × Focus and loop looks, spliced into the TransMap chain shader. | §7.5 |
+| `fluid-level.ts` | The slow level of the fluid current, measured on the GPU and read back asynchronously, for a levelled Fluid Feedback layer. | §7.5 |
 | `dye-field.ts` | The dye field: colour carried by the fluid. | §2.4 |
 | `depth-field.ts` | The depth pass and its percentile band, for depth cues. | §5.7 |
 | `electric-discharge.ts` | Electric Discharge: branching filaments of light around the figure. | §5.6a |
@@ -310,6 +314,8 @@ and are run on their own. Each checker's header states what it guards and why.
 | `strandcheck.mjs` | The attractor strand keeps its ordering and leaves the cloud unchanged. |
 | `juliacheck.mjs` | The escape-time figure in motion: families, loops, tours, On the set, Newton basins, and an untouched preset unchanged. |
 | `iteratedcheck.mjs` | The limit sets and flames: word order, the shape guard and its generated edge, the sphere limit, the gasket's flow, the flame's handles, variations, random-genome filter and blend, and an untouched preset unchanged. |
+| `fluidcheck.mjs` | Fluid Feedback's Drive × Focus: the neutral branch, the timebase, the level, the shader splice, the shared current left untouched, the bounded loop looks, the key list. |
+| `speedcheck.mjs` | Effects follow Speed: the re-timing laws, one owner of the step, off as a branch at every site, the registry, the freeze, the demo. |
 | `democheck.mjs` | *Browser.* Each demo preset shows the feature it exists for. |
 | `uicheck.mjs` | *Browser.* The Lab's tabs mount, group and gate correctly. |
 
@@ -350,6 +356,7 @@ plants defects to prove that the matching spec can fail.
 | `12-sliders-tab.spec.ts` | The Sliders tab. |
 | `13-julia-map.spec.ts` | The Julia map and the escape-time rows of the Attractor section. |
 | `14-iterated-figures.spec.ts` | The Limit set and Flame sections of the Composer: the shape map, the guard's lift, the random genome, the Motion rows. |
+| `15-fluid-baseline.spec.ts` | On demand only: every live Fluid Feedback preset's canvas, hashed and reproduced bit for bit on one machine. |
 | `composer-fixture.ts` | Shared selectors, labels and the test-hook types the specs use. |
 | `tsconfig.json` | The specs' compiler settings, for `npm run check:specs`. |
 

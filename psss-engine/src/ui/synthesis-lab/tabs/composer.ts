@@ -1499,7 +1499,8 @@ export class ComposerTab implements TabModule {
    *
    * ⚠️ **SIX CONTROLS, NOT SEVEN, SINCE 2026-09-10 — AND THE COUNT IS WRITTEN HERE BECAUSE IT IS QUOTED IN FOUR
    * OTHER PLACES.** The owner removed `Symmetry` (*"this one is not needed on the Composer tab"*), so the section
-   * is now Figure Scale, Speed, Particle Number, Rotation X/Y/Z and Mirror: **five rows and seven inputs** — plus
+   * is now Figure Scale, Speed, Effects follow Speed (Phase 55), Particle Number, Rotation X/Y/Z and Mirror: **six rows and
+   * eight inputs** — plus
    * `Mirror`, which is a sixth row only where the preset's fold is above 1. **Re-derive the figure from the calls
    * below; never carry one forward from a comment.**
    *
@@ -1559,6 +1560,11 @@ export class ComposerTab implements TabModule {
       set: v => { this.controls.setSpeedFactor(v); this.sync(); },
       toPos: SPEED_TRACK.toPos, fromPos: SPEED_TRACK.fromPos, fmt: fmtSpeed,
       settleOnRelease: true,
+    }));
+    // Phase 55 (`55.D17`) — the same row Visual FX carries below Speed, bound to the same setter.
+    sec.appendChild(this.framingCheckRow('Effects follow Speed', TAB_TIPS['composer.effectsFollowSpeed']!, {
+      get: () => this.controls.getEffectsFollowSpeed(),
+      set: v => this.controls.setEffectsFollowSpeed(v),
     }));
 
     // Particle Number — the cubic track with the snap-to-100 that `PARTICLE_STEP` was measured against.

@@ -3331,6 +3331,10 @@ console.log('\n§Q — the per-level switch and the per-level `Clear`: a PROJECT
    * collected and printed, and the bound tracks their count.
    */
   const stuckLit = [];
+  // ⚠️ Counted by DISTINCT WAVE (2026-12-02): a preset derived from `Black Hole` copies its aliasing slot, and a bound on
+  // the raw count grew with every such copy (3 -> 4 -> 6 in one day). The aliasing is a property of the WAVE, so the bound
+  // is on distinct stuck waves; every name is still printed.
+  const stuckWaves = new Set();
   for (const [pname, p] of presets) {
     const m = readFigure(p);
     for (let w = 0; w < MAX_WAVES; w++) {
@@ -3342,12 +3346,16 @@ console.log('\n§Q — the per-level switch and the per-level `Clear`: a PROJECT
         d = Math.max(d, pathDiff(evaluateAt3(p.generators.waves, t, 240), evaluateAt3(c.generators.waves, t, 240)));
       }
       if (m.slots[w].silent) { silentLevels++; if (d > 1e-9) silentMoved++; }
-      else { litLevels++; if (d > 1e-9) movedLevels++; else stuckLit.push(`${pname} slot${w}`); }
+      else {
+        litLevels++;
+        if (d > 1e-9) movedLevels++;
+        else { stuckLit.push(`${pname} slot${w}`); stuckWaves.add(JSON.stringify(p.generators.waves[w])); }
+      }
     }
   }
   chk('MEASURED over three planes and eight instants: switching a LIT level off changes the drawn figure',
-    litLevels > 0 && stuckLit.length <= 3,
-    `${movedLevels} of ${litLevels} lit levels move the sampled path; the ${stuckLit.length} that do not are `
+    litLevels > 0 && stuckWaves.size <= 3,
+    `${movedLevels} of ${litLevels} lit levels move the sampled path; the ${stuckLit.length} that do not (${stuckWaves.size} distinct waves) are `
     + `${stuckLit.join(', ')} — a pulse rate that ALIASES against the 45° instant step, which is an artefact of `
     + 'THIS oracle and not of the control (invariant 28: irrational instants would find all of them, and the '
     + 'instant may not become a parameter). ⚠️ A GROWING count here is the library gaining aliasing slots, not '

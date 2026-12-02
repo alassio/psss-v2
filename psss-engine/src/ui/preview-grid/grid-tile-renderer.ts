@@ -12,6 +12,8 @@ import { STRAND_SPAN_DEFAULT, STRAND_ADVANCE_DEFAULT } from '../../generators/at
 import type { AttractorParams } from '../../core/interfaces.ts';
 import { TranslationMapProcessor } from '../../post-processors/trans-map.ts';
 import { chainFromOverlay, isStyleActive } from '../../post-processors/trans-map-chain.ts';
+import { fluidFeedbackOf, fluidFeedbackUniforms, makeFluidFeedbackUniforms, L_REF, FLUID_UV_DOWN, type FluidFeedbackUniforms } from '../../post-processors/fluid-feedback.ts';
+import { levelStatistic, emaToward, smoothGain, LEVEL_TAU_S } from '../../post-processors/fluid-level.ts';
 import { getColourRampData } from '../../generators/colour-ramps.ts';
 import { DEFAULT_LIQUID_CONFIG } from '../../generators/material-presets.ts';
 // v8 33 — the fold's default limit, so a tile's fold matches the main view's rather than a local guess.
@@ -426,6 +428,13 @@ interface FluidSimState {
   velTexture: WebGLTexture;      // 64×64 RG16F uploaded each frame
   feedbackConfig: FluidFeedbackConfig;
   initialized: boolean;          // false until first frame computes prev positions
+  /** Phase 54 — the resolved block, its level (0 until measured), the shapes' clock, and the level's scratch. */
+  ext: ReturnType<typeof fluidFeedbackOf>;
+  uniforms: FluidFeedbackUniforms;
+  levelL: number;
+  gain: number;
+  clockSec: number;
+  mags: Float32Array;
 }
 
 interface SlotState {
@@ -435,6 +444,8 @@ interface SlotState {
   canvas: HTMLCanvasElement;
   transMap: TranslationMapProcessor;
   decayFactor: number;
+  /** Phase 55 — the animation step (Effects follow Speed), null when off. */
+  fxStep: number | null;
   blurEnabled: boolean;
   renderMode: number; // 0=pixel, 1=blend, 2=star, 3=splat(material), 4=liquid (v8 Step 15.1)
   mathWarmRemaining: number;
@@ -1609,6 +1620,12 @@ export class GridTileRenderer {
         velTexture: velTex,
         feedbackConfig: fbConfig,
         initialized: false,
+        ext: fluidFeedbackOf(fbConfig),
+        uniforms: makeFluidFeedbackUniforms(),
+        levelL: 0,
+        gain: 0,
+        clockSec: 0,
+        mags: new Float32Array(FLUID_GRID * FLUID_GRID),
       };
     }
 
@@ -1715,6 +1732,7 @@ export class GridTileRenderer {
       canvas,
       transMap,
       decayFactor: decay,
+      fxStep: preset.overlay?.effectsFollowSpeed === true ? (preset.overlay?.speedFactor ?? 1) : null,
       blurEnabled: preset.renderer.blurRadius > 0,
       renderMode: modeInt,
       mathWarmRemaining: MATH_WARM_SETTLE_FRAMES,
@@ -2052,7 +2070,9 @@ export class GridTileRenderer {
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
     gl.useProgram(this.fadeProgram);
-    const effectiveDecay = Math.pow(decayFactor, this.stepFrames);
+    // Phase 55 (`55.D12`) — a tile follows Effects follow Speed for its trail; tiles omit grading (C7), so the exposure
+    // compensation is NOT applied here (recorded deviation).
+    const effectiveDecay = slot.fxStep === null ? Math.pow(decayFactor, this.stepFrames) : Math.pow(decayFactor, this.stepFrames * slot.fxStep);
     gl.uniform1f(this.uFadeAlpha, 1.0 - effectiveDecay);
     gl.bindVertexArray(this.fadeVao);
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
@@ -2256,6 +2276,18 @@ export class GridTileRenderer {
     // Feed to TransMap
     const cfg = fs.feedbackConfig;
     slot.transMap.setFluidVelocityTexture(fs.velTexture);
+    // Phase 54 `54.9` — the same Drive x Focus uniforms as the main view (the tile shares the chain shader). The tile's
+    // current is its OWN 64² CPU field, so its level is measured from it with the main view's statistic; a neutral block
+    // returns LEGACY_UNIFORMS and none of this reaches the shader.
+    if (fs.ext.level === 'auto') {
+      for (let i = 0; i < FLUID_GRID * FLUID_GRID; i++) fs.mags[i] = Math.hypot(velGrid[i * 2]!, velGrid[i * 2 + 1]!);
+      const p95 = levelStatistic(fs.mags, 1);
+      if (p95 > 0) fs.levelL = fs.levelL > 0 ? emaToward(fs.levelL, p95, this.stepFrames * 1000 / 60, LEVEL_TAU_S) : p95;
+      if (fs.levelL > 0) fs.gain = smoothGain(fs.gain, L_REF / fs.levelL, this.stepFrames * 1000 / 60);
+    }
+    fs.clockSec += this.stepFrames / 60;
+    slot.transMap.setFluidFeedbackExt(fluidFeedbackUniforms(fs.ext, fs.gain > 0 ? fs.gain : null,
+      this.stepFrames * 1000 / 60, fs.clockSec, FLUID_UV_DOWN, fs.uniforms));
     // `cfg.dispersion` is deliberately NOT passed — dispersion is chain-level state now, set once from the
     // preset in `acquireSlot` rather than per frame from the fluid block (see `setFluidFeedbackParams`).
     slot.transMap.setFluidFeedbackParams(cfg.amplify, cfg.glowBoost);

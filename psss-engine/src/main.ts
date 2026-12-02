@@ -48,6 +48,9 @@ import { getColourRampData } from './generators/colour-ramps.ts';
 import { DEFAULT_BUOYANCY_CONFIG, DEFAULT_COHESION_CONFIG, DEFAULT_DYE_CONFIG, DEFAULT_LIQUID_CONFIG, DEFAULT_LIQUID_FIELD_CONFIG, DEFAULT_SPARK_CONFIG, DEFAULT_VOLUME_CONFIG, materialAutoEnablesFireBehaviour, resolveModeAgainstMaterial } from './generators/material-presets.ts';
 import { DEFAULT_CRYSTAL_CONFIG } from './crystal/crystal-config.ts';
 import { FluidAdvectionProcessor } from './post-processors/fluid-advection.ts';
+import { FluidLevel } from './post-processors/fluid-level.ts';
+import { accumulationRatio } from './core/effect-step.ts';
+import { fluidFeedbackOf, fluidFeedbackUniforms, makeFluidFeedbackUniforms, persistForFrame, L_REF, FLUID_FEEDBACK_EXT_KEYS, FLUID_UV_DOWN } from './post-processors/fluid-feedback.ts';
 import { DyeFieldProcessor } from './post-processors/dye-field.ts';
 import { DEFAULT_PROCEDURAL_FLOW, cloneFlowConfig } from './post-processors/flow-archetypes.ts';
 import { defaultIfsParams, cloneIfsParams } from './post-processors/ifs-presets.ts';
@@ -1094,6 +1097,12 @@ async function init() {
   const uDecayBlurFade = gl.getUniformLocation(decayBlurProgram, 'uFade');
   const uDecayBlurTexelSize = gl.getUniformLocation(decayBlurProgram, 'uTexelSize');
   const uBlitTex = gl.getUniformLocation(blitProgram, 'uTex');
+  // Phase 55 (`55.D20`) — the present blit's compensation. ⚠️ The SAME program copies texB -> texA every frame when the warp
+  // is off, so the flag is set only around the present draw and reset right after.
+  const uBlitFxOn = gl.getUniformLocation(blitProgram, 'uFxOn');
+  const uBlitFxScale = gl.getUniformLocation(blitProgram, 'uFxScale');
+  /** Phase 55 — this frame's exposure compensation (`55.D20`); null with the switch off. */
+  let fxExposure: number | null = null;
 
   // Opt-in GL error drain — `?gldiag=1`. Read once at init; see `reportGlErrors()` for why it is not
   // always-on and why a URL parameter rather than a build flag.
@@ -1123,6 +1132,13 @@ async function init() {
   let trailDecay = preset?.renderer.decayFactor ?? 0.86;
   let blurEnabled = (preset?.renderer.blurRadius ?? 0) > 0;
   let speedFactor = preset?.overlay?.speedFactor ?? 1.0;
+  /** Phase 55 — "Effects follow Speed" (`overlay.effectsFollowSpeed`), read on every apply path beside `speedFactor`. */
+  let currentEffectsFollowSpeed = preset?.overlay?.effectsFollowSpeed === true;
+  /**
+   * Phase 55 (`55.D11`) — the ONE owner of the animation step: `null` with the switch off (every changed site then takes its
+   * pre-55 branch), `speedFactor` with it on (`55.D2`, frame-locked). Derived once per frame in `drawFrameBody`.
+   */
+  let fxStep: number | null = null;
   // Figure Scale — multiplier on the generator's uniform canvas fit. Preset-intrinsic, like speedFactor.
   let figureScale = preset?.overlay?.figureScale ?? 1.0;
   generator.setViewScale(figureScale);
@@ -1552,6 +1568,10 @@ async function init() {
   const currentFluid: FluidAdvectionConfig = { ...DEFAULT_FLUID };
   const fluidProcessor = new FluidAdvectionProcessor();
   if (gl) fluidProcessor.init(gl);
+  // Phase 54 `54.3` — the slow level of the current for an `level: 'auto'` Fluid Feedback layer. It READS the field and
+  // writes only its own 64² target (`54.D10`); idle unless such a layer is live.
+  const fluidLevel = new FluidLevel();
+  if (gl) fluidLevel.init(gl);
   // Previous-frame screen positions for computing per-particle velocity splats
   let fluidPrevPositions: Float32Array | null = null;
   // EMA-smoothed per-particle velocities to prevent frame-to-frame sign oscillation
@@ -2105,6 +2125,7 @@ async function init() {
    * variable to the set that makes `main.ts` undecomposable (triage J4).
    */
   function runTransMapPass(state: GeneratorState, dtMs: number): void {
+    transMap.setEffectStep(fxStep);   // Phase 55 — the warps' per-frame push × s, Time Warp and the echo re-timed (55.3, 55.6)
     const fade = transMapFractalFade();
     /*
      * v8 `32.8` (`E127`) — **the blur pyramid, handed in as the PREVIOUS frame's.**
@@ -2131,6 +2152,12 @@ async function init() {
     if (chainHasStyle(6) && fluidProcessor.isActive()) {
       transMap.setFluidVelocityTexture(fluidProcessor.getVelocityTexture());
       transMap.setFluidFeedbackParams(currentFluidFeedback.amplify, currentFluidFeedback.glowBoost);
+      // Phase 54 — the Drive x Focus uniforms. A neutral block returns LEGACY_UNIFORMS (the pre-54 shader path) and the
+      // level is measured only for an 'auto' layer.
+      if (currentFbExt.level === 'auto') fluidLevel.update(fluidProcessor.getVelocityTexture());
+      fbClockSec += (fxStep === null ? dtMs : fxStep * 1000 / 60) / 1000;
+      const fbDt = fbDtSmooth > 0 ? fbDtSmooth : dtMs;
+      transMap.setFluidFeedbackExt(fluidFeedbackUniforms(currentFbExt, fluidLevel.gainFor(L_REF, dtMs), fbDt, fbClockSec, FLUID_UV_DOWN, fbUniforms, fxStep));
     }
     // ⚠️ **Step 14.7's depth source, and the ONE site that produces it — both 14.6 orders reach it through
     // here.** Two copies (one per order) is the drift `runTransMapPass` itself exists to prevent, and the
@@ -2236,6 +2263,33 @@ async function init() {
   let currentProceduralFlow: ProceduralFlowConfig = cloneFlowConfig(DEFAULT_PROCEDURAL_FLOW);
   const DEFAULT_FLUID_FEEDBACK: FluidFeedbackConfig = { persist: 0.96, amplify: 1.0, dispersion: 0.0, fieldDecay: 0.985, glowBoost: 0.0 };
   const currentFluidFeedback: FluidFeedbackConfig = { ...DEFAULT_FLUID_FEEDBACK };
+  /**
+   * Phase 54 — **REPLACE the live block WHOLE**: the five pre-54 keys from the defaults, then `src`, and every Phase 54 key
+   * the previous preset left behind DELETED. ⚠️ This is also the fix for a pre-existing carry-over (phase file → P0):
+   * `applyPresetChange` used to `Object.assign` only when the new preset HAD a block, so a preset without one kept the
+   * PREVIOUS preset's values and a Fluid Feedback layer added afterwards started from another preset's tuning. Every live
+   * library preset carries all five keys, so for them the result is exactly the old one (the image baseline holds it).
+   * The level is forgotten with the block: a new preset's current is measured from nothing.
+   */
+  const resetFluidFeedback = (src: Partial<FluidFeedbackConfig> | undefined): void => {
+    for (const k of FLUID_FEEDBACK_EXT_KEYS) delete (currentFluidFeedback as unknown as Record<string, unknown>)[k];
+    Object.assign(currentFluidFeedback, DEFAULT_FLUID_FEEDBACK, src ?? {});
+    fluidLevel.reset();
+  };
+  /** Phase 54 — the resolved block, refreshed by `applyFluidFeedbackState()` (every writer ends there), never per frame. */
+  let currentFbExt = fluidFeedbackOf(currentFluidFeedback);
+  /** Phase 54 `54.4` — style 6 live AND counting Trail Persist per second: the decay blit converts it per frame. */
+  let fbTrailSeconds = false;
+  /** Phase 54 — the clock the Focus shapes breathe on (seconds of drawn style-6 frames). */
+  let fbClockSec = 0;
+  /**
+   * Phase 54 — the SMOOTHED frame time for a per-second Fluid Feedback layer (owner report 2026-12-01): the steady push and
+   * the trail both follow it, so ordinary frame-time noise no longer reaches the motion as uneven steps. A pause raises it
+   * gradually instead of in one frame. 0 = not yet seeded.
+   */
+  let fbDtSmooth = 0;
+  /** Phase 54 — the uniforms' scratch, written each frame, allocated once (invariant 8). */
+  const fbUniforms = makeFluidFeedbackUniforms();
 
   /**
    * Re-derive the three pieces of state that TransMap style 6 (Fluid Feedback) OVERRIDES.
@@ -2376,6 +2430,12 @@ async function init() {
     // pinned to `persist` and the 512² velocity sim running, so the effect never fully went away.
     const active = currentTransMapEnabled && chainHasStyle(6);
     trailDecay = active ? currentFluidFeedback.persist : (preset?.renderer.decayFactor ?? 0.86);
+    // Phase 54 — refreshed here because every writer of `currentFluidFeedback` ends in this function.
+    currentFbExt = fluidFeedbackOf(currentFluidFeedback);
+    fbTrailSeconds = active && currentFbExt.timebase === 'seconds';
+    // Phase 54 — Focus 'Depth' needs the depth pass even without a Parallax layer (P3: without it the Focus read the 1×1
+    // fallback everywhere and was identical to Everywhere).
+    transMap.setFluidNeedsDepth(active && currentFbExt.focus === 'depth');
     /*
      * The additive-material accumulation ceiling, applied to BOTH arms above — see
      * `MAX_MATERIAL_ACCUM_INDEX`'s block for the band it comes from and the four alternatives it replaced.
@@ -3361,6 +3421,8 @@ async function init() {
     const rawFrameMs = lastTime === 0 ? 16.667 : time - lastTime;
     lastTime = time;
     elapsedTime += dt * speedFactor * 0.001;
+    // Phase 55 (`55.D11`) — the animation step, derived ONCE; every changed site reads it (null = the pre-55 branch).
+    fxStep = currentEffectsFollowSpeed ? speedFactor : null;
 
     /*
      * The reel clock, FIRST in the frame (v8 Phase 19).
@@ -3394,6 +3456,15 @@ async function init() {
     // state before (`Miracle Frost`'s crystal flood, when the fade inherited an additive function), so that exact
     // state is RESTORED after the draw — Step 2 receives the GL state it always received. `blendcheck` holds both.
     perfHud?.begin('trail');
+    // Phase 54 `54.4`: a style-6 layer counting in SECONDS converts its per-1/60-s retention for this frame; every other
+    // path uses `trailDecay` itself (`persistForFrame` is the identity on 'frames', and is not even called then).
+    if (fbTrailSeconds) fbDtSmooth = fbDtSmooth > 0 ? fbDtSmooth + (dt - fbDtSmooth) * 0.1 : dt;
+    const frameTrailDecayPre55 = fbTrailSeconds ? persistForFrame(trailDecay, 'seconds', fbDtSmooth) : trailDecay;
+    // Phase 55 — with the switch on the trail keeps `trailDecay^s` per frame (`55.2`; it also wins over Fluid Feedback's
+    // Timebase, `55.D4`), the image is compensated before grading (`55.D20`), and at Speed 0 the frame's trail update is
+    // SKIPPED (`55.D21`: the decay draw, the draws into the trail and the warp — `texA` is then presented unchanged).
+    const frameTrailDecay = fxStep === null ? frameTrailDecayPre55 : Math.pow(trailDecay, fxStep);
+    fxExposure = fxStep === null ? null : accumulationRatio(trailDecay, fxStep);
     gl.bindFramebuffer(gl.FRAMEBUFFER, fboState.fboB);
     gl.viewport(0, 0, fboState.width, fboState.height);
     gl.disable(gl.BLEND);
@@ -3402,16 +3473,16 @@ async function init() {
     if (blurEnabled) {
       gl.useProgram(decayBlurProgram);
       gl.uniform1i(uDecayBlurTex, 0);
-      gl.uniform1f(uDecayBlurFade, 1.0 - trailDecay);
+      gl.uniform1f(uDecayBlurFade, 1.0 - frameTrailDecay);
       gl.uniform2f(uDecayBlurTexelSize, 1.0 / fboState.width, 1.0 / fboState.height);
       gl.bindVertexArray(decayBlurVao);
     } else {
       gl.useProgram(decayProgram);
       gl.uniform1i(uDecayTex, 0);
-      gl.uniform1f(uDecayFade, 1.0 - trailDecay);
+      gl.uniform1f(uDecayFade, 1.0 - frameTrailDecay);
       gl.bindVertexArray(decayVao);
     }
-    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    if (fxStep !== 0) gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     gl.bindVertexArray(null);
     // The state the two-pass form left behind (see above) — re-asserted, never inherited.
     gl.enable(gl.BLEND);
@@ -3634,11 +3705,12 @@ async function init() {
       const dyeCount = Math.max(0, Math.min(state.waveCount ?? state.count, state.count));
       if (dyeCount > 0) {
         resolveDyeColours(state, dyeCount);
-        dyeProcessor.inject(state.positions, dyeColours, dyeCount, canvas.width, canvas.height);
+        if (fxStep !== 0) dyeProcessor.inject(state.positions, dyeColours, dyeCount, canvas.width, canvas.height);
       }
       // ⚠️ `getVelocityTexture()` is re-read per frame rather than latched, for the same invariant-3 reason
       // as the handoff below: a `reinitFluid` replaces that texture, and a latched handle would advect
       // against a deleted one. A `null` here leaves the dye standing and still decaying, which is honest.
+      dyeProcessor.setEffectStep(fxStep);   // Phase 55 — retention^s, advection × s (55.5)
       dyeProcessor.step(fluidProcessor.getVelocityTexture());
       // ⚠️ **The FBO the dye passes bound must be restored before the draw.** `inject`/`step` both save and
       // restore the framebuffer binding and the viewport themselves, so nothing is needed here — stated
@@ -3759,7 +3831,7 @@ async function init() {
     // It reads `texB` (the faded trail) and writes `fboA`, which the draw below then targets, so this frame's
     // particles land on a warped history without being warped themselves. Placed after the force field so a
     // chain using both still applies this frame's field to the particles before they are drawn.
-    if (currentTransMapBeforeParticles) runTransMapPass(state, dt);
+    if (currentTransMapBeforeParticles && fxStep !== 0) runTransMapPass(state, dt);
 
     // Bind the particle target EXPLICITLY. It used to be inherited from the decay pass, which is the one
     // assumption a pass permutation breaks — and it would break silently: the particles would keep landing in
@@ -3950,6 +4022,8 @@ async function init() {
      * frame's decay pass. Neither is adjustable from here — moving the pass to escape the trail would
      * lose the warp and the grading with it.
      */
+    // Phase 55 (`55.D21`) — at Speed 0 with the switch on, nothing is drawn into the trail this frame.
+    if (fxStep !== 0) {
     if (dyeOverlayActive()) {
       dyeProcessor.renderOverlay(particleFbo(), canvas.width, canvas.height);
     }
@@ -4028,10 +4102,11 @@ async function init() {
     if (physarumProcessor.isActive() && currentPhysarum.showTrail) {
       physarumProcessor.renderOverlay(gl, particleFbo(), canvas.width, canvas.height);
     }
+    }   // Phase 55 — end of the frame's draws into the trail
 
     // Step 3: TransMap — read FBO-B, write to FBO-A (pixel warping).
     // ⚠️ SKIPPED HERE when the warp runs first (Step 14.6) — it already ran above, before the draw.
-    if (!currentTransMapBeforeParticles) runTransMapPass(state, dt);
+    if (!currentTransMapBeforeParticles && fxStep !== 0) runTransMapPass(state, dt);
 
     /*
      * Step 3b: the reel cross-fade (v8 Phase 19, S2).
@@ -4088,6 +4163,7 @@ async function init() {
       if (toneMap.isEnabled()) {
         // Tone map to screen (adding the glow itself when fused)
         perfHud?.begin('grade');
+        toneMap.setExposureScale(fxExposure);   // Phase 55 — 55.D20 (null = the pre-55 exposure)
         toneMap.apply(srcTex, null, glowTex, glowTex ? bloom.glowIntensity() : 0);
         perfHud?.end('grade');
       } else {
@@ -4100,9 +4176,11 @@ async function init() {
         gl.activeTexture(gl.TEXTURE0);
         gl.bindTexture(gl.TEXTURE_2D, srcTex);
         gl.uniform1i(uBlitTex, 0);
+        if (fxExposure !== null) { gl.uniform1i(uBlitFxOn, 1); gl.uniform1f(uBlitFxScale, fxExposure); }
         gl.bindVertexArray(blitVao);
         gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
         gl.bindVertexArray(null);
+        if (fxExposure !== null) gl.uniform1i(uBlitFxOn, 0);
         perfHud?.end('present');
       }
     } else {
@@ -4115,9 +4193,11 @@ async function init() {
       gl.activeTexture(gl.TEXTURE0);
       gl.bindTexture(gl.TEXTURE_2D, presentSource);
       gl.uniform1i(uBlitTex, 0);
+      if (fxExposure !== null) { gl.uniform1i(uBlitFxOn, 1); gl.uniform1f(uBlitFxScale, fxExposure); }
       gl.bindVertexArray(blitVao);
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
       gl.bindVertexArray(null);
+      if (fxExposure !== null) gl.uniform1i(uBlitFxOn, 0);
       perfHud?.end('present');
     }
 
@@ -5150,6 +5230,7 @@ async function init() {
         ? { customFilmLookParams: { ...customFilmLookParams } }
         : {}),
       speedFactor,
+      ...(currentEffectsFollowSpeed ? { effectsFollowSpeed: true } : {}),
       figureScale,
       /*
        * ⚠️ **THESE THREE ARE IDENTITY-GATED WITH EXACTLY THE GATES `getSnapshot()`'s PLAIN BRANCH USES, AND
@@ -5273,6 +5354,7 @@ async function init() {
        * keeps "absent stays absent".
        */
       ...(live.speedFactor !== undefined ? { speedFactor: live.speedFactor } : {}),
+      ...(live.effectsFollowSpeed ? { effectsFollowSpeed: true } : {}),
       ...(live.figureScale !== undefined ? { figureScale: live.figureScale } : {}),
       filmLook: 'Legacy',
       renderMode: 'pixel',
@@ -5418,6 +5500,7 @@ async function init() {
     // is the defect this helper exists to remove.
     blurEnabled = preset.renderer.blurRadius > 0;
     speedFactor = preset.overlay?.speedFactor ?? 1.0;
+    currentEffectsFollowSpeed = preset.overlay?.effectsFollowSpeed === true;
     figureScale = preset.overlay?.figureScale ?? 1.0;
     generator.setViewScale(figureScale);
     particleSizeScale = preset.overlay?.particleSize ?? 1.0;
@@ -5604,7 +5687,8 @@ async function init() {
     currentForceGateAmount = ov.transMapForceGateAmount ?? 0;
     currentForceGateInvert = ov.transMapForceGateInvert ?? false;
     currentForceGateHalfLife = ov.transMapForceGateHalfLife ?? 2.0;
-    if (ov.fluidFeedback) Object.assign(currentFluidFeedback, ov.fluidFeedback);
+    // Phase 54: replaced WHOLE, never merged into the previous preset's block (see `resetFluidFeedback`).
+    resetFluidFeedback(ov.fluidFeedback);
     // ⚠️ **Resolution order: the flat key wins, then the legacy nested one, then 0.** Read AFTER the
     // `Object.assign` above so `currentFluidFeedback.dispersion` is the incoming preset's value and not the
     // previous preset's — the exact stale-inheritance shape invariant 14 is about, just reached through a
@@ -5910,6 +5994,8 @@ async function init() {
     // which already documents a working 0.1) — so a smaller floor cannot produce a division blow-up, and 0
     // stays excluded because a hard stop is the Pause button's job, not this slider's.
     setSpeedFactor: (v) => { speedFactor = Math.max(SPEED_MIN, Math.min(SPEED_MAX, v)); },
+    getEffectsFollowSpeed: () => currentEffectsFollowSpeed,
+    setEffectsFollowSpeed: (on: boolean) => { currentEffectsFollowSpeed = on; },
     getFigureScale: () => figureScale,
     setFigureScale: (v) => {
       figureScale = Math.max(0.2, Math.min(5.0, v));
@@ -6588,6 +6674,11 @@ async function init() {
       currentFluidFeedback.glowBoost = Math.max(0, Math.min(2, currentFluidFeedback.glowBoost));
       applyFluidFeedbackState();
     },
+    // Phase 54 `54.D1` (owner, 2026-11-30: "the default settings for the Fluid Feedback transmap when being enabled is
+    // identical to today") — a FRESHLY ADDED layer starts from today's defaults EXACTLY, with every Phase 54 key absent
+    // (= neutral), never from whatever block the session last held.
+    resetFluidFeedbackFresh: () => { resetFluidFeedback(undefined); applyFluidFeedbackState(); },
+    getFluidLevel: () => fluidLevel.level(),
     /**
      * ⚠️ **`direction` is a nested `[number, number]` and must be copied explicitly** (triage I12).
      *
@@ -6737,6 +6828,8 @@ async function init() {
         ...(chainHasLayerFor(6) ? { fluidFeedback: { ...currentFluidFeedback } } : {}),
         curlNoise: { ...currentCurl },
         speedFactor,
+        // Phase 55 — value-gated (`55.D10`): written only when on, so an export of an existing preset is unchanged.
+        ...(currentEffectsFollowSpeed ? { effectsFollowSpeed: true } : {}),
         figureScale,
         // Emitted only when it is not the identity, unlike the two above — 1.0 is exactly the historical
         // hardcoded size, so an untouched export stays byte-identical to a pre-2026-08-29 one.
@@ -7377,7 +7470,7 @@ async function init() {
       currentForceGateAmount = ov?.transMapForceGateAmount ?? 0;
       currentForceGateInvert = ov?.transMapForceGateInvert ?? false;
       currentForceGateHalfLife = ov?.transMapForceGateHalfLife ?? 2.0;
-      if (ov?.fluidFeedback) Object.assign(currentFluidFeedback, ov.fluidFeedback); else Object.assign(currentFluidFeedback, DEFAULT_FLUID_FEEDBACK);
+      resetFluidFeedback(ov?.fluidFeedback);
       // Same resolution order as the other load path, and read AFTER the assign above for the same reason.
       // ⚠️ This path RESETS rather than preserves (note the `else` above): a grid-click must not inherit the
       // previous preset's fringing, which is the asymmetry the flow/fluid reset already has here.
@@ -7398,6 +7491,7 @@ async function init() {
       generator.resetCurlTime();
       // Speed
       speedFactor = ov?.speedFactor ?? 1.0;
+      currentEffectsFollowSpeed = ov?.effectsFollowSpeed === true;
       figureScale = ov?.figureScale ?? 1.0;
       generator.setViewScale(figureScale);
       particleSizeScale = ov?.particleSize ?? 1.0;
@@ -7541,6 +7635,7 @@ async function init() {
       pos: generator.getPos(),
       elapsedTime,
       speedFactor,
+      effectsFollowSpeed: currentEffectsFollowSpeed,
 
       // --- resolved presentation, AFTER `resolveModeAgainstMaterial` ---
       renderMode: currentRenderMode,
@@ -7566,6 +7661,8 @@ async function init() {
       // instrument defect was a timeout that read exactly like a renderer crash. `null` means the frame loop
       // has thrown nothing since boot.
       lastFrameError: lastFrameErrorMessage,
+      // Phase 54 — the current's slow level (0 until an `level: 'auto'` Fluid Feedback layer has measured it).
+      fluidLevel: fluidLevel.level(),
     });
 
     // ⚠️ A GETTER, not an assigned object — see property 2. `Object.defineProperty` rather than a plain
@@ -9080,7 +9177,10 @@ function createBlitProgram(gl: WebGL2RenderingContext): WebGLProgram {
     // sampleTrail for the same reason as the blur blit above: the decay pass is the feedback loop's break
     // point, so it is where a diagnostic sentinel gets scrubbed. A no-op when uDiagSentinel is 0.0.
     // (No backticks here — invariant 18, as above.)
-    void main() { fragColor = sanitiseTrail(sampleTrail(uTex, vUv)); }`;
+    // Phase 55: uFxOn 0 (the default of an unset int) is the pre-55 statement; 1 scales the presented image (55.D20).
+    uniform int uFxOn;
+    uniform float uFxScale;
+    void main() { fragColor = sanitiseTrail(sampleTrail(uTex, vUv)); if (uFxOn != 0) fragColor.rgb *= uFxScale; }`;
   return compileProgram(gl, vert, frag, 'Main blit');
 }
 

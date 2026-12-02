@@ -21,6 +21,8 @@ export class ToneMapProcessor {
 
   private curve: 'none' | 'aces' | 'reinhard' = 'none';
   private exposure = 1.0;
+  /** Phase 55 (`55.D20`) — the trail's exposure compensation; null = the pre-55 exposure. */
+  private exposureScale: number | null = null;
   private lift: [number, number, number] = [0, 0, 0];
   private gamma: [number, number, number] = [1, 1, 1];
   private gain: [number, number, number] = [1, 1, 1];
@@ -87,6 +89,9 @@ export class ToneMapProcessor {
    * full-screen round trip per frame. Without it the input is read as before. Invariant 4: the glow sampler is
    * assigned unit 1 and bound EVERY call — to the input itself when there is no glow — and unit 0 is restored.
    */
+  /** Phase 55 — set before `apply()` each frame by the one owner in `main.ts`. */
+  setExposureScale(k: number | null): void { this.exposureScale = k !== null && Number.isFinite(k) ? k : null; }
+
   apply(inputTex: WebGLTexture, outputFBO: WebGLFramebuffer | null, bloomTex: WebGLTexture | null = null, bloomIntensity = 0): void {
     const gl = this.gl;
     if (!gl || !this.enabled || !this.program) return;
@@ -106,7 +111,7 @@ export class ToneMapProcessor {
     gl.uniform1i(this.uInput, 0);
 
     gl.uniform1i(this.uCurve, this.curve === 'aces' ? 1 : this.curve === 'reinhard' ? 2 : 0);
-    gl.uniform1f(this.uExposure, this.exposure);
+    gl.uniform1f(this.uExposure, this.exposureScale === null ? this.exposure : this.exposure * this.exposureScale);
     gl.uniform3f(this.uLift, ...this.lift);
     gl.uniform3f(this.uGamma, ...this.gamma);
     gl.uniform3f(this.uGain, ...this.gain);

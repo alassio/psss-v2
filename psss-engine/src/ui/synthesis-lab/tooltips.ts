@@ -742,6 +742,9 @@ export const CONTROL_TIPS: Record<string, string> = {
     + 'instead of hot, near instead of far.',
 
   // ---- Fluid Feedback ----
+  'effectsFollowSpeed': 'Makes the trail, the Translation Map warps, Fluid Feedback, the dye field and the echoes run at '
+    + 'Speed too, so a slower or faster Speed shows the same picture unfolding slower or faster. At Speed 0 the picture '
+    + 'holds still, like a paused video. Off: these effects run at their own pace whatever Speed is.',
   'fluidFeedback.persist': 'How long the trail survives inside this style’s own feedback loop. High values '
     + 'let the warp compound over many frames, which is what turns a displacement into a flowing current.',
   'fluidFeedback.amplify': 'Multiplies the warp fed back into the next frame. This is the loop gain — the '
@@ -750,6 +753,45 @@ export const CONTROL_TIPS: Record<string, string> = {
     + 'momentum and keeps moving after the source changes; lower values make it track the figure closely.',
   'fluidFeedback.glowBoost': 'Extra brightness for the feedback trail, so the flowing part of the image '
     + 'stands out from the figure that is feeding it.',
+  // Phase 54 — Drive x Focus, the level, the timebase and the loop looks.
+  'fluidFeedback.level': 'How strong the current is. The preset’s own: as strong as this figure happens to stir it, which '
+    + 'differs a lot from preset to preset. Levelled: scaled to a typical strength, so Warp Amplify means the same everywhere.',
+  'fluidFeedback.timebase': 'Whether Trail Persist counts per frame or per second. Per second keeps the same trail length '
+    + 'on a slow or a fast screen.',
+  'fluidFeedback.drive': 'What pushes the picture. Wake: the figure’s own motion. Gravity: a steady push in one direction, '
+    + 'also where the figure is still. Fountain and Drain: outward from or inward to the centre.',
+  'fluidFeedback.wakeAngle': 'Turns the wake before it pushes. 0 follows the motion, 180 pushes against it (the figure '
+    + 'lags as if dragged through honey), ±90 pushes sideways and shears the streams into marbling.',
+  'fluidFeedback.dripSpeed': 'How fast the steady push moves the picture, in screen heights per second.',
+  'fluidFeedback.dripAngle': 'The direction of Gravity. 0 is straight down; positive values turn it clockwise.',
+  'fluidFeedback.wakeMix': 'Adds the figure’s own wake on top of the steady push, so the figure stirs the picture while '
+    + 'it runs downhill, outward or inward. At 1 a typical wake moves the picture as far as the steady push.',
+  'fluidFeedback.wakeBend': 'Turns the steady push toward the figure’s wake without making it stronger, so the streams '
+    + 'curve around the moving figure like water around a hand.',
+  'fluidFeedback.focus': 'Where the push is strong. Everywhere; where the figure moves; where it is still (with Gravity, '
+    + 'still parts drip while moving parts stay crisp); where the picture is bright; near parts; or one colour range.',
+  'fluidFeedback.focusSoftness': 'How gently Focus fades in. Low values give a sharp edge between flowing and still '
+    + 'areas; high values blend them.',
+  'fluidFeedback.focusHue': 'The colour Focus picks out, as a hue in degrees.',
+  'fluidFeedback.focusHueWidth': 'How wide a band of colours around Focus Hue is included.',
+  'fluidFeedback.focusInvert': 'Swaps where the push is strong and where it is weak.',
+  'fluidFeedback.shape': 'An optional area the push is limited to: a Spot, everything below a Waterline, or a Ring. '
+    + 'It multiplies with Focus.',
+  'fluidFeedback.shapeX': 'Where the shape sits, from the left edge (0) to the right (1).',
+  'fluidFeedback.shapeY': 'Where the shape sits, from the top (0) to the bottom (1). For the Waterline, its height.',
+  'fluidFeedback.shapeSize': 'The radius of the Spot or the Ring, as a fraction of the shorter screen side.',
+  'fluidFeedback.shapeSoftness': 'How soft the shape’s edge is.',
+  'fluidFeedback.shapeInvert': 'Puts the push outside the shape instead of inside it.',
+  'fluidFeedback.shapeXWobble': 'How far the shape drifts left and right.',
+  'fluidFeedback.shapeXRate': 'How fast the shape drifts left and right, shown as the time for one swing.',
+  'fluidFeedback.shapeYWobble': 'How far the shape (or the Waterline) drifts up and down.',
+  'fluidFeedback.shapeYRate': 'How fast the shape drifts up and down, shown as the time for one swing.',
+  'fluidFeedback.crispness': 'Keeps flowing streams sharp instead of letting them soften as they travel — ink lines '
+    + 'rather than smoke.',
+  'fluidFeedback.flowHue': 'Turns the colour of flowing light a little every frame, so a stream’s colour shows how long '
+    + 'it has been travelling.',
+  'fluidFeedback.thickThin': 'Brightens where the current gathers and dims where it spreads, so the flow shows density '
+    + 'like ink in water.',
 
   // ---- Procedural Flow ----
   'flow.archetype': 'A named flow shape — the field the warp follows. Pick the shape first, then '
@@ -825,6 +867,7 @@ export const HEADER_TIPS: Record<string, string> = {
   'Curve Basis': 'Changes what the curve itself is made of, before anything below deforms it: whether it is '
     + 'built from smooth waves or from straight faceted segments, and how its reach grows or shrinks along '
     + 'its own length. Deformation bends a finished figure; this decides what that figure is made of.',
+  'More …': 'Two further Fluid Feedback looks, Crispness and Thick / Thin. Their effect is subtle on most figures; the number on the heading shows how many are in use.',
   'Deformation': 'Bends space itself, before the figure is turned toward the camera — so the result reads as '
     + 'a solid object being deformed rather than a picture being distorted. These are functions OF a point’s '
     + 'position, unlike the flow and turbulence controls further down, which add a push TO it. They need a '
@@ -1641,6 +1684,8 @@ export const TAB_TIPS: Record<string, string> = {
    * one now: the row is hidden at fold 1 and this tab no longer has a way to raise the fold, so a reader who
    * cannot find the checkbox needs to be told where the condition lives.
    */
+  'composer.effectsFollowSpeed': 'Makes the trail, the warps, Fluid Feedback, the dye field and the echoes run at Speed '
+    + 'too, so the picture unfolds slower or faster with it. At Speed 0 the picture holds still. The same setting as in Visual FX.',
   'composer.symmetryMirror': 'Reflects each sector into its neighbour so the seam matches. Recommended: the '
     + 'un-mirrored form jumps at the sector edge, which visibly breaks trails in Ribbon and Neon modes. '
     + 'Meaningless at fold 1, where this row is hidden rather than greyed — set the fold on the Visual FX tab.',

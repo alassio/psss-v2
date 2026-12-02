@@ -1077,9 +1077,11 @@ console.log('\n=== I. identity ===\n');
     // Phase 52 (`52.7`) — the structured flames
     'Flame Sierpinski Filled', 'Flame Sierpinski Carpet', 'Flame Hextile Gate', 'Flame Hextile Gosper',
     'Flame Hextile Triangles', 'Flame Sierpinski Spheres', 'Flame Sierpinski Kaleidoscope', 'Flame Sierpinski Inverted',
-    'Flame Grand Julian', 'Flame Grand Julian Jewel', 'Flame Flipped Disc', 'Flame Square Tile']);
+    'Flame Grand Julian', 'Flame Grand Julian Jewel', 'Flame Flipped Disc', 'Flame Square Tile',
+    // Phase 54 (`54.11`) — the Fluid Feedback demo on Flame Grand Julian
+    'Flame Grand Julian Marbled']);
   const strays = users.filter((n) => !DEMOS.has(n));
-  report(strays.length === 0, '§I only the Phase 48 and Phase 52 demos carry a limit set or a flame', `${users.length} carriers; others: [${strays}]`);
+  report(strays.length === 0, '§I only the Phase 48, 52 and 54 demos carry a limit set or a flame', `${users.length} carriers; others: [${strays}]`);
 }
 
 // ════════════════════════════════════════════════════════════════════════════════════════════════

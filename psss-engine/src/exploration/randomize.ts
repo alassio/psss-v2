@@ -1,4 +1,5 @@
 import { jitterFlame, jitterLimitSet } from './iterated-laws.ts';
+import { fluidFeedbackOf, mutableSliders, FLUID_FEEDBACK_SLIDERS } from '../post-processors/fluid-feedback.ts';
 import type { MaterialConfig, MaterialPresetName, UnifiedPreset } from '../presets/types.ts';
 // ⚠️ `RenderMode` lives in `core/interfaces.ts`, NOT in `presets/types.ts` which only re-declares it
 // locally — the mode is a RENDERER concept the preset format happens to persist.
@@ -459,6 +460,24 @@ function jitterRuled(value: number, key: KeysWithMutate<'continuous'>, sigma: nu
   return Math.max(law.min, Math.min(law.max, value + delta));
 }
 
+/**
+ * Phase 54 (`54.D15`, `54.D7`) — Fluid Feedback's block owner. Nudges ONLY the sliders `mutableSliders()` lists for this
+ * block — the pre-54 four only on a levelled layer (with the strength unpredictable they broke the look; levelled they are
+ * safe), a new slider only where its picker makes it read — within `FLUID_FEEDBACK_SLIDERS`' bounds, which are the
+ * engine's own clamps (`24.D10`: a collected library range is nearly a point). A picker or switch is never touched, and a
+ * key the block does not carry is not created — a legacy block stays legacy.
+ */
+function jitterFluidFeedback(preset: UnifiedPreset, sigma: number): void {
+  const b = preset.overlay?.fluidFeedback as unknown as Record<string, number> | undefined;
+  if (!b) return;
+  const r = fluidFeedbackOf(preset.overlay!.fluidFeedback);
+  for (const k of mutableSliders(r)) {
+    const law = FLUID_FEEDBACK_SLIDERS[k];
+    const v = typeof b[k] === 'number' ? b[k]! : (r as unknown as Record<string, number>)[k]!;
+    b[k] = Math.max(law.min, Math.min(law.max, v + gaussianRandom() * sigma * (law.max - law.min)));
+  }
+}
+
 function applyGaussianJitter(preset: UnifiedPreset, sigma: number, locks: Set<CategoryLock>, stats: PresetStatistics): void {
   if (!locks.has('shape')) {
     /*
@@ -644,6 +663,7 @@ function applyGaussianJitter(preset: UnifiedPreset, sigma: number, locks: Set<Ca
     // guaranteed to return the value unchanged. `deadcheck`'s own note goes further — no renderer or shader
     // reads it (there is no `uStreaks`), so it is an inert preset field kept for the on-disk format. Wiring
     // it would add a call site that cannot move anything, which is the exact defect class `24.0` measured.
+    jitterFluidFeedback(preset, sigma);
     if (preset.overlay?.curlNoise) {
       preset.overlay.curlNoise.turbulence = Math.max(0, Math.min(1,
         jitter(preset.overlay.curlNoise.turbulence, 'overlay.curlNoise.turbulence', sigma, stats)

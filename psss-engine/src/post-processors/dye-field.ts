@@ -1,4 +1,5 @@
 import type { DyeFieldConfig } from '../presets/types.ts';
+import { retimeRetention } from '../core/effect-step.ts';
 import { compileProgram } from '../core/gl-program.ts';
 // v8 28.1. ⚠️ **`DYE_HUE_GLSL` IS IMPORTED, NEVER RETYPED (28.D10)** — the quotient now has a fourth
 // reader, in this file, and a second spelling across a module boundary is invisible to every compiler
@@ -467,6 +468,10 @@ export class DyeFieldProcessor {
    * ⚠️ **NO `dt`, and that is deliberate** — the velocity texture holds a per-frame UV displacement, not a
    * velocity (see the class header). Multiplying by `dt` here would double-count the time dependence.
    */
+  /** Phase 55 — the animation step (`55.5`); null = the pre-55 per-frame retention and advection. */
+  private effectStep: number | null = null;
+  setEffectStep(s: number | null): void { this.effectStep = s; }
+
   step(velocityTex: WebGLTexture | null): void {
     const gl = this.gl;
     const cfg = this.config;
@@ -489,6 +494,13 @@ export class DyeFieldProcessor {
     gl.uniform1i(this.uAdvectVel, 1);
     gl.uniform1f(this.uAdvectStrength, velocityTex ? cfg.advectionStrength : 0);
     gl.uniform1f(this.uAdvectDecay, Math.min(1, Math.max(0, cfg.decayRate)));
+    // Phase 55 (`55.5`) — Effects follow Speed OVERRIDES the two pre-55 statements above, which stay verbatim and
+    // unconditional (`fieldcheck` anchors them). The re-timed retention `r^s` keeps r's [0, 1] range, and the strength is
+    // still 0 without a velocity texture.
+    if (this.effectStep !== null) {
+      gl.uniform1f(this.uAdvectStrength, velocityTex ? cfg.advectionStrength * this.effectStep : 0);
+      gl.uniform1f(this.uAdvectDecay, retimeRetention(Math.min(1, Math.max(0, cfg.decayRate)), this.effectStep));
+    }
     gl.bindVertexArray(this.quadVao);
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     gl.bindVertexArray(null);

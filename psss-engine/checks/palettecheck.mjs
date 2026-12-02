@@ -566,6 +566,8 @@ const AUTHORED_INDEX_PALETTES = {
   // Phase 52 colour — the owner's finetuned flame on the index law over the flame colour (export
   // `Flame Grand Julian_20261127_091431.json`, owner-exports/2026-11-27/)
   'Flame Grand Julian': 'Ocean',
+  // Phase 54 — the Fluid Feedback demo built on it (`Flame Grand Julian Marbled`) inherits the parent's palette and mapping.
+  'Flame Grand Julian Marbled': 'Ocean',
   // the same, three more finetuned flames (owner-exports/2026-11-27/, exports of 14:59–15:10)
   'Flame Hextile Gate': 'Midnight',
   'Flame Hextile Gosper': 'Cycle: Solar',

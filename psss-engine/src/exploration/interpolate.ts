@@ -13,6 +13,8 @@ import { UNCONDITIONAL_KEYS } from './overlay-rules.ts';
 import { OVERLAY_RULES, weightsFor } from './overlay-rules.ts';
 import { STATIC_FIELD_DEFAULTS } from '../post-processors/static-field.ts';
 import { BAND_SPLIT_DEFAULTS, PARALLAX_DEFAULTS, REFRACTION_DEFAULTS, TIME_WARP_DEFAULTS, VORTEX_DEFAULTS } from '../post-processors/trans-map-chain.ts';
+import { chainFromOverlay, isStyleActive } from '../post-processors/trans-map-chain.ts';
+import { FLUID_FEEDBACK_SLIDERS } from '../post-processors/fluid-feedback.ts';
 
 /**
  * Crossfade two presets.
@@ -423,6 +425,7 @@ type OverlayMixer = (a: UnifiedPreset, b: UnifiedPreset, t: number, inv: number)
  */
 const CUSTOM_MIXERS: Record<CustomMixerId, OverlayMixer> = {
   mixCurlNoise,
+  mixFluidFeedback,
   mixSymmetry,
   mixTransMapChain,
   mixDispersion,
@@ -801,6 +804,33 @@ function mixCurlNoise(a: UnifiedPreset, b: UnifiedPreset, t: number, inv: number
       evolutionSpeed: inv * curlA.evolutionSpeed + t * curlB.evolutionSpeed,
     },
   };
+}
+
+/**
+ * Phase 54 (`54.D15`) — Fluid Feedback. **Both decks run style 6 live** ⇒ every slider in `FLUID_FEEDBACK_SLIDERS` (the
+ * pre-54 four included) blends endpoint-exactly, the pickers and switches snap at 0.5. **Otherwise** the winning side's
+ * block is emitted whole — byte for byte what the pre-54 `snap` law emitted, so a one-sided cross-fade is unchanged.
+ * ⚠️ "Live" is the engine's predicate (TransMap enabled AND `isStyleActive(chain, 6)`), not "carries a block": a muted
+ * layer's `persist` would otherwise blend against a value the other deck never reads.
+ */
+function fluidLive(p: UnifiedPreset): boolean {
+  const tm = p.postProcessors?.transMap;
+  const on = p.overlay?.transMapEnabled ?? tm?.enabled ?? false;
+  return on && isStyleActive(chainFromOverlay(p.overlay, tm?.style ?? 0, tm?.ifsParams), 6);
+}
+function mixFluidFeedback(a: UnifiedPreset, b: UnifiedPreset, t: number, inv: number): Partial<OverlayState> {
+  const fa = a.overlay?.fluidFeedback, fb = b.overlay?.fluidFeedback;
+  if (!(fa && fb && fluidLive(a) && fluidLive(b))) {
+    const w = t < 0.5 ? fa : fb;
+    return w ? { fluidFeedback: deepCopy(w) } : {};
+  }
+  const out = deepCopy(t < 0.5 ? fa : fb) as unknown as Record<string, unknown>;
+  const A = fa as unknown as Record<string, unknown>, B = fb as unknown as Record<string, unknown>;
+  for (const k of Object.keys(FLUID_FEEDBACK_SLIDERS)) {
+    const x = A[k], y = B[k];
+    if (typeof x === 'number' && typeof y === 'number') out[k] = inv * x + t * y;
+  }
+  return { fluidFeedback: out as unknown as NonNullable<OverlayState['fluidFeedback']> };
 }
 
 /**

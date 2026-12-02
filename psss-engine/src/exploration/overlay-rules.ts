@@ -126,6 +126,7 @@ export type MutateBundleId = 'grade';
  */
 export type CustomMixerId =
   | 'mixCurlNoise'
+  | 'mixFluidFeedback'
   | 'mixSymmetry'
   | 'mixTransMapChain'
   | 'mixDispersion'
@@ -905,6 +906,13 @@ export const OVERLAY_RULES = {
   // ⚠️ **107i's `speedFactor` fix is undecided between two non-equivalent one-liners — CHANGE NEITHER SIDE**
   // (24.D15). The bounds are the engine's own clamp, `SPEED_MIN`/`SPEED_MAX` in `visual-fx.ts`; the library
   // authors 0.1–5 on 243 presets at a median of 1 (measured 2026-10-05).
+  // Phase 55 (`55.D7`) — snapped at the midpoint; the Randomiser never flips it.
+  effectsFollowSpeed: {
+    group: 'motion', law: { kind: 'snap' },
+    mutate: { kind: 'frozen', why: 'Phase 55 (55.D7): flipping it changes the trail length, the warp strength and the '
+      + 'brightness of every preset whose Speed is not 1 — a structural switch, not a look to vary.' },
+    scale: { kind: 'none', why: 'no row scales it' },
+  },
   speedFactor: {
     group: 'motion', law: { kind: 'lerp' },
     mutate: {
@@ -1893,7 +1901,13 @@ export const OVERLAY_RULES = {
   volumeRender: { group: 'visual', law: { kind: 'snap' }, mutate: { kind: 'frozen', why: WHY_FIELD },
     scale: { kind: 'none', why: 'no row scales it' },
   },
-  fluidFeedback: { group: 'visual', law: { kind: 'snap' }, mutate: { kind: 'frozen', why: WHY_FIELD },
+  // ⚠️ Phase 54 (`54.D15`, owner 2026-11-29): no longer one frozen snap. The Mixer blends every slider (the pre-54 four
+  // included) when BOTH decks carry a live style-6 layer, and snaps the whole block otherwise — exactly the old `snap`
+  // output on a one-sided cross-fade. The Randomiser nudges the old four only on a LEVELLED layer (`level: 'auto'`) and a
+  // new slider only where its picker makes it read; it never switches a picker (`54.D7`). The output channels that
+  // `WHY_FIELD` asks for before a field block is mutated are Phase 54's Flow Hue and Thick/Thin (C8, C9).
+  fluidFeedback: { group: 'visual', law: { kind: 'custom', owner: 'mixFluidFeedback' },
+    mutate: { kind: 'block', owner: 'jitterFluidFeedback' },
     scale: { kind: 'none', why: 'no row scales it' },
   },
   proceduralFlow: { group: 'visual', law: { kind: 'snap' }, mutate: { kind: 'frozen', why: WHY_FIELD },

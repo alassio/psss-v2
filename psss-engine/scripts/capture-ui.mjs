@@ -210,6 +210,10 @@ const EXTRA_SHOTS = [
     set: [['Translation Map', 'Shape', 'Square'], ['Translation Map', 'Shape Mix', 1.0],
           ['Translation Map', 'Zoom Shape', 'Triangle'], ['Translation Map', 'Zoom Shape Mix', 1.0]],
     scrollTo: 'Zoom Shape Mix' },
+  // The Fluid Feedback section (Strength, Timebase, Drive with Wake Mix / Wake Bend, Focus, Shape, the looks, More …), on a
+  // preset whose Drive is Gravity, so the steady-drive rows are LIVE rather than hidden.
+  { tab: 'visual-fx', file: 'lab-visual-fx-fluid-feedback', group: 'Image', preset: 'Fluid Feedback Bloom Rain',
+    scrollTo: 'Wake Mix' },
   { tab: 'visual-fx', file: 'lab-visual-fx-fields', group: 'Fields' },
   /*
    * ⚠️ **THE FOUR GATED FIELD BODIES ARE TICKED ON for this second Fields shot** - `Liquid Field`,
