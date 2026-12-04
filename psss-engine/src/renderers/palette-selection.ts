@@ -253,6 +253,9 @@ export const PALETTE_MAPPING_LABELS: Record<PaletteMapping, string> = {
   word: 'Word (first map)',
   scale: 'Scale (nesting depth)',
   flameColour: 'Flame colour',
+  // Phase 49 — listed only on a 4-D figure (Fibre: the Hopf kind; Fourth coordinate: both kinds).
+  fibre: 'Fibre',
+  wCoord: 'Fourth coordinate (w)',
   trapPoint: 'Orbit trap (point)',
   trapAxis: 'Orbit trap (axis)',
   basin: 'Basin (which root)',
@@ -265,4 +268,5 @@ export const PALETTE_MAPPING_ORDER: PaletteMapping[] = [
   // Phase 47 — the escape-time field mappings, after the seven (the order of the rows they need).
   'escape', 'escapeAngle', 'trapPoint', 'trapAxis', 'basin', 'branch',
   'word', 'scale', 'flameColour',
+  'fibre', 'wCoord',
 ];

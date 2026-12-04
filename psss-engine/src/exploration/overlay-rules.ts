@@ -484,6 +484,13 @@ export const UNCONDITIONAL_KEYS = [
    */
   'dischargeIntensity', 'dischargeFilament', 'dischargeCrackle', 'dischargeBranching',
   /*
+   * v8 Phase 50 — Connections' eight AMOUNTS, inert at every reader for Electric Discharge's two reasons: (1) the switch
+   * `connectionsEnabled` SNAPS and is not on this list, so a deck without Connections keeps it absent, read as off, and
+   * nothing reads the amounts; (2) the value written is the identity, which `SCALAR_IDENTITIES` pins to
+   * `CONNECTIONS_DEFAULTS`, i.e. the `?? default` `connectionsOf` reads. The export is value-gated on those defaults.
+   */
+  'connectionsReach', 'connectionsReachDepth', 'connectionsReachRate', 'connectionsSkip', 'connectionsOpacity', 'connectionsFalloff', 'connectionsFade', 'connectionsWidth',
+  /*
    * v8 Phase 42 — `sym3dRadius`, re-derived because `mixercheck` §C reported the lerped distance ADDED on 22 paths at
    * t = 0 (a deck with no 3-D Symmetry lerped against one with it, written as 0). ⚠️ **Inert at every reader, twice
    * over:** (1) the ARRANGEMENT `sym3dLayout` SNAPS and is not on this list, so at t = 0 the result carries deck A's
@@ -534,6 +541,9 @@ const WHY_FIELD = 'Field block (24.D2): six field systems all terminate in ONE o
 /** Renderer populations: a width or a flag for something that is or is not drawn. */
 const WHY_POPULATION = 'Renderer population (24.D2): the flag and its scalars resolve together or the '
   + 'feature half-arrives, and a width for a ribbon that is not drawn is not a mutation anyone can see.';
+/** v8 Phase 50 — Connections' structure and identity: changed by hand, never by a nudge (`50.6`). */
+const WHY_CONNECTIONS = 'Connections (50.6): the switch, the colour choice, the node count, the cap and the timing are '
+  + 'the web\'s identity and structure; only its reach, breathing, opacity and falloff are nudged, and only where it is on.';
 /** TransMap's remaining scalars — in scope for the Mixer, out of scope for the Randomiser. */
 const WHY_TRANSMAP_SCALAR = 'Out of the identity tier (24.D2): the TransMap jump re-rolls the STYLE through '
   + 'the chain owner, which is the change a user can name; nudging one of the warp\'s own scalars reads as '
@@ -607,6 +617,53 @@ export const OVERLAY_RULES = {
   },
   dischargeBranching: { group: 'visual', law: { kind: 'lerp' }, mutate: { kind: 'frozen', why: WHY_POPULATION },
     scale: { kind: 'none', why: 'A 0..1 character control, read only while the switch is on.' },
+  },
+  /*
+   * v8 Phase 50 — **Connections**. The switch, the colour choice, the node count and the cap SNAP (invariant 16: the
+   * last two change the web's STRUCTURE, not a degree of it); the eight amounts LERP to their endpoints, with identities
+   * equal to `CONNECTIONS_DEFAULTS` (`SCALAR_IDENTITIES`). The Single colour snaps with the colour choice.
+   * The Randomiser nudges Reach, Reach Breath, Opacity and Falloff on a preset that already HAS Connections on
+   * (`jitterConnections`); it never switches the web on or changes its colour choice (a web on a preset that had none
+   * is a feature nobody asked for — a recorded deviation from `50.6`, for the owner's review).
+   */
+  connectionsEnabled: { group: 'visual', law: { kind: 'snap' }, mutate: { kind: 'frozen', why: WHY_CONNECTIONS },
+    scale: { kind: 'categorical' },
+  },
+  connectionsColour: { group: 'visual', law: { kind: 'snap' }, mutate: { kind: 'frozen', why: WHY_CONNECTIONS },
+    scale: { kind: 'categorical' },
+  },
+  connectionsRGB: { group: 'visual', law: { kind: 'snap' }, mutate: { kind: 'frozen', why: WHY_CONNECTIONS },
+    scale: { kind: 'none', why: 'A colour, read only under Single colour; no scaler owns it.' },
+  },
+  connectionsNodes: { group: 'visual', law: { kind: 'snap' }, mutate: { kind: 'frozen', why: WHY_CONNECTIONS },
+    scale: { kind: 'none', why: 'A node COUNT, read only while the switch is on; the Density multiplier does not own it.' },
+  },
+  connectionsMaxLinks: { group: 'visual', law: { kind: 'snap' }, mutate: { kind: 'frozen', why: WHY_CONNECTIONS },
+    scale: { kind: 'none', why: 'A per-node cap, read only while the switch is on.' },
+  },
+  connectionsReach: { group: 'visual', law: { kind: 'lerp' }, mutate: { kind: 'block', owner: 'jitterConnections' },
+    scale: { kind: 'none', why: 'A Connections amount, read only while the switch is on; no scaler owns it.' },
+  },
+  connectionsReachDepth: { group: 'visual', law: { kind: 'lerp' }, mutate: { kind: 'block', owner: 'jitterConnections' },
+    scale: { kind: 'none', why: 'A Connections amount, read only while the switch is on; no scaler owns it.' },
+  },
+  connectionsReachRate: { group: 'visual', law: { kind: 'lerp' }, mutate: { kind: 'frozen', why: WHY_CONNECTIONS },
+    scale: { kind: 'none', why: 'A Connections amount, read only while the switch is on; no scaler owns it.' },
+  },
+  connectionsSkip: { group: 'visual', law: { kind: 'lerp' }, mutate: { kind: 'frozen', why: WHY_CONNECTIONS },
+    scale: { kind: 'none', why: 'A Connections amount, read only while the switch is on; no scaler owns it.' },
+  },
+  connectionsOpacity: { group: 'visual', law: { kind: 'lerp' }, mutate: { kind: 'block', owner: 'jitterConnections' },
+    scale: { kind: 'none', why: 'A Connections amount, read only while the switch is on; no scaler owns it.' },
+  },
+  connectionsFalloff: { group: 'visual', law: { kind: 'lerp' }, mutate: { kind: 'block', owner: 'jitterConnections' },
+    scale: { kind: 'none', why: 'A Connections amount, read only while the switch is on; no scaler owns it.' },
+  },
+  connectionsFade: { group: 'visual', law: { kind: 'lerp' }, mutate: { kind: 'frozen', why: WHY_CONNECTIONS },
+    scale: { kind: 'none', why: 'A Connections amount, read only while the switch is on; no scaler owns it.' },
+  },
+  connectionsWidth: { group: 'visual', law: { kind: 'lerp' }, mutate: { kind: 'frozen', why: WHY_CONNECTIONS },
+    scale: { kind: 'none', why: 'A Connections amount, read only while the switch is on; no scaler owns it.' },
   },
 
   // ── The GRADE, as ONE bundle from ONE winning side (23.D2) and ONE draw (24.D13). `customFilmLookParams`

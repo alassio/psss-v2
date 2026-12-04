@@ -346,6 +346,26 @@ export const CONTROL_TIPS: Record<string, string> = {
   dischargeBranching: 'Makes the filaments fork and wander along a slowly drifting field instead of hugging the '
     + 'figure\'s edges — from 0 (none) to lightning-like branches.',
 
+  // ---- Connections (v8 Phase 50) ----
+  connectionsEnabled: 'Draws faint lines between particles that are close in space but lie on different parts of the '
+    + 'figure, so a web spans its strands. Unlike Neon Lines (each particle\'s own trail) and Ribbon (neighbours along '
+    + 'the figure), it joins different strands. Turning the figure does not change the web; only its own motion does.',
+  connectionsNodes: 'How many particles act as nodes of the web (every n-th particle). More nodes give a denser web.',
+  connectionsReach: 'The longest link, as a share of the figure\'s size. Short reach links only strands that pass close; '
+    + 'long reach spans the whole figure.',
+  connectionsReachDepth: 'How far Reach swells and settles, so the web thickens and thins out. 0 keeps it steady.',
+  connectionsReachRate: 'How long one swell of Reach takes, in seconds.',
+  connectionsSkip: 'Particles closer than this along the figure (as a share of all particles) are never linked, so the '
+    + 'web crosses between strands instead of retracing them.',
+  connectionsMaxLinks: 'The most links any node may have. The shortest are kept.',
+  connectionsOpacity: 'How bright the lines are.',
+  connectionsFalloff: 'How fast a line fades with its length: high keeps only the short links bright.',
+  connectionsFade: 'How long a link takes to grow in or dissolve, in seconds, so links do not pop. 0 shows them at once.',
+  connectionsWidth: 'Line width in pixels.',
+  connectionsColour: 'Particles blends the two linked particles\' colours along the line. Palette by length colours '
+    + 'short links with one end of the Colour Palette and long links with the other. Single colour uses Line Colour.',
+  connectionsRGB: 'The colour of every line under Single colour.',
+
   // ---- Film Look ----
   filmLook: 'A named bundle of grading settings — bloom, tone curve, exposure, saturation, vignette and the '
     + 'particle shape controls — applied in one pick. Choose Customize to open the panel below and edit those '
@@ -882,6 +902,8 @@ export const HEADER_TIPS: Record<string, string> = {
     + 'the curve reads as a surface.',
   'Neon Lines': 'Each particle draws its recent path as a short glowing trail, so the figure\'s motion shows '
     + 'as light-trails. Most legible at a moderate particle count.',
+  'Connections': 'Faint lines between particles that are close in space but lie on different parts of the figure — a '
+    + 'web spanning its strands, which grows and dissolves as the figure moves.',
   'Electric Discharge': 'Crackling, forking filaments of light around the figure, like an electric discharge. '
     + 'Needs Neon Lines: turning it on turns them on (ending Ribbons), and turning them off turns it off.',
   'Film Look': 'The whole grading chain — bloom, tone curve, exposure, colour, vignette — as named bundles. '
@@ -2121,6 +2143,23 @@ export const TAB_TIPS: Record<string, string> = {
     + 'already taken arrives with a version suffix, exactly as an imported preset does. A preset file is '
     + 'refused with a message rather than half-read.',
   // ---- Phase 48 (`48.6`) — the iterated-map figures ----
+  // ---- Phase 49 — the 4-D figure ----
+  'composer.fourd': 'A figure in four dimensions, turned in 4-D and projected into the view: a Hopf fibration — circles filling the sphere of four dimensions, every two of them linked once. 4D Spin in Visual FX sets its orientation.',
+  'composer.fdProjection': 'How the fourth dimension is brought into the view. Stereographic keeps circles circles; Perspective shrinks what is far along the fourth direction.',
+  'composer.fdPattern': 'Which circles are drawn: one torus of circles, several nested tori, a spiral of circles, or a few single rings.',
+  'composer.fdFibres': 'How many circles the pattern draws (per torus for Nested tori). The particles are shared out over them.',
+  'composer.fdLatitude': 'Where on the 4-D sphere the circles sit. About 0.8 is the even torus; lower or higher makes it thinner on one side.',
+  'composer.fdSpread': 'How far the tori or the spiral range over latitude.',
+  'composer.fdTori': 'How many nested tori are drawn.',
+  'composer.fdTurns': 'How many times the spiral of circles winds around.',
+  'composer.fdMotion': 'How the figure moves. Flow runs the particles along their circles; Breathe swells the tori; Turn rotates in 4-D; Route plays a prepared path.',
+  'composer.fdFlowTime': 'Seconds for a particle to run once around its circle.',
+  'composer.fdBreatheDepth': 'How far the circles move in latitude as they breathe.',
+  'composer.fdBreatheTime': 'Seconds for one breath.',
+  'composer.fdTurnPlane': 'The 4-D plane the figure turns in: each one mixes one of the three view directions with the fourth.',
+  'composer.fdTurnTime': 'Seconds for one full turn.',
+  'composer.fdRoute': 'A prepared path through the figure’s settings, which returns to its start.',
+  'composer.fdRouteTime': 'Seconds for the whole route.',
   'composer.limitset': 'A limit set: apply a few maps over and over and keep only where the points pile up. A '
     + 'necklace of tangent circles, the Apollonian gasket, or dust between mirrored spheres — drawn as one stroke.',
   'composer.lsKind': 'Which limit set. Necklace has a shape you choose on the map; Gasket is the classic circle '

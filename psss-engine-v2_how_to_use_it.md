@@ -61,6 +61,7 @@ pipeline stage by stage, the mathematics, the algorithms — that is a separate 
     - [The curve controls](#the-curve-controls)
     - [The limit set controls](#the-limit-set-controls)
     - [The flame controls](#the-flame-controls)
+    - [The 4-D figure controls](#the-4-d-figure-controls)
     - [A wave slot, control by control](#a-wave-slot-control-by-control)
     - [The seven values on every axis](#the-seven-values-on-every-axis)
     - [The readout line](#the-readout-line)
@@ -91,6 +92,7 @@ pipeline stage by stage, the mathematics, the algorithms — that is a separate 
     - [Two things worth knowing](#two-things-worth-knowing)
 - [8. Recipes](#8-recipes)
   - [8.1 Change the film look and colour](#81-change-the-film-look-and-colour)
+  - [8.1a Make it a web](#81a-make-it-a-web)
   - [8.2 Make it liquid](#82-make-it-liquid)
   - [8.3 Let it burn](#83-let-it-burn)
   - [8.4 Let it freeze](#84-let-it-freeze)
@@ -668,7 +670,7 @@ doing anything on this preset.*
 | Group | What it is for | Sections inside it |
 |---|---|---|
 | **Figure** | the shape itself, before anything draws it | Framing & Timing · Curve Basis · Deformation · Attractor |
-| **Particles** | how each particle is drawn | Render Mode · Volume Render · Liquid Surface · Per-Particle · Splat Shear · Ribbon Rendering · Neon Lines · Electric Discharge |
+| **Particles** | how each particle is drawn | Render Mode · Volume Render · Liquid Surface · Per-Particle · Splat Shear · Ribbon Rendering · Neon Lines · Electric Discharge · Connections |
 | **Colour** | grading and palette — the photography | Film Look · Colour Palette |
 | **Image** | the warp applied to the finished frame | Translation Map |
 | **Fields** | forces and dyes that move the particles around | Cohesion · Liquid Field · Dye Field · Fluid Advection · Curl Noise · Physarum Network |
@@ -1164,12 +1166,12 @@ along the braided borders between basins.
 
 Seven sections deciding what a single particle looks like. **Render Mode comes first because it governs the other six**: two of them only exist under one mode, and the rest change meaning with it.
 
-![The Particles group open: Render Mode, Per-Particle, Splat Shear, Ribbon Rendering, Neon Lines and Electric Discharge](manual-images/lab-visual-fx-particles.png)
+![The Particles group open: Render Mode, Per-Particle, Splat Shear, Ribbon Rendering, Neon Lines, Electric Discharge and Connections](manual-images/lab-visual-fx-particles.png)
 
 *The **Particles** group, opened: **Render Mode** with Particle Size and Trail Decay, then
-**Per-Particle**, **Splat Shear**, **Ribbon Rendering**, **Neon Lines** and **Electric Discharge** — the
-whole group in one view, with the other four closed around it. **Neon Lines** and **Electric Discharge**
-show only their **Enable** box until it is ticked; **Ribbon Rendering** is switched off by its own *Mode* dropdown instead, which is why its
+**Per-Particle**, **Splat Shear**, **Ribbon Rendering**, **Neon Lines**, **Electric Discharge** and
+**Connections** — the whole group in one view, with the other four closed around it. **Neon Lines**,
+**Electric Discharge** and **Connections** show only their **Enable** box until it is ticked; **Ribbon Rendering** is switched off by its own *Mode* dropdown instead, which is why its
 **Width** row is still here. **Volume Render** and **Liquid Surface** are absent because this preset's
 mode is *Splat* — they are shown further down, each with the mode that creates it.*
 
@@ -1370,6 +1372,48 @@ Lines** off also turns **Electric Discharge** off.
 
 > **Worked examples:** `Quader Discharge` (the same figure as `Quader Star Eight`, where the effect was
 > first found as a Translation Map setting) and `Curve Weave Lightning` (Branching).
+
+##### Connections
+
+Faint lines between particles that are **close in space but lie on different parts of the figure** — a
+web spanning the figure's strands. Where two strands pass close, string-art membranes form between them;
+on a cloud, lacy webs. As the figure moves, links grow in where strands approach and dissolve where they
+part.
+
+![The Connections section open on Hopf Woven Net: Enable, Nodes, Reach, Reach Breath, Reach Rate, Skip Own Strand, Links per Node, Opacity, Falloff, Fade Time, Width, Colour and the live readout](manual-images/lab-visual-fx-connections.png)
+
+*The **Connections** section on `Hopf Woven Net`, with the readout of how many links the web has right now.*
+
+It is not Neon Lines and not Ribbon: **Neon Lines** join each particle to its own recent past, and
+**Ribbon** joins neighbours along the figure. Connections join *different* strands across space. It can be
+on together with either of them, and with Electric Discharge.
+
+The web is measured on the figure itself, before it is turned and put in perspective, so **turning the
+figure never changes the web** — only the figure's own motion does. A figure that stands still keeps the
+same web. The lines are drawn into the trail like the figure, so a long Trail Decay leaves streaks of a
+moving web, and every Translation Map warps it. The preview tiles do not draw it.
+
+| Control | Effect |
+|---|---|
+| **Enable** | Switches the web on. Off, nothing about the preset changes |
+| **Nodes** | How many particles act as nodes of the web (every n-th particle). More nodes give a denser web, and cost more |
+| **Reach** | The longest link, as a share of the figure's size. Short reach links only strands that pass close; long reach spans the figure |
+| **Reach Breath** | How far Reach swells and settles, so the web thickens and thins out. 0 keeps it steady |
+| **Reach Rate** | How long one swell of Reach takes, in seconds |
+| **Skip Own Strand** | Particles closer than this along the figure (a share of all particles) are never linked, so the web crosses between strands instead of retracing them |
+| **Links per Node** | The most links a node may have; the shortest are kept |
+| **Opacity** | How bright the lines are |
+| **Falloff** | How fast a line fades with its length: high keeps only the short links bright |
+| **Fade Time** | How long a link takes to grow in or dissolve, so links do not pop. 0 shows them at once |
+| **Width** | Line width in pixels |
+| **Colour** | *Particles* blends the two linked particles' colours along the line. *Palette by length* colours short links with one end of the Colour Palette and long links with the other (with no palette, it falls back to *Particles*). *Single colour* uses **Line Colour** |
+| **Line Colour** | The colour of every line, shown only under *Single colour* |
+
+> **With *Effects follow Speed* on**, Fade Time and Reach Rate run at the figure's Speed, and at Speed 0
+> the web holds still with the rest of the picture.
+>
+> **Worked examples:** `Torus Knot Net` (Reach Breath, *Palette by length*), and on the 4-D figure `Hopf Woven Net` and
+> `Hopf Linked Rings`.
 
 #### 6.2.4 Colour — the photography
 
@@ -2267,6 +2311,7 @@ The row at the very top chooses which **kind** of figure the preset draws:
 | **Self-similar curve** | One continuous stroke built by repeating a rule — a space-filling lattice, a coastline, a branching tree. |
 | **Limit set** | A Kleinian necklace, the Apollonian gasket or 3-D sphere dust — one continuous stroke through a fractal set. |
 | **Flame** | A fractal flame: glowing filaments from a few transforms and their variations. |
+| **4-D figure** | A figure in four dimensions — a Hopf fibration of linked circles — turned in 4-D and projected. |
 
 The rest of the tab changes with this choice, because the kinds have nothing in common to edit: a
 wave slot cannot affect a curve, a turn angle cannot affect a wave, and a flame's transforms belong to it alone.
@@ -2844,6 +2889,41 @@ line says a flame will be framed automatically. **All** and **None** tick or unt
 > `Data/examples` and `Data/Bench`) — the source of the artist flames in the Genome list; the test flames of
 > **JWildfire** (`thargor6/JWildfire`, `resources/flames`); flam3's own `test.flam3`; and many flame artists share
 > their parameters online. Any of the editors above saves the flame you are working on as a `.flame` file.
+
+#### The 4-D figure controls
+
+When the figure type is **4-D figure**, the wave slots are replaced by a single **4-D figure** section. The figure is a
+**Hopf fibration**: circles filling the sphere of four dimensions, every two of them linked exactly once. It is turned in
+four dimensions and projected into the view. Its orientation in four dimensions is **Visual FX → Deformation → 4D Spin**
+(on a 4-D figure, *4D Extent* and *4D Winding* are hidden: they invent a fourth direction for a 3-D figure, and this one
+has a real one).
+
+![The Composer on Hopf Torus Flow: Figure type 4-D figure, the Shape diagram of the projected torus of circles, and the 4-D figure section's Projection, Fibres, Fibre Count and Latitude rows](manual-images/lab-composer-fourd.png)
+
+*The Composer on `Hopf Torus Flow`: the Shape diagram shows the projected torus of linked circles from three sides.*
+
+| Control | Effect |
+|---|---|
+| **Projection** | *Stereographic* keeps circles circles (very large circles are drawn in towards the frame smoothly). *Perspective* shrinks what is far along the fourth direction |
+| **Fibres** | Which circles are drawn — *One torus*, *Nested tori*, *Spiral* or a few single *Rings* |
+| **Fibre Count** | How many circles (per torus for Nested tori; two to six Rings). The particles are shared out over them |
+| **Latitude** | Where the circles sit; about 0.8 is the even torus |
+| **Spread** | How far the tori or the spiral range in latitude (not shown for One torus) |
+| **Torus Count** | Nested tori: how many |
+| **Turns** | Spiral: how many times it winds |
+| **Motion** | *Off*, *Flow* (particles run along their circles), *Breathe* (the circles move in latitude), *Turn* (a steady turn in one 4-D plane), *Route* |
+| **Flow Time**, **Breathe**, **Breathe Time**, **Turn Plane**, **Turn Time** | Each shown for its motion |
+| **Route**, **Route Time** | A prepared path that returns to its start: *Unfolding tori* and *Spiral bloom* |
+
+Every motion follows **Speed**. The Particle Number control sets how many particles the figure has; it looks best when
+the count is a multiple of the fibre count.
+
+**Colour.** **Colour Palette → Map** offers *Fibre* (each circle its own colour) and *Fourth coordinate (w)* (how far
+along the fourth direction each particle lies, after the turn). **Per-Particle → Driven by** offers *Fourth coordinate
+(w)*.
+
+> **Worked examples:** `Hopf Torus Flow`, `Hopf Nested Turn`, `Hopf Spiral Breathing`, `Hopf Linked Rings` (four
+> linked rings in Perspective), `Hopf Unfolding Tori` (a route) and `Hopf Woven Net` (with Connections).
 
 #### A wave slot, control by control
 
@@ -3844,6 +3924,17 @@ photographed completely differently.*
 
 ---
 
+### 8.1a Make it a web
+
+1. Pick a figure whose strands pass close to each other — `Cylinder` is a good start.
+2. In **Visual FX → Particles → Connections**, tick **Enable**. A web of faint lines appears across the
+   strands.
+3. Move **Reach** up until the web spans the figure, and **Skip Own Strand** up if the lines only retrace
+   the strands instead of crossing between them.
+4. Raise **Falloff** to keep only the short links bright, or lower it for an even web.
+5. Set **Reach Breath** to about 0.25 to let the web swell and thin out, and pick **Colour → Palette by
+   length** to colour it by link length.
+
 ### 8.2 Make it liquid
 
 | Step | Tab | Section | Control | Set to |
@@ -4146,6 +4237,9 @@ changing the shape's family.
 line in another will disappoint as soon as it rotates.
 
 > **Spend most of your time here.** A good figure carries a mediocre grade. The reverse is not true.
+
+> **A figure that really is four-dimensional?** Pick **Figure type → 4-D figure** in the Composer (a Hopf fibration of
+> linked circles); 4D Spin then turns it in four dimensions — see *The 4-D figure controls* in §6.4.
 
 > **Another kind of figure?** A self-similar curve, a limit set or a flame is chosen with **Figure type** at the top
 > of the Composer; each has its own section in §6.4 saying what to set.

@@ -32,11 +32,13 @@
  * cyan for the size extreme, amber for the winding extreme, white for `now`. The ghost is retired.
  */
 
-import type { WaveConfig, LSystemConfig, LimitSetConfig, FlameConfig } from '../../core/interfaces.ts';
+import type { WaveConfig, LSystemConfig, LimitSetConfig, FlameConfig, FourDConfig } from '../../core/interfaces.ts';
 import { resolveLimitSet } from '../../generators/limitset/config.ts';
 import { createLimitSetRuntime, stepLimitSet } from '../../generators/limitset/figure.ts';
 import { resolveFlame } from '../../generators/flame/config.ts';
 import { createFlameRuntime, stepFlame } from '../../generators/flame/figure.ts';
+import { resolveFourD } from '../../generators/fourd/config.ts';
+import { createFourDRuntime, stepFourD } from '../../generators/fourd/figure.ts';
 // ⚠️⚠️ v8 `36.12` — these three are SAFE here and the reason is the rule this file's header states:
 // `composercheck` imports this module under bare Node, which strips types only. All three import
 // NOTHING at runtime and contain no `enum` and no constructor parameter property, so the chain stays
@@ -544,6 +546,21 @@ export function computeFlameScore(cfg: FlameConfig, plane: ScorePlane): ScoreRes
   const { pos, n } = iteratedPoints(`flame|${JSON.stringify(c)}`, () => {
     const rt = createFlameRuntime();
     return stepFlame(rt, c, 0, 1, ITERATED_SCORE_POINTS * 2).pos.slice();
+  });
+  return projectIterated(pos, n, plane, true);
+}
+
+/**
+ * Phase 49 (`49.4`) — a 4-D figure's Score: its AUTHORED pose (Motion off, no 4D Spin — the Score is the figure's own
+ * shape, the view's orientation is the Lab's), through the engine's own runtime — a closed form, so the drawing is
+ * reproducible.
+ * `computeScore` takes no `time`, and neither does this.
+ */
+export function computeFourDScore(cfg: FourDConfig, plane: ScorePlane): ScoreResult {
+  const c = { ...resolveFourD(cfg), motion: 'off' as const };
+  const { pos, n } = iteratedPoints(`fourd|${JSON.stringify(c)}`, () => {
+    const rt = createFourDRuntime();
+    return stepFourD(rt, c, 0, 0, ITERATED_SCORE_POINTS, [0, 0, 0]).pos.slice(0, ITERATED_SCORE_POINTS * 3);
   });
   return projectIterated(pos, n, plane, true);
 }

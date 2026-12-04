@@ -745,6 +745,10 @@ const ENUM_STATUS = {
   // belong in one body because inverting a DENSITY-sourced refraction reads as the same picture dimmed, whereas
   // inverting a LUMINANCE-sourced one pinches the bright core, which is the visible half of `21.6h`.
   'refraction.source:luminance':         { status: 'GATED' },
+  // Phase 49 — the 4-D figure's Fourth coordinate lost its only carrier when the owner finetuned `Hopf Linked Rings` onto
+  // Particle index (export `Hopf Linked Rings_20261204_105425.json`, owner-exports/2026-12-04/). A new carrier is an owner
+  // decision; the member stays offered on every 4-D figure.
+  'paletteMapping:wCoord':               { status: 'EXEMPT', reason: 'Phase 49: the only demo carrying it was finetuned by the owner onto Particle index (2026-12-04); a new carrier is an owner decision, and the mapping is offered on every 4-D figure.' },
 };
 /*
  * ⚠️ **SIX ROWS CAME OFF THIS LIST AT THE FIRST RUN TOO**, for the same reason as §C's four: `liquid.tintSource`

@@ -681,6 +681,13 @@ export const BUILT_IN_REELS: readonly Reel[] = [
       'Miracle Waterline',
       'Cylinder Fountain',
       'Flame Grand Julian Marbled',
+      'Torus Knot Net',
+      'Hopf Torus Flow',
+      'Hopf Nested Turn',
+      'Hopf Spiral Breathing',
+      'Hopf Linked Rings',
+      'Hopf Unfolding Tori',
+      'Hopf Woven Net',
       'Black Hole & Nebula',
       'Artist gone Mad',
       'Cosmic Maelstrom',
@@ -713,7 +720,7 @@ export const BUILT_IN_REELS: readonly Reel[] = [
   },
   {
     name: 'Materials',
-    // GENERATED (103) — "all presets using materials". Rule: `overlay.material.preset` is set and is not
+    // GENERATED (104) — "all presets using materials". Rule: `overlay.material.preset` is set and is not
     // `'None'` (invariant 18: a material's inactive state is the STRING `'None'`, not absence).
     presets: [
       "Anima Electrica",
@@ -819,6 +826,7 @@ export const BUILT_IN_REELS: readonly Reel[] = [
       "Mystery Curve 7",
       "Flame Coral Morph",
       "Flame Relief",
+      "Torus Knot Net",
     ],
     playMode: 'random',
     playSeconds: REEL_DEFAULT_SECONDS,

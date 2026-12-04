@@ -1,5 +1,5 @@
 import type { UnifiedPreset, SinMagicParams, MaterialConfig, LiquidSurfaceConfig, CohesionConfig, LiquidFieldConfig, DyeFieldConfig, OverlayState } from '../presets/types.ts';
-import { mixFlame, mixLimitSet } from './iterated-laws.ts';
+import { mixFlame, mixFourD, mixLimitSet } from './iterated-laws.ts';
 import type { ModulatedValue } from '../core/interfaces.ts';
 import type { CategoryLock } from './state.ts';
 import { deepCopy } from './state.ts';
@@ -260,6 +260,11 @@ export function interpolatePreset(
       if (fa !== undefined && fb !== undefined) result.generators.flame = mixFlame(fa, fb, t);
       else if (winner.generators.flame !== undefined) result.generators.flame = deepCopy(winner.generators.flame);
       else delete result.generators.flame;
+      // Phase 49 — the 4-D figure block, the same rule.
+      const da = a.generators.fourd, db = b.generators.fourd;
+      if (da !== undefined && db !== undefined) result.generators.fourd = mixFourD(da, db, t);
+      else if (winner.generators.fourd !== undefined) result.generators.fourd = deepCopy(winner.generators.fourd);
+      else delete result.generators.fourd;
     }
   } else {
     /*
@@ -295,6 +300,8 @@ export function interpolatePreset(
       else delete result.generators.limitset;
       if (snap.generators.flame !== undefined) result.generators.flame = deepCopy(snap.generators.flame);
       else delete result.generators.flame;
+      if (snap.generators.fourd !== undefined) result.generators.fourd = deepCopy(snap.generators.fourd);
+      else delete result.generators.fourd;
     }
   }
 
@@ -512,6 +519,15 @@ const SCALAR_IDENTITIES: Record<KeysWithLaw<'lerp' | 'geometric'>, number> = {
   speedFactor: 1.0,
   figureScale: 1.0,
   particleSize: 1.0,
+  // v8 Phase 50 — Connections: each identity IS `CONNECTIONS_DEFAULTS` (the `?? default` `connectionsOf` reads).
+  connectionsReach: 0.45,
+  connectionsReachDepth: 0,
+  connectionsReachRate: 30,
+  connectionsSkip: 2.5,
+  connectionsOpacity: 0.7,
+  connectionsFalloff: 2,
+  connectionsFade: 0.3,
+  connectionsWidth: 1,
   /*
    * v8 `26.4`. ⚠️ **ZERO, AND IT IS AN IDENTITY RATHER THAN A DEFAULT — the distinction this block exists
    * to make.** `paletteHueShift` is an additive angle in turns, so 0 is the value that is inert at every

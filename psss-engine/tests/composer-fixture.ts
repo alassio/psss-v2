@@ -53,6 +53,8 @@ export interface TestHook {
   fluidLevel: number;
   /** Phase 55 — "Effects follow Speed". */
   effectsFollowSpeed: boolean;
+  /** v8 Phase 50 — the links Connections drew last frame (0 while off). */
+  connectionsDrawn: number;
 }
 
 /** ⚠️ **The authoritative key list, exported so the spec asserts the CONTRACT rather than re-typing it.**
@@ -62,7 +64,7 @@ export const TEST_HOOK_KEYS: ReadonlyArray<keyof TestHook> = [
   'pos', 'elapsedTime', 'speedFactor', 'renderMode', 'material', 'filmLook',
   'bypassVisualFx', 'bypassMaterials', 'snapshotIsFrozen', 'presetName',
   'figureScale', 'symmetryFold', 'symmetryMirror', 'canvas', 'particleCount', 'lastFrameError',
-  'fluidLevel', 'effectsFollowSpeed',
+  'fluidLevel', 'effectsFollowSpeed', 'connectionsDrawn',
 ];
 
 /**

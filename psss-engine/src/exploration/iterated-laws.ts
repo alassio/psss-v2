@@ -15,11 +15,12 @@
  *   - **A flame blends by the cuburn law**, transform by transform; a transform only one deck has fades in by its
  *     chance (`lerpGenome`).
  */
-import type { FlameConfig, LimitSetConfig } from '../core/interfaces.ts';
+import type { FlameConfig, FourDConfig, LimitSetConfig } from '../core/interfaces.ts';
 import { resolveLimitSet } from '../generators/limitset/config.ts';
 import { muValid, liftMu } from '../generators/limitset/guard.ts';
 import { sphereRadiusLimit } from '../generators/limitset/groups.ts';
 import { resolveFlame } from '../generators/flame/config.ts';
+import { FOURD_RANGES, resolveFourD } from '../generators/fourd/config.ts';
 import { fromHandles, lerpGenome, toHandles } from '../generators/flame/genome.ts';
 
 const LS_CATEGORICAL = new Set(['kind', 'spheres', 'motion', 'route', 'depth']);
@@ -68,6 +69,41 @@ export function mixFlame(a: FlameConfig, b: FlameConfig, t: number): FlameConfig
     if (k !== 'transforms') return undefined;
     return lerpGenome({ transforms: ra.transforms }, { transforms: rb.transforms }, t).transforms;
   });
+}
+
+/**
+ * Phase 49 (`49.5`, `49.D27`) — **the 4-D figure block's laws.** The Mixer: projection, pattern, the turn plane, the motion,
+ * the route, the fibre count and the torus count SNAP at the halfway point (invariant 16 — they change the figure's
+ * structure); every other number blends linearly. Endpoints are the decks themselves (`mixercheck`).
+ */
+const FD_CATEGORICAL = new Set(['projection', 'motion', 'route', 'turnPlane']);
+const FD_HOPF_CATEGORICAL = new Set(['pattern', 'fibres', 'tori']);
+
+export function mixFourD(a: FourDConfig, b: FourDConfig, t: number): FourDConfig {
+  if (t <= 0) return structuredClone(a);
+  if (t >= 1) return structuredClone(b);
+  const ra = resolveFourD(a), rb = resolveFourD(b);
+  return blendKeys(a, b, ra, rb, t, FD_CATEGORICAL, (k) => {
+    if (k !== 'hopf' || a.hopf === undefined || b.hopf === undefined) return undefined;
+    return blendKeys(a.hopf, b.hopf, ra.hopf, rb.hopf, t, FD_HOPF_CATEGORICAL, () => undefined);
+  });
+}
+
+/**
+ * Phase 49 — the Randomiser's and Evolution's jitter: a VARIANT of the same 4-D figure. Latitude, spread and the motion
+ * times move within the ranges. Nothing categorical rolls, and only the keys the block already authors are written.
+ */
+export function jitterFourD(c: FourDConfig, sigma: number, gauss: () => number): void {
+  const r = resolveFourD(c);
+  const R = FOURD_RANGES;
+  const clamp = (v: number, rg: readonly [number, number]): number => Math.max(rg[0], Math.min(rg[1], v));
+  if (c.hopf !== undefined) {
+    if (c.hopf.latitude !== undefined) c.hopf.latitude = clamp(r.hopf.latitude + gauss() * sigma * 0.08, R.latitude);
+    if (c.hopf.spread !== undefined) c.hopf.spread = clamp(r.hopf.spread + gauss() * sigma * 0.1, R.spread);
+  }
+  for (const k of ['flowTime', 'breatheTime', 'turnTime', 'routeTime'] as const) {
+    if (c[k] !== undefined) c[k] = Math.max(4, r[k] * Math.exp(gauss() * sigma * 0.2));
+  }
 }
 
 /**

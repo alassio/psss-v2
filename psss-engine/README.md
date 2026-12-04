@@ -129,6 +129,16 @@ technical manual.
 | `config.ts` | A flame's defaults, ranges and clamps. | |
 | `figure.ts` | The flame at a given time: the chaos game as a stepped map, its motion and its framing. | |
 
+### `src/generators/fourd/` — 4-D figures
+
+| File | What it does | Read more |
+|---|---|---|
+| `rotate4.ts` | The 4-D rotation (a checked copy of the 4-D stage's), Perspective, and Stereographic with its pole guard. | §1.9 |
+| `hopf.ts` | The Hopf fibration: each fibre's circle and the four patterns of fibres. | §1.9 |
+| `routes.ts` | The prepared paths of the Hopf figure. | §1.9 |
+| `config.ts` | A 4-D figure's defaults, ranges and clamps. | |
+| `figure.ts` | The 4-D figure at a given time: its motion, the rotation and the projection. | §1.9 |
+
 ### `src/crystal/` — frozen crystals
 
 | File | What it does | Read more |
@@ -143,6 +153,8 @@ technical manual.
 |---|---|---|
 | `hdr-particle.ts` | The main particle pass into the HDR trail: the six render modes, particle size, depth and lighting cues, blending. | §5 |
 | `ribbon-renderer.ts` | Ribbons: the figure drawn as connected strips. | §5.6 |
+| `connections.ts` | Connections: which particles to link (model space, the skip rule, the cap), and how each link fades. | §5.6 |
+| `connection-renderer.ts` | Draws the Connections links as quads into the trail. | §5.6 |
 | `neon-line-renderer.ts` | Neon lines, built on the GPU from the particle trail. | §5.6 |
 | `trajectory-palette.ts` | The palette lookup shared by the ribbon and neon-line shaders. | §5.6 |
 | `liquid-reference.ts` | The density reference the liquid iso-surface's `Iso Level` is a multiple of, and its smoothing. | §5.5 |
@@ -316,6 +328,8 @@ and are run on their own. Each checker's header states what it guards and why.
 | `iteratedcheck.mjs` | The limit sets and flames: word order, the shape guard and its generated edge, the sphere limit, the gasket's flow, the flame's handles, variations, random-genome filter and blend, and an untouched preset unchanged. |
 | `fluidcheck.mjs` | Fluid Feedback's Drive × Focus: the neutral branch, the timebase, the level, the shader splice, the shared current left untouched, the bounded loop looks, the key list. |
 | `speedcheck.mjs` | Effects follow Speed: the re-timing laws, one owner of the step, off as a branch at every site, the registry, the freeze, the demo. |
+| `connectioncheck.mjs` | Connections, measured on real generator figures: the skip rule, the model-space reach, rotation invariance, the cap, the fade, the opacity law, off as a branch, the wiring. |
+| `fourdcheck.mjs` | The 4-D figure, measured: the Hopf linking, circles kept circles, the pole guard, the rotation copy, the routes, identity. |
 | `democheck.mjs` | *Browser.* Each demo preset shows the feature it exists for. |
 | `uicheck.mjs` | *Browser.* The Lab's tabs mount, group and gate correctly. |
 
@@ -357,6 +371,8 @@ plants defects to prove that the matching spec can fail.
 | `13-julia-map.spec.ts` | The Julia map and the escape-time rows of the Attractor section. |
 | `14-iterated-figures.spec.ts` | The Limit set and Flame sections of the Composer: the shape map, the guard's lift, the random genome, the Motion rows. |
 | `15-fluid-baseline.spec.ts` | On demand only: every live Fluid Feedback preset's canvas, hashed and reproduced bit for bit on one machine. |
+| `16-connections.spec.ts` | Connections in a real browser: Enable shows the rows, Line Colour only under Single colour, and the web lights the canvas. |
+| `17-fourd-figures.spec.ts` | The 4-D figure in a real browser: the Composer section, the pattern and motion rows, and Visual FX's 4-D rows. |
 | `composer-fixture.ts` | Shared selectors, labels and the test-hook types the specs use. |
 | `tsconfig.json` | The specs' compiler settings, for `npm run check:specs`. |
 

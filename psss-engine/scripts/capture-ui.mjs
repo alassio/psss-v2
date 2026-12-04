@@ -163,6 +163,8 @@ const EXTRA_SHOTS = [
    */
   { tab: 'visual-fx', file: 'lab-search', search: 'symme' },
   { tab: 'visual-fx', file: 'lab-visual-fx-particles', group: 'Particles' },
+  // Phase 50 — the Connections section, open on its first demo.
+  { tab: 'visual-fx', file: 'lab-visual-fx-connections', group: 'Particles', preset: 'Hopf Woven Net', scrollTo: 'Reach Breath' },
   { tab: 'visual-fx', file: 'lab-visual-fx-colour', group: 'Colour', options: ['Ethereal'] },
   /*
    * ⚠️ **THIS BLOCK USED TO NEED TWO SHOTS AND NOW NEEDS ONE, WHICH IS A MEASUREMENT THE REGROUPING
@@ -305,6 +307,8 @@ const EXTRA_SHOTS = [
   // Depth from Colour — the anchor, so the rows above it are what the frame holds).
   { tab: 'composer', file: 'lab-composer-limitset', preset: 'Necklace Loop', scrollTo: 'Loop Radius' },
   { tab: 'composer', file: 'lab-composer-flame', preset: 'Flame Grand Julian', scrollTo: 'Depth from Colour' },
+  // Phase 49 — the 4-D figure section (the Hopf fibration).
+  { tab: 'composer', file: 'lab-composer-fourd', preset: 'Hopf Torus Flow', scrollTo: 'Latitude' },
 
   /*
    * ---- Materials ----

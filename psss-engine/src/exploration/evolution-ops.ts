@@ -104,6 +104,9 @@ export function crossoverPresets(
     else delete result.generators.limitset;
     if (src.generators.flame !== undefined) result.generators.flame = deepCopy(src.generators.flame);
     else delete result.generators.flame;
+    // Phase 49 — and the 4-D figure block.
+    if (src.generators.fourd !== undefined) result.generators.fourd = deepCopy(src.generators.fourd);
+    else delete result.generators.fourd;
   }
 
   const maxWaves = Math.max(a.generators.waves.length, b.generators.waves.length);

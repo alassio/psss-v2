@@ -31,7 +31,9 @@
  * `CHANNEL_DRIVERS` (a plain array the picker is built from).** That one-way gap is documented at the
  * label record and is why both must be edited together.
  */
-export type ChannelDriver = 'index' | 'velocity' | 'depth' | 'colourPhase' | 'escape' | 'trap' | 'basin' | 'scale' | 'flameColour';
+export type ChannelDriver = 'index' | 'velocity' | 'depth' | 'colourPhase' | 'escape' | 'trap' | 'basin' | 'scale' | 'flameColour'
+  // Phase 49 (`49.D25`) — the fourth coordinate after rotation, of a 4-D figure.
+  | 'wCoord';
 
 export interface GeneratorState {
   positions: Float32Array;
@@ -107,6 +109,20 @@ export interface GeneratorState {
    * neutral value 1.
    */
   growth?: Float32Array;
+  /**
+   * v8 Phase 50 — **Connections' node snapshot, in MODEL space** (`50.D13`): node k is wave particle `k · connectionStride`,
+   * its position copied at the generator's last model-space point (after the fields and the folds, before scale, rotation
+   * and perspective — where `modelPos` is snapshotted for crystals). xyz interleaved; `[0, connectionNodeCount)` is valid.
+   * ⚠️ Published ONLY while Connections is enabled (`setConnectionNodes(n > 0)`), so with it off the fields are absent and
+   * nothing reads them. ⚠️ Never measure a link in `positions`: those are SCREEN coordinates.
+   */
+  connectionNodes?: Float32Array;
+  connectionNodeCount?: number;
+  connectionStride?: number;
+  /** The figure's model half-extent (`min(designW, designH) / 2`): Connections' Reach is a fraction of it. */
+  connectionHalfExtent?: number;
+  /** Does the particle index run round a closed loop? (the figure-type registry's `closed`, `50.D15`). */
+  connectionCyclic?: boolean;
   /**
    * Length of the trailing crystal block, i.e. `count - crystalCount` is the index of the first
    * crystal slot. Absent (or 0) means there are no crystals.
@@ -308,6 +324,8 @@ export interface GeneratorConfig {
   /** Phase 48 — the limit-set and flame blocks (dormant blocks are adopted too, the `36.2` rule). */
   limitset?: LimitSetConfig;
   flame?: FlameConfig;
+  /** Phase 49 — the 4-D figure block (dormant blocks are kept too). */
+  fourd?: FourDConfig;
   /** Wave phase advance per unit time. Default 0.05 when absent. */
   waveSpeed?: number;
   /** Rotation SPEED per axis, degrees/second — accumulated every frame. */
@@ -385,7 +403,7 @@ export interface WaveConfig {
  * ⚠️ `RENDER_MODE_LABELS`' lesson applies verbatim: a union buys type safety, **not enumeration
  * coverage.** `FIGURE_TYPE_BY_KEY` is the total `Record` that supplies the coverage.
  */
-export type FigureType = 'lissajous' | 'attractor' | 'lsystem' | 'limitset' | 'flame';
+export type FigureType = 'lissajous' | 'attractor' | 'lsystem' | 'limitset' | 'flame' | 'fourd';
 
 /**
  * Does the figure move on its own, with no modulation and no rotation?
@@ -450,6 +468,32 @@ export interface AxisWave {
  * the image of one seed point under one WORD of the group, the words in order, so the figure is one continuous stroke.
  * Clamped by `generators/limitset/config.ts` (the one owner of the ranges).
  */
+/**
+ * Phase 49 (`49.2`) — **a 4-D figure**: the Hopf fibration, rotated in 4-D and projected to 3-D inside the figure source
+ * (the quaternion Julia kind was removed, owner 2026-12-03). Clamped by `generators/fourd/config.ts`.
+ */
+export interface FourDConfig {
+  /** Stereographic keeps circles circles; Perspective is the 4-D operator's own divide. */
+  projection: 'stereographic' | 'perspective';
+  hopf: {
+    pattern: 'torus' | 'nested' | 'spiral' | 'rings';
+    fibres: number;
+    /** Radians, `η ∈ (0, π/2)`; 0.80 is about the Clifford torus. */
+    latitude: number;
+    spread: number;
+    tori: number;
+    turns: number;
+  };
+  motion: 'off' | 'flow' | 'breathe' | 'turn' | 'route';
+  flowTime: number;
+  breatheDepth: number;
+  breatheTime: number;
+  turnTime: number;
+  turnPlane: 'xw' | 'yw' | 'zw';
+  route: string;
+  routeTime: number;
+}
+
 export interface LimitSetConfig {
   kind: 'necklace' | 'gasket' | 'spheres';
   /** The Necklace's `μ` (Maskit slice), `[re, im]`; held above the slice's boundary by the guard. */

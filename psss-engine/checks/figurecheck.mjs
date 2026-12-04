@@ -250,6 +250,8 @@ console.log('\n=== C. v8 36.2 — non-destructive switching, and resolution of a
   // Phase 48 — the iterated-map blocks (a fixture that omits them reports them lost, which is not the defect).
   all.generators.limitset = { kind: 'necklace', mu: [0.3, 2.0], depth: 9 };
   all.generators.flame = { genome: 'spiralBloom', transforms: [] };
+  // Phase 49 — the 4-D figure block (the same reason: a fixture without it reports it lost).
+  all.generators.fourd = { kind: 'hopf', projection: 'stereographic' };
   const survived = JSON.parse(JSON.stringify(all));
   const lost = FIGURE_TYPES.map((e) => e.configKey).filter((k) => survived.generators[k] === undefined);
   chk('a preset carrying a block for EVERY registered type survives a round-trip with none lost',

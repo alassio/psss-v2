@@ -1,5 +1,6 @@
-import { jitterFlame, jitterLimitSet } from './iterated-laws.ts';
+import { jitterFlame, jitterFourD, jitterLimitSet } from './iterated-laws.ts';
 import { fluidFeedbackOf, mutableSliders, FLUID_FEEDBACK_SLIDERS } from '../post-processors/fluid-feedback.ts';
+import { connectionsOf, CONNECTIONS_RANGES } from '../renderers/connections.ts';
 import type { MaterialConfig, MaterialPresetName, UnifiedPreset } from '../presets/types.ts';
 // ⚠️ `RenderMode` lives in `core/interfaces.ts`, NOT in `presets/types.ts` which only re-declares it
 // locally — the mode is a RENDERER concept the preset format happens to persist.
@@ -461,6 +462,24 @@ function jitterRuled(value: number, key: KeysWithMutate<'continuous'>, sigma: nu
 }
 
 /**
+ * Phase 50 (`50.6`) — Connections' block owner: on a preset that has Connections ON, Reach, Opacity, Falloff and (where it
+ * already breathes) Reach Breath are nudged within `CONNECTIONS_RANGES` — the engine's own clamps. The switch, the colour
+ * choice, the node count and the cap are never touched, and a preset without Connections gains no key.
+ */
+function jitterConnections(preset: UnifiedPreset, sigma: number): void {
+  const ov = preset.overlay;
+  if (!ov || ov.connectionsEnabled !== true) return;
+  const c = connectionsOf(ov);
+  const R = CONNECTIONS_RANGES;
+  const nudge = (v: number, r: readonly [number, number]): number =>
+    Math.max(r[0], Math.min(r[1], v + gaussianRandom() * sigma * (r[1] - r[0])));
+  ov.connectionsReach = nudge(c.reach, R.reach);
+  ov.connectionsOpacity = nudge(c.opacity, R.opacity);
+  ov.connectionsFalloff = nudge(c.falloff, R.falloff);
+  if (c.reachDepth > 0) ov.connectionsReachDepth = nudge(c.reachDepth, R.reachDepth);
+}
+
+/**
  * Phase 54 (`54.D15`, `54.D7`) — Fluid Feedback's block owner. Nudges ONLY the sliders `mutableSliders()` lists for this
  * block — the pre-54 four only on a levelled layer (with the strength unpredictable they broke the look; levelled they are
  * safe), a new slider only where its picker makes it read — within `FLUID_FEEDBACK_SLIDERS`' bounds, which are the
@@ -514,6 +533,8 @@ function applyGaussianJitter(preset: UnifiedPreset, sigma: number, locks: Set<Ca
     }
     // Phase 48 (`48.7`) — the iterated-map blocks jitter as VARIANTS (nothing categorical rolls; `iterated-laws.ts`).
     if (preset.generators.limitset !== undefined) jitterLimitSet(preset.generators.limitset, sigma, gaussianRandom);
+    // Phase 49 — the 4-D figure block, the same way (`jitterFourD`).
+    if (preset.generators.fourd !== undefined) jitterFourD(preset.generators.fourd, sigma, gaussianRandom);
     if (preset.generators.flame !== undefined) jitterFlame(preset.generators.flame, sigma, gaussianRandom);
     preset.generators.particleCount = Math.max(10, Math.round(jitter(preset.generators.particleCount, 'generators.particleCount', sigma, stats)));
     for (let w = 0; w < preset.generators.waves.length; w++) {
@@ -664,6 +685,7 @@ function applyGaussianJitter(preset: UnifiedPreset, sigma: number, locks: Set<Ca
     // reads it (there is no `uStreaks`), so it is an inert preset field kept for the on-disk format. Wiring
     // it would add a call site that cannot move anything, which is the exact defect class `24.0` measured.
     jitterFluidFeedback(preset, sigma);
+    jitterConnections(preset, sigma);
     if (preset.overlay?.curlNoise) {
       preset.overlay.curlNoise.turbulence = Math.max(0, Math.min(1,
         jitter(preset.overlay.curlNoise.turbulence, 'overlay.curlNoise.turbulence', sigma, stats)

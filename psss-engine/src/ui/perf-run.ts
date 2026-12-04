@@ -34,6 +34,8 @@ export const PERF_RUN_PRESETS: readonly string[] = [
   'Julia Rabbit Travelling Colours', 'Julia Grand Tour',
   // Phase 48 — the iterated-map figures: a moving limit set (the sliced look-ahead build) and a flame on a route.
   'Necklace Loop', 'Flame Relief',
+  // Phase 50 — Connections (the pair scan and the link draw); Phase 49 — the 4-D figure (a Hopf fibration in motion).
+  'Torus Knot Net', 'Hopf Torus Flow',
 ];
 const SWITCH_WINDOW_MS = 3000;
 const SETTLE_MS = 10_000;

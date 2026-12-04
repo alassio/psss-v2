@@ -568,6 +568,10 @@ const AUTHORED_INDEX_PALETTES = {
   'Flame Grand Julian': 'Ocean',
   // Phase 54 — the Fluid Feedback demo built on it (`Flame Grand Julian Marbled`) inherits the parent's palette and mapping.
   'Flame Grand Julian Marbled': 'Ocean',
+  // Phase 49 — the owner's finetuned Hopf demos (owner-exports/2026-12-04/, exports of 10:31–10:54) author index palettes.
+  'Hopf Torus Flow': 'Prismatic',
+  'Hopf Nested Turn': 'Prismatic',
+  'Hopf Linked Rings': 'Cycle: Deep Blue',
   // the same, three more finetuned flames (owner-exports/2026-11-27/, exports of 14:59–15:10)
   'Flame Hextile Gate': 'Midnight',
   'Flame Hextile Gosper': 'Cycle: Solar',
@@ -1027,7 +1031,8 @@ chk('...and `PALETTE_MAPPING_OFF` is NEGATIVE, so it can match no shader branch'
  * distinctness is asserted over the six LUT mappings, and the field group is asserted to be exactly 6 and distinct
  * from all six — a field mapping resolving to 0..5 would silently draw a DIFFERENT mapping's colours.
  */
-const FIELD_MAPPINGS = ['escape', 'trapPoint', 'trapAxis', 'basin', 'branch', 'escapeAngle', 'word', 'scale', 'flameColour'];
+// Phase 49 — the 4-D figure's Fibre and Fourth coordinate are field mappings too (int 6).
+const FIELD_MAPPINGS = ['escape', 'trapPoint', 'trapAxis', 'basin', 'branch', 'escapeAngle', 'word', 'scale', 'flameColour', 'fibre', 'wCoord'];
 const LUT_MAPPINGS = MAPPINGS.filter((m) => m !== 'index' && !FIELD_MAPPINGS.includes(m));
 chk('...and the other six mappings each keep a DISTINCT non-negative int and pass their palette through',
   LUT_MAPPINGS.length === 6

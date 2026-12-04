@@ -112,7 +112,7 @@ import { sliderMul } from '../../../exploration/slider-mappings.ts';
 import { ROT_STEP, rotationToPos, posToRotation, fmtRotationRpm } from '../../../core/rotation-track.ts';
 import { TAB_TIPS, PRODUCTION_SYMBOL_TIPS } from '../tooltips.ts';
 import { makeCollapsible } from '../collapsible.ts';
-import { computeCurveScore, computeLimitSetScore, computeFlameScore } from '../score-canvas.ts';
+import { computeCurveScore, computeLimitSetScore, computeFlameScore, computeFourDScore } from '../score-canvas.ts';
 // Phase 48 (`48.6`) — the iterated-map bodies.
 import { MuMap } from '../mu-map.ts';
 import { LIMIT_SET_DEFAULTS, resolveLimitSet, depthRange } from '../../../generators/limitset/config.ts';
@@ -120,6 +120,9 @@ import { poseAt, wordCount } from '../../../generators/limitset/figure.ts';
 import { liftMu } from '../../../generators/limitset/guard.ts';
 import { sphereRadiusLimit } from '../../../generators/limitset/groups.ts';
 import { MU_ROUTES } from '../../../generators/limitset/routes.ts';
+import { FOURD_DEFAULTS, FOURD_RANGES, resolveFourD } from '../../../generators/fourd/config.ts';
+import { fibreTotal } from '../../../generators/fourd/hopf.ts';
+import { FOURD_ROUTES } from '../../../generators/fourd/routes.ts';
 import { defaultFlame, resolveFlame, FLAME_MAX_TRANSFORMS, FLAME_MIN_TRANSFORMS, FLAME_MAX_REFILL } from '../../../generators/flame/config.ts';
 import { PREPARED_GENOMES, DESIGNED_GENOMES, ARTIST_PREPARED, GENOME_BY_KEY, GENOME_ROUTES, type PreparedGenome } from '../../../generators/flame/prepared.ts';
 import { gradientPalette } from '../../../presets/palettes.ts';
@@ -158,7 +161,7 @@ import {
   PRODUCTION_LIMITS, PRODUCTION_SYMBOLS, PRODUCTION_WEIGHT, type TextEdit,
 } from '../../../generators/lsystem/productions.ts';
 import type {
-  FigureType, LSystemConfig, LimitSetConfig, FlameConfig, FlameTransformConfig, FlameVariationName,
+  FigureType, LSystemConfig, LimitSetConfig, FlameConfig, FlameTransformConfig, FlameVariationName, FourDConfig,
   ModulatedValue, CustomCurveGenerator, CustomCurveStep, CustomProductions,
 } from '../../../core/interfaces.ts';
 /** v8 Phase 44 (`44.D5`) — the plants with BOTH editors, the only ones offered `Edit as`. */
@@ -1058,7 +1061,7 @@ export class ComposerTab implements TabModule {
   private bodyStale(): boolean {
     if (this.liveFigureType() !== this.builtType) return true;
     // Phase 48 — an iterated figure's rows depend on its kind / motion / transform count.
-    if (this.builtType === 'limitset' || this.builtType === 'flame') return this.iteratedBodyKey() !== this.builtRule;
+    if (this.builtType === 'limitset' || this.builtType === 'flame' || this.builtType === 'fourd') return this.iteratedBodyKey() !== this.builtRule;
     return this.builtType === 'lsystem' && curveBodyKey(this.liveLSystem()) !== this.builtRule;
   }
   /** v8 `39.C3` — whether the generator editor shows its Lift column (a view choice, never stored). */
@@ -1137,6 +1140,9 @@ export class ComposerTab implements TabModule {
     } else if (this.liveFigureType() === 'flame') {
       desc.textContent = 'The figure itself — a fractal flame drawn by a few transforms, which everything '
         + 'else in the Lab decorates. Hover any header or control for what it does.';
+    } else if (this.liveFigureType() === 'fourd') {
+      desc.textContent = 'The figure itself — a figure in four dimensions, turned in 4-D and projected into the view, '
+        + 'which everything else in the Lab decorates. Hover any header or control for what it does.';
     } else {
       desc.textContent = 'The figure itself — the three stacked sine waves every preset is built from, which '
         + 'everything else in the Lab decorates. Hover any header or control for what it does.';
@@ -1274,6 +1280,7 @@ export class ComposerTab implements TabModule {
     if (this.builtType === 'lsystem') el.appendChild(this.buildLSystemSection());
     else if (this.builtType === 'limitset') el.appendChild(this.buildLimitSetSection());
     else if (this.builtType === 'flame') el.appendChild(this.buildFlameSection());
+    else if (this.builtType === 'fourd') el.appendChild(this.buildFourDSection());
     else for (let w = 0; w < MAX_WAVES; w++) el.appendChild(this.buildSlotSection(w));
 
     // ⚠️ **NO FOOTER: THE `Figure-wide` SECTION WAS DELETED WITH ITS ONE ROW (owner, 2026-09-10).** The slot
@@ -1798,6 +1805,7 @@ export class ComposerTab implements TabModule {
       // Phase 48 — no ghost on the iterated-map Scores either (`computeLimitSetScore` / `computeFlameScore`).
       : this.liveFigureType() === 'limitset' ? [['now', 'the limit set']]
       : this.liveFigureType() === 'flame' ? [['now', 'the flame']]
+      : this.liveFigureType() === 'fourd' ? [['now', 'the 4-D figure, projected']]
       : [['now', 'now'], ['size', 'size extreme (Pulse)'], ['winding', 'winding extreme (Wobble)']];
     for (const [cls, text] of keys) {
       const key = document.createElement('span');
@@ -3925,6 +3933,15 @@ export class ComposerTab implements TabModule {
      * left the panes holding the previous preset's drawing.
      */
     // Phase 48 (`48.6`) — the iterated-map types draw their own Score and return before the wave path, the curve's rule.
+    // Phase 49 — and the 4-D figure, the same way.
+    if (this.liveFigureType() === 'fourd') {
+      const fd = this.liveFourD();
+      for (const pane of this.panes) {
+        if (pane.slot !== null) continue;
+        drawScore(pane.canvas, computeFourDScore(fd, pane.plane));
+      }
+      return;
+    }
     if (this.liveFigureType() === 'limitset' || this.liveFigureType() === 'flame') {
       const ls = this.liveFigureType() === 'limitset' ? this.liveLimitSet() : null;
       const fl = ls === null ? this.liveFlame() : null;
@@ -4187,6 +4204,7 @@ export class ComposerTab implements TabModule {
       const hasDormant = !!p && ((live !== 'lsystem' && p.generators.lsystem !== undefined)
         || (live !== 'limitset' && p.generators.limitset !== undefined)
         || (live !== 'flame' && p.generators.flame !== undefined)
+        || (live !== 'fourd' && p.generators.fourd !== undefined)
         || (!waveLive && p.generators.waves.some((w) => w.axes.some(
           (a) => a.am.base !== 0 || a.fm.base !== 0))));
       this.dormantNoticeEl.style.display = hasDormant ? '' : 'none';
@@ -4221,6 +4239,11 @@ export class ComposerTab implements TabModule {
     if (next === 'flame' && p.generators.flame === undefined) {
       p.generators.flame = defaultFlame();
       this.controls.setFlame(p.generators.flame);
+    }
+    // Phase 49 — and for the 4-D figure.
+    if (next === 'fourd' && p.generators.fourd === undefined) {
+      p.generators.fourd = structuredClone(FOURD_DEFAULTS);
+      this.controls.setFourD(p.generators.fourd);
     }
     p.generators.type = next;
     this.controls.setFigureType(next);
@@ -4292,6 +4315,10 @@ export class ComposerTab implements TabModule {
       const c = resolveLimitSet(this.liveLimitSet()).cfg;
       return `${c.kind}|${c.motion}`;
     }
+    if (t === 'fourd') {
+      const c = resolveFourD(this.liveFourD());
+      return `${c.projection}|${c.hopf.pattern}|${c.motion}`;
+    }
     if (t === 'flame') {
       const c = resolveFlame(this.liveFlame());
       return `${c.motion}|${c.transforms.length}|${c.genome}|${c.transforms.map((t) => (t.variations ? t.variations.length : -1)).join(',')}|${c.camera ? 'cam' : ''}`;
@@ -4354,6 +4381,7 @@ export class ComposerTab implements TabModule {
       const c = resolveFlame(this.liveFlame());
       el.textContent = `${c.transforms.length} transforms · ${fmtN(n)} particles · no stroke order, so Point or Splat modes suit it`;
     }
+    this.syncFourDReadout();
     if (this.muNoteEl) this.muNoteEl.style.display = this.muLifted ? '' : 'none';
     const ls = this.liveFigureType() === 'limitset' ? resolveLimitSet(this.liveLimitSet()).cfg : null;
     if (this.muRouteNoteEl) this.muRouteNoteEl.style.display = ls !== null && ls.motion === 'route' ? '' : 'none';
@@ -4373,6 +4401,136 @@ export class ComposerTab implements TabModule {
     const lift = liftMu([re, im]);
     this.muLifted = lift.lifted;
     this.commitLimitSet({ ...this.liveLimitSet(), mu: [lift.mu[0], lift.mu[1]] });
+  }
+
+  // ════════════════════════════════════════════════════════════════════════════════════════════════════════════
+  // Phase 49 (`49.4`) — THE 4-D FIGURE BODY: a Hopf fibration, in place of the wave slots (the quaternion kind was removed,
+  // owner 2026-12-03). ⚠️ Built like the limit-set body: numeric rows are `framingRow()`s (the `sync()` registration), selects
+  // carry `sl-dropdown`, and a structural edit (projection, pattern, motion) re-renders through `iteratedBodyKey()`.
+  // ════════════════════════════════════════════════════════════════════════════════════════════════════════════
+
+  private liveFourD(): FourDConfig {
+    return this.controls.getFourD() ?? structuredClone(FOURD_DEFAULTS);
+  }
+
+  private commitFourD(next: FourDConfig): void {
+    const p = this.state?.workingPreset;
+    if (!p) return;
+    p.generators.fourd = next;
+    this.controls.setFourD(next);
+    this.sync();
+  }
+
+  /** Patch the resolved config (so a commit never writes a value the engine would not run). */
+  private patchFourD(patch: (c: FourDConfig) => void): void {
+    const c = structuredClone(resolveFourD(this.liveFourD()));
+    patch(c);
+    this.commitFourD(c);
+  }
+
+  private syncFourDReadout(): void {
+    const el = this.iteratedReadoutEl;
+    if (!el || this.liveFigureType() !== 'fourd') return;
+    const c = resolveFourD(this.liveFourD());
+    const n = this.controls.getParticleCount();
+    const fmtN = (v: number): string => v.toLocaleString('en-US').replace(/,/g, ' ');
+    const F = fibreTotal(c.hopf);
+    el.textContent = `${F} fibres · ${fmtN(Math.floor(n / Math.max(1, F)))} particles each · every two circles are linked once`;
+  }
+
+  private buildFourDSection(): HTMLElement {
+    const sec = document.createElement('div');
+    sec.className = 'sl-section';
+    const title = document.createElement('div');
+    title.className = 'sl-section-title';
+    title.textContent = '4-D figure';
+    title.title = TAB_TIPS['composer.fourd']!;
+    sec.appendChild(title);
+    const cfg = resolveFourD(this.liveFourD());
+    const L = (): FourDConfig => resolveFourD(this.liveFourD());
+
+    sec.appendChild(this.iterSelectRow('Projection', TAB_TIPS['composer.fdProjection']!,
+      [['stereographic', 'Stereographic'], ['perspective', 'Perspective']], cfg.projection,
+      (v) => this.patchFourD((x) => { x.projection = v as FourDConfig['projection']; })).row);
+
+    const R = FOURD_RANGES;
+    sec.appendChild(this.iterSelectRow('Fibres', TAB_TIPS['composer.fdPattern']!,
+      [['torus', 'One torus'], ['nested', 'Nested tori'], ['spiral', 'Spiral'], ['rings', 'Rings']], cfg.hopf.pattern,
+      (v) => this.patchFourD((x) => {
+        x.hopf.pattern = v as FourDConfig['hopf']['pattern'];
+        if (v === 'rings') x.hopf.fibres = Math.min(6, Math.max(2, x.hopf.fibres > 6 ? 4 : x.hopf.fibres));
+      })).row);
+    const rings = cfg.hopf.pattern === 'rings';
+    sec.appendChild(this.framingRow('Fibre Count', TAB_TIPS['composer.fdFibres']!, {
+      min: rings ? R.rings[0] : R.fibres[0], max: rings ? R.rings[1] : R.fibres[1], step: 1,
+      get: () => L().hopf.fibres, set: (v) => this.patchFourD((x) => { x.hopf.fibres = Math.round(v); }),
+      fmt: (v) => String(Math.round(v)),
+    }));
+    sec.appendChild(this.framingRow('Latitude', TAB_TIPS['composer.fdLatitude']!, {
+      min: R.latitude[0], max: R.latitude[1], step: 0.005,
+      get: () => L().hopf.latitude, set: (v) => this.patchFourD((x) => { x.hopf.latitude = v; }), fmt: (v) => v.toFixed(2),
+    }));
+    if (cfg.hopf.pattern !== 'torus') {
+      sec.appendChild(this.framingRow('Spread', TAB_TIPS['composer.fdSpread']!, {
+        min: R.spread[0], max: R.spread[1], step: 0.005,
+        get: () => L().hopf.spread, set: (v) => this.patchFourD((x) => { x.hopf.spread = v; }), fmt: (v) => v.toFixed(2),
+      }));
+    }
+    if (cfg.hopf.pattern === 'nested') {
+      sec.appendChild(this.framingRow('Torus Count', TAB_TIPS['composer.fdTori']!, {
+        min: R.tori[0], max: R.tori[1], step: 1,
+        get: () => L().hopf.tori, set: (v) => this.patchFourD((x) => { x.hopf.tori = Math.round(v); }), fmt: (v) => String(Math.round(v)),
+      }));
+    }
+    if (cfg.hopf.pattern === 'spiral') {
+      sec.appendChild(this.framingRow('Turns', TAB_TIPS['composer.fdTurns']!, {
+        min: R.turns[0], max: R.turns[1], step: 0.0625,
+        get: () => L().hopf.turns, set: (v) => this.patchFourD((x) => { x.hopf.turns = v; }), fmt: (v) => v.toFixed(2),
+      }));
+    }
+    const readout = document.createElement('p');
+    readout.className = 'sl-row-note';
+    sec.appendChild(readout);
+    this.iteratedReadoutEl = readout;
+
+    sec.appendChild(this.subTitleEl('Motion'));
+    sec.appendChild(this.iterSelectRow('Motion', TAB_TIPS['composer.fdMotion']!,
+      [['off', 'Off'], ['flow', 'Flow'], ['breathe', 'Breathe'], ['turn', 'Turn'], ['route', 'Route']], cfg.motion,
+      (v) => this.patchFourD((x) => { x.motion = v as FourDConfig['motion']; })).row);
+    const time = (label: string, tip: string, lo: number, hi: number, get: () => number, set: (x: FourDConfig, v: number) => void): void => {
+      sec.appendChild(this.framingRow(label, tip, {
+        ...ComposerTab.logTime(lo, hi), get, set: (v) => this.patchFourD((x) => set(x, v)),
+      }));
+    };
+    if (cfg.motion === 'flow') time('Flow Time', TAB_TIPS['composer.fdFlowTime']!, 4, 600, () => L().flowTime, (x, v) => { x.flowTime = v; });
+    if (cfg.motion === 'breathe') {
+      sec.appendChild(this.framingRow('Breathe', TAB_TIPS['composer.fdBreatheDepth']!, {
+        min: R.breatheDepth[0], max: R.breatheDepth[1], step: 0.005,
+        get: () => L().breatheDepth, set: (v) => this.patchFourD((x) => { x.breatheDepth = v; }), fmt: (v) => `±${v.toFixed(2)}`,
+      }));
+      time('Breathe Time', TAB_TIPS['composer.fdBreatheTime']!, 4, 600, () => L().breatheTime, (x, v) => { x.breatheTime = v; });
+    }
+    if (cfg.motion === 'turn') {
+      sec.appendChild(this.iterSelectRow('Turn Plane', TAB_TIPS['composer.fdTurnPlane']!,
+        [['xw', 'X-W'], ['yw', 'Y-W'], ['zw', 'Z-W']], cfg.turnPlane,
+        (v) => this.patchFourD((x) => { x.turnPlane = v as FourDConfig['turnPlane']; })).row);
+      time('Turn Time', TAB_TIPS['composer.fdTurnTime']!, 4, 600, () => L().turnTime, (x, v) => { x.turnTime = v; });
+    }
+    if (cfg.motion === 'route') {
+      sec.appendChild(this.iterSelectRow('Route', TAB_TIPS['composer.fdRoute']!,
+        FOURD_ROUTES.map((r) => [r.key, r.label] as const), cfg.route,
+        (v) => this.patchFourD((x) => { x.route = v; })).row);
+      time('Route Time', TAB_TIPS['composer.fdRouteTime']!, 10, 900, () => L().routeTime, (x, v) => { x.routeTime = v; });
+    }
+    return sec;
+  }
+
+  /** A sub-heading inside a figure body. */
+  private subTitleEl(text: string): HTMLElement {
+    const h = document.createElement('div');
+    h.className = 'sl-vfx-sub-title';
+    h.textContent = text;
+    return h;
   }
 
   private buildLimitSetSection(): HTMLElement {

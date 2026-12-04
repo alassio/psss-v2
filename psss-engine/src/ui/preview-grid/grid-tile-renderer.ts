@@ -1244,6 +1244,8 @@ export class GridTileRenderer {
         // Phase 48 (`48.8`) — the iterated-map blocks too: a limit set or flame not forwarded draws as WAVES in its tile.
         ...(preset.generators.limitset !== undefined ? { limitset: tileLimitSet(preset.generators.limitset) } : {}),
         ...(preset.generators.flame !== undefined ? { flame: preset.generators.flame } : {}),
+        // Phase 49 (`49.6`) — the 4-D figure block too, at the tile's particle count (fewer particles per fibre).
+        ...(preset.generators.fourd !== undefined ? { fourd: preset.generators.fourd } : {}),
         particleCount: Math.min(MAX_TILE_PARTICLES, Math.max(10, Math.round(preset.generators.particleCount / divisor))),
         waves: preset.generators.waves ?? [],
         waveSpeed: preset.generators.waveSpeed ?? 0.05,

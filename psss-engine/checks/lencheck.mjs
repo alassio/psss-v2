@@ -276,5 +276,22 @@ chk('the sampler unit is assigned every render and activeTexture is restored to 
     'a scan that cannot see the defect it guards passes vacuously');
 }
 
+// v8 Phase 50 — Connections' instance buffer (`connection-renderer.ts`). ⚠️ Pointed at the NEW path explicitly: a path this
+// checker is not pointed at reads exactly like a path with no defect. The upload must be the drawn count's floats, and the
+// draw that count — the same invariant as every per-instance buffer above.
+{
+  console.log('\n=== Connections: the instance upload is sized to the drawn link count ===');
+  const conn = readFileSync(SRC + 'renderers/connection-renderer.ts', 'utf8');
+  const uploadsOf = (src) => [...src.matchAll(/bufferData\(gl\.ARRAY_BUFFER, (.+?), gl\.(?:DYNAMIC|STATIC|STREAM)_DRAW\)/g)].map((m) => m[1].trim());
+  const uploads = uploadsOf(conn);
+  const draws = [...conn.matchAll(/drawArraysInstanced\(gl\.TRIANGLE_STRIP, 0, 4, ([^)]+)\)/g)].map((m) => m[1].trim());
+  chk('the ONE Connections instance upload is `inst.subarray(0, k * FLOATS)`', uploads.length === 1 && uploads[0] === 'inst.subarray(0, k * FLOATS)', uploads.join(' | '));
+  chk('...and the ONE draw is of `k` instances, the same count', draws.length === 1 && draws[0] === 'k', draws.join(' | '));
+  chk('...with an 11-float stride matching the four attributes (4 + 3 + 3 + 1)', /const FLOATS = 11;/.test(conn)
+    && /vertexAttribPointer\(3, 1, gl\.FLOAT, false, stride, 40\)/.test(conn));
+  const sU = uploadsOf(conn.replace('inst.subarray(0, k * FLOATS)', 'inst.subarray(0, (k - 1) * FLOATS)'));
+  chk('CALIBRATION: an upload one link short is caught', !(sU.length === 1 && sU[0] === 'inst.subarray(0, k * FLOATS)'));
+}
+
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

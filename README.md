@@ -1,8 +1,8 @@
 # PSSS V2 — new generation Particle Systems Screen Saver
 
-<!-- LATEST-RELEASE:BEGIN — generated from release-notes/v1.27.0.md; edit that file, never this block -->
-> **🆕 Latest release: [v1.27.0](https://github.com/alassio/psss-v2/releases/tag/v1.27.0)** — **New since v1.25.0: Fluid Feedback you can steer — what pushes the picture, where it flows, and how strong it is — and a switch that makes the whole picture slow down or speed up with Speed.** Fluid Feedback can now be levelled to the same strength on every figure, pushed by gravity, a fountain or a drain as well as by the figure's own wake, and limited to where the figure is still, bright, near, of one colour, or inside a shape. Its streams can change colour as they travel. **Effects follow Speed** makes the trail, the warps, Fluid Feedback, the dye field and the echoes run at the figure's Speed, so a slower Speed shows the same picture unfolding slower. Eleven new presets show the new looks.
-> [What's new, and the downloads →](https://github.com/alassio/psss-v2/releases/tag/v1.27.0)
+<!-- LATEST-RELEASE:BEGIN — generated from release-notes/v1.29.0.md; edit that file, never this block -->
+> **🆕 Latest release: [v1.29.0](https://github.com/alassio/psss-v2/releases/tag/v1.29.0)** — **New since v1.27.0: webs of light between the strands of a figure, and a figure that lives in four dimensions.** **Connections** draws faint lines between particles that are close in space but lie on different parts of the figure, so a web spans its strands and grows and dissolves as the figure moves. The new figure type **4-D figure** is a Hopf fibration: circles filling the sphere of four dimensions, every two of them linked once, turned in four dimensions and projected into the view. Seven new presets show both.
+> [What's new, and the downloads →](https://github.com/alassio/psss-v2/releases/tag/v1.29.0)
 <!-- LATEST-RELEASE:END -->
 
 [![A live frame from the PSSS V2 engine — click to run it in your browser](manual-images/hero.png)](https://alassio.github.io/psss-v2/)

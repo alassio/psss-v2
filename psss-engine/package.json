@@ -1,7 +1,7 @@
 {
   "name": "psss-engine",
   "private": true,
-  "version": "1.27.0",
+  "version": "1.29.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -32,7 +32,7 @@
     "check:demos": "node checks/democheck.mjs",
     "check:search": "node checks/searchcheck.mjs",
     "check:ui": "node checks/uicheck.mjs",
-    "verify": "tsc --noEmit && npm run check:gl && npm run check:dead && npm run check:aesthetic && npm run check:field && npm run check:shape && npm run check:track && npm run check:name && npm run check:tip && npm run check:composer && npm run check:reel && npm run check:coverage && npm run check:palette && npm run check:facet && npm run check:figure && npm run check:mixer && npm run check:slider && npm run check:splat && npm run check:deform && npm run check:search && npm run check:discharge && npm run check:symmetry && npm run check:strand && npm run check:julia && npm run check:iterated && npm run check:fluid && npm run check:speed && npm run check:map",
+    "verify": "tsc --noEmit && npm run check:gl && npm run check:dead && npm run check:aesthetic && npm run check:field && npm run check:shape && npm run check:track && npm run check:name && npm run check:tip && npm run check:composer && npm run check:reel && npm run check:coverage && npm run check:palette && npm run check:facet && npm run check:figure && npm run check:mixer && npm run check:slider && npm run check:splat && npm run check:deform && npm run check:search && npm run check:discharge && npm run check:symmetry && npm run check:strand && npm run check:julia && npm run check:iterated && npm run check:fluid && npm run check:speed && npm run check:connection && npm run check:fourd && npm run check:map",
     "check:specs": "tsc --noEmit -p tests/tsconfig.json",
     "verify:browser": "playwright test",
     "verify:browser:chunks": "node scripts/browser-suite.mjs",
@@ -44,7 +44,9 @@
     "check:fluid": "node checks/fluidcheck.mjs",
     "check:speed": "node checks/speedcheck.mjs",
     "check:julia": "node checks/juliacheck.mjs",
-    "check:map": "node checks/mapcheck.mjs"
+    "check:map": "node checks/mapcheck.mjs",
+    "check:connection": "node checks/connectioncheck.mjs",
+    "check:fourd": "node checks/fourdcheck.mjs"
   },
   "engines": {
     "node": ">=22.18"

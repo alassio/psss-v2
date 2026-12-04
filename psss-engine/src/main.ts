@@ -19,6 +19,8 @@ import { HDRParticleRenderer } from './renderers/hdr-particle.ts';
 import { RibbonRenderer, type RibbonMode } from './renderers/ribbon-renderer.ts';
 import { NeonLineRenderer } from './renderers/neon-line-renderer.ts';
 import { ElectricDischarge, DISCHARGE_DEFAULTS } from './post-processors/electric-discharge.ts';
+import { ConnectionWeb, connectionsOf, connectionsExport, type ConnectionsConfig } from './renderers/connections.ts';
+import { ConnectionRenderer } from './renderers/connection-renderer.ts';
 import { SYM3D_DEFAULTS, type Sym3dConfig } from './core/symmetry-groups.ts';
 import { TranslationMapProcessor, type TransMapConfig } from './post-processors/trans-map.ts';
 import { TransMapForceField } from './post-processors/trans-map-force.ts';
@@ -927,6 +929,22 @@ async function init() {
     branching: ov?.dischargeBranching ?? DISCHARGE_DEFAULTS.branching,
   });
   let discharge: DischargeState = readDischarge(undefined);
+  /*
+   * v8 Phase 50 — **Connections**: links between the strands of a figure (`renderers/connections.ts` chooses them in MODEL
+   * space, `connection-renderer.ts` draws them into the trail). ⚠️ ONE reader of the preset (`connectionsOf`) for both
+   * apply paths, and `connections` is the one owner of the live values. With `enabled` false nothing is snapshotted,
+   * computed, uploaded or drawn (`50.D11`): the generator's node target is 0 and the draw is skipped.
+   * ⚠️ NOT coupled to Neon Lines or Electric Discharge (both may be on with it, or neither).
+   */
+  let connections: ConnectionsConfig = connectionsOf(undefined);
+  const connectionWeb = new ConnectionWeb();
+  const connectionRenderer = new ConnectionRenderer();
+  connectionRenderer.init(gl);
+  connectionRenderer.resize(canvas.width, canvas.height);
+  /** The breathing clock (`50.D26`): real seconds, or the animation's when *Effects follow Speed* is on. */
+  let connectionTime = 0;
+  /** The nodes the last frame linked — the panel's readout (0 while off or not drawn). */
+  let connectionNodesNow = 0;
   /*
    * ⚠️⚠️ **ELECTRIC DISCHARGE IS COUPLED TO NEON LINES (owner 2026-11-05).** The effect tears the GLOW already on
    * screen into filaments, and only the neon lines supply one: on a crisp point or ribbon figure it can only thin and
@@ -3497,6 +3515,8 @@ async function init() {
     // The Phase 8a debug driver used to nucleate here, between update() and getState(), which
     // published every freeze one frame late — a visible flicker. Nothing to do from here now.
     perfHud?.begin('figure');
+    // v8 Phase 50 — the generator snapshots Connections' nodes only while it is on (`50.D11`).
+    generator.setConnectionNodes(connections.enabled ? connections.nodes : 0);
     generator.update(dt * speedFactor);
     perfHud?.end('figure');
 
@@ -4094,6 +4114,35 @@ async function init() {
       perfHud?.end('particles');
     }
 
+    /*
+     * v8 Phase 50 (`50.D3`, `50.D21`, `50.D26`) — **Connections, drawn INTO THE TRAIL** after the figure, so the decay
+     * pass streaks a moving web and the Translation Map warps it like Neon Lines. Inside the Phase 55 freeze region: at
+     * Speed 0 with *Effects follow Speed* on nothing is drawn. Fade Time and Reach Rate run on `fxStep`'s clock (real
+     * seconds when the switch is off, the animation's when it is on) — the step's ONE owner, never `speedFactor` here.
+     * Hidden with the figure when the dye hides it (`50.D21`). Independent of `linesEnabled` (both may be on).
+     */
+    if (connections.enabled && state.connectionNodes && !dyeHidesFigure()) {
+      perfHud?.begin('connections');
+      const dtConn = dt * 0.001 * (fxStep ?? 1);
+      connectionTime += dtConn;
+      const links = connectionWeb.update({
+        nodes: state.connectionNodes,
+        nodeCount: state.connectionNodeCount ?? 0,
+        stride: state.connectionStride ?? 1,
+        waveCount: state.waveCount ?? state.count,
+        halfExtent: state.connectionHalfExtent ?? 1,
+        cyclic: state.connectionCyclic === true,
+      }, connections, dtConn, connectionTime);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, particleFbo());
+      gl.viewport(0, 0, canvas.width, canvas.height);
+      connectionRenderer.render(state, links, connections.colour, connections.rgb, connections.width);
+      connectionNodesNow = state.connectionNodeCount ?? 0;
+      perfHud?.end('connections');
+    } else {
+      connectionRenderer.drawn = 0;
+      connectionNodesNow = 0;
+    }
+
     // Physarum trail overlay — updateTrail was already called inside generator.update()
     // at the same model-space UVs used for sensing, so deposit and sensing share one coordinate space.
     // ⚠️ `particleFbo()`, not `fboState.fboB`: the overlay is part of the particle draw and must follow it
@@ -4266,10 +4315,12 @@ async function init() {
     );
     livePaletteSelection = sel;
     renderer.setFilmLook({ palette: sel.shaderPalette, paletteMapping: sel.shaderMappingInt });
-    for (const tr of [ribbonRenderer, neonLineRenderer]) {
+    for (const tr of [ribbonRenderer, neonLineRenderer, connectionRenderer]) {
       tr.setPalette(sel.shaderPalette);
       tr.setPaletteMapping(sel.mapping);
     }
+    // v8 Phase 50 — *Palette by length* samples the RESOLVED palette by name (the selection, never a source).
+    connectionRenderer.setLengthPalette(sel.name);
     generator.setIndexPalette(sel.indexPalette);
     // Phase 47 — the generator fills the field channel the resolved mapping samples (escape / trap / basin / branch).
     generator.setFieldMapping(sel.mapping);
@@ -4285,7 +4336,7 @@ async function init() {
      * shows a seam rather than a wrong colour — see `TrajectoryPalette.setHueShift`.
      */
     renderer.setPaletteHueShift(overlayPaletteHueShift);
-    for (const tr of [ribbonRenderer, neonLineRenderer]) tr.setHueShift(overlayPaletteHueShift);
+    for (const tr of [ribbonRenderer, neonLineRenderer, connectionRenderer]) tr.setHueShift(overlayPaletteHueShift);
     generator.setIndexHueShift(overlayPaletteHueShift);
   }
 
@@ -5614,6 +5665,9 @@ async function init() {
     discharge = readDischarge(ov);
     coupleDischargeToLines();
     electricDischarge.reset();
+    // v8 Phase 50 — a new preset's web grows in from nothing, never from the last one's links.
+    connections = connectionsOf(ov);
+    connectionWeb.reset();
 
     // Attractor: preset.fractal (handled above) takes priority; overlay attractor is additive
     if (!preset.fractal) {
@@ -5874,6 +5928,20 @@ async function init() {
     },
     getLineWidth: () => neonLineWidth,
     setLineWidth: (w) => { neonLineWidth = w; neonLineRenderer.setLineWidth(w); },
+    // v8 Phase 50 — Connections, read and patched as one record; the patch goes through the resolver's clamps.
+    getConnections: () => ({ ...connections, rgb: [...connections.rgb] as [number, number, number] }),
+    setConnections: (patch) => {
+      const wasOn = connections.enabled;
+      const next = { ...connections, ...patch };
+      connections = connectionsOf({
+        connectionsEnabled: next.enabled, connectionsNodes: next.nodes, connectionsReach: next.reach,
+        connectionsReachDepth: next.reachDepth, connectionsReachRate: next.reachRate, connectionsSkip: next.skip,
+        connectionsMaxLinks: next.maxLinks, connectionsOpacity: next.opacity, connectionsFalloff: next.falloff,
+        connectionsFade: next.fade, connectionsWidth: next.width, connectionsColour: next.colour, connectionsRGB: next.rgb,
+      });
+      if (!wasOn && connections.enabled) connectionWeb.reset();
+    },
+    getConnectionStats: () => ({ links: connectionRenderer.drawn, nodes: connectionNodesNow }),
     getFilmLook: () => currentFilmLook,
     // ⚠️ 21.4g — `adoptLookPalette()` is what makes "choosing a look chooses its palette" true, and it
     // belongs HERE rather than in `applyFilmLook` because this setter is only ever reached from a user
@@ -6409,6 +6477,13 @@ async function init() {
       if (preset) { if (copy === null) delete preset.generators.flame; else preset.generators.flame = copy; }
       generator.setFlame(copy);
     },
+    // Phase 49 — the 4-D figure block, the same pattern (`delete` for absence).
+    getFourD: () => (preset?.generators.fourd !== undefined ? structuredClone(preset.generators.fourd) : null),
+    setFourD: (config) => {
+      const copy = config === null ? null : structuredClone(config);
+      if (preset) { if (copy === null) delete preset.generators.fourd; else preset.generators.fourd = copy; }
+      generator.setFourD(copy);
+    },
     getLimitSetWordCount: () => generator.getLimitSetWordCount(),
     getLimitSetMu: () => generator.getLimitSetMu(),
     figureFieldAvailable: (ch) => generator.figureFieldAvailable(ch),
@@ -6742,6 +6817,9 @@ async function init() {
             dischargeCrackle: discharge.crackle,
             dischargeBranching: discharge.branching,
           } : {}),
+        // v8 Phase 50 — VALUE-GATED per key (`connectionsExport`): a preset that never used Connections exports exactly
+        // the bytes it always did.
+        ...connectionsExport(connections),
         filmLook: currentFilmLook,
         /*
          * v8 Step 21.4c — the palette override, **VALUE-GATED on `!== undefined`.**
@@ -7397,6 +7475,8 @@ async function init() {
       discharge = readDischarge(ov);
       coupleDischargeToLines();
       electricDischarge.reset();
+      connections = connectionsOf(ov);
+      connectionWeb.reset();
       // Film look
       const filmName = ov?.filmLook ?? 'Legacy';
       if (filmName === CUSTOMIZE_FILM_LOOK && ov?.customFilmLookParams) {
@@ -7636,6 +7716,7 @@ async function init() {
       elapsedTime,
       speedFactor,
       effectsFollowSpeed: currentEffectsFollowSpeed,
+      connectionsDrawn: connectionRenderer.drawn,
 
       // --- resolved presentation, AFTER `resolveModeAgainstMaterial` ---
       renderMode: currentRenderMode,
@@ -8220,6 +8301,7 @@ async function init() {
       renderer.resize(w, h);
       ribbonRenderer.resize(w, h);
       neonLineRenderer.resize(w, h);
+      connectionRenderer.resize(w, h);
       destroyFBOs(gl, fboState);
       fboState = createPingPongFBOs(gl, w, h);
       destroyPostFBO(gl, postFBO);
@@ -8960,6 +9042,8 @@ function initGenerator(generator: LissajousGenerator, preset: UnifiedPreset | un
       // Phase 48 — the same for the iterated-map blocks.
       ...(preset?.generators.limitset !== undefined ? { limitset: preset.generators.limitset } : {}),
       ...(preset?.generators.flame !== undefined ? { flame: preset.generators.flame } : {}),
+      // Phase 49 — and the 4-D figure block.
+      ...(preset?.generators.fourd !== undefined ? { fourd: preset.generators.fourd } : {}),
       waves: preset?.generators.waves ?? [],
       waveSpeed: preset?.generators.waveSpeed ?? 0.05,
       rotation: preset?.generators.rotation ?? [0, 0, 0],

@@ -397,6 +397,14 @@ const UNCONDITIONAL_LEAVES = {
   'overlay.dischargeCrackle': 0.875, 'overlay.dischargeBranching': 0,
   // v8 Phase 42 — the 3-D Symmetry offset: inert at its identity while the snapped group is off (overlay-rules.ts).
   'overlay.sym3dRadius': 0,
+  /*
+   * v8 Phase 50 — Connections' eight amounts, admitted AT `CONNECTIONS_DEFAULTS`. The GATED shape again: the snapped
+   * switch `connectionsEnabled` is not on the list, so an endpoint over a deck without Connections carries it absent,
+   * read as off, and no amount is read (the generator snapshots nothing, the draw is skipped).
+   */
+  'overlay.connectionsReach': 0.45, 'overlay.connectionsReachDepth': 0, 'overlay.connectionsReachRate': 30,
+  'overlay.connectionsSkip': 2.5, 'overlay.connectionsOpacity': 0.7, 'overlay.connectionsFalloff': 2,
+  'overlay.connectionsFade': 0.3, 'overlay.connectionsWidth': 1,
 };
 chk('every UNCONDITIONAL_LEAVES path belongs to a key on UNCONDITIONAL_KEYS',
   Object.keys(UNCONDITIONAL_LEAVES).every((p) => UNCONDITIONAL_KEYS.includes(p.split('.')[1])),

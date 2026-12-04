@@ -42,10 +42,16 @@ export interface FigureTypeEntry {
   /** One line, shown beside the dropdown so the choice explains itself (`36.11`). */
   readonly description: string;
   /** Which `generators` block holds this type's parameters (`36.2`). */
-  readonly configKey: 'waves' | 'attractor' | 'lsystem' | 'limitset' | 'flame';
+  readonly configKey: 'waves' | 'attractor' | 'lsystem' | 'limitset' | 'flame' | 'fourd';
   /** Offered in the picker? ⚠️ `'attractor'` is reserved and NOT selectable — see below. */
   readonly selectable: boolean;
   readonly motion: FigureMotion;
+  /**
+   * v8 Phase 50 (`50.D15`) — does the particle index run round a CLOSED loop? Connections' *Skip Own Strand* measures
+   * the gap along the figure cyclically on a closed figure (its seam is not a gap) and linearly on an open one (a
+   * curve's, a limit set's or a flame's two ends are genuinely apart). Read from here, never guessed at the call site.
+   */
+  readonly closed: boolean;
 }
 
 /**
@@ -62,6 +68,7 @@ export const FIGURE_TYPES: readonly FigureTypeEntry[] = [
     configKey: 'waves',
     selectable: true,
     motion: 'intrinsic',
+    closed: true,
   },
   {
     key: 'lsystem',
@@ -70,6 +77,7 @@ export const FIGURE_TYPES: readonly FigureTypeEntry[] = [
     configKey: 'lsystem',
     selectable: true,
     motion: 'static',
+    closed: false,
   },
   // Phase 48 (`48.D1`) — the iterated-map figures. A limit set is still unless its Motion moves it; a flame's chaos game
   // keeps stepping, so it is intrinsically in motion.
@@ -80,6 +88,7 @@ export const FIGURE_TYPES: readonly FigureTypeEntry[] = [
     configKey: 'limitset',
     selectable: true,
     motion: 'static',
+    closed: false,
   },
   {
     key: 'flame',
@@ -88,6 +97,18 @@ export const FIGURE_TYPES: readonly FigureTypeEntry[] = [
     configKey: 'flame',
     selectable: true,
     motion: 'intrinsic',
+    closed: false,
+  },
+  // Phase 49 (`49.D1`) — the 4-D figures: a Hopf fibration (closed great circles — but the index runs over MANY circles, so
+  // the strand is not one closed loop: `closed` is false). It moves intrinsically. (The quaternion kind was removed, owner 2026-12-03.)
+  {
+    key: 'fourd',
+    label: '4-D figure',
+    description: 'A figure in four dimensions — a Hopf fibration of linked circles — turned in 4-D and projected.',
+    configKey: 'fourd',
+    selectable: true,
+    motion: 'intrinsic',
+    closed: false,
   },
   {
     /*
@@ -109,6 +130,7 @@ export const FIGURE_TYPES: readonly FigureTypeEntry[] = [
     configKey: 'attractor',
     selectable: false,
     motion: 'intrinsic',
+    closed: false,
   },
 ];
 

@@ -119,7 +119,7 @@ export type BooleanFacetKey =
   // 2. POPULATIONS
   | 'pop:sparks' | 'pop:crystals' | 'pop:buoyancy'
   // 3. PARTICLES & TRAILS
-  | 'particles:neonLines' | 'particles:electricDischarge' | 'particles:symmetryFold' | 'particles:symmetry3d'
+  | 'particles:neonLines' | 'particles:electricDischarge' | 'particles:connections' | 'particles:symmetryFold' | 'particles:symmetry3d'
   // v8 Phase 30 — ONE key for all three model-space deformation operators (30.D18).
   | 'particles:deformed'
   // 4. MOTION & FIELDS
@@ -141,7 +141,9 @@ export type BooleanFacetKey =
   // Phase 47 (`47.8`) — an escape-time figure that moves (a Julia constant in motion, or Newton's roots).
   | 'figure:fractalMotion'
   // Phase 48 (`48.7`) — the iterated-map figure types.
-  | 'figure:limitset' | 'figure:flame';
+  | 'figure:limitset' | 'figure:flame'
+  // Phase 49 (`49.5`) — the 4-D figure type.
+  | 'figure:fourd';
 
 /** The invented BAND keys (`22.D12`'s ⚙ marks) — closed unions, because their boundaries are authored here. */
 export type TrailDecayBand = 'crisp' | 'medium' | 'long' | 'veryLong';
@@ -618,6 +620,9 @@ const PARTICLES_GROUP: FacetGroup = {
     bool('particles:electricDischarge', 'Electric Discharge',
       'Presets with crackling, forking filaments of light around the figure. Reads `dischargeEnabled`.',
       (r) => r.ov.dischargeEnabled === true),
+    bool('particles:connections', 'Connections',
+      'Presets with a web of faint lines spanning the strands of the figure. Reads `connectionsEnabled`.',
+      (r) => r.ov.connectionsEnabled === true),
     {
       kind: 'enum', id: 'trailDecay', label: 'Trail Decay',
       tip: 'How long the trail persists, as four bands over the decay factor. The band boundaries come from the library\'s own measured distribution.',
@@ -858,6 +863,11 @@ const FIGURE_GROUP: FacetGroup = {
       'Presets whose figure is a fractal flame — filaments from a few transforms and their variations. Reads the '
       + 'resolved figure type.',
       (r) => r.figureType === 'flame'),
+    // Phase 49 (`49.5`) — the 4-D figures; the resolved type.
+    bool('figure:fourd', '4-D figure',
+      'Presets whose figure lives in four dimensions — a Hopf fibration of linked circles — '
+      + 'turned in 4-D and projected. Reads the resolved figure type.',
+      (r) => r.figureType === 'fourd'),
     // v8 Phase 41 (`41.S7`) — the growing curves: every plant demo and the two non-plant growth demos.
     bool('figure:grows', 'Grows',
       'Self-similar curves that GROW on screen — plants growing from the trunk outwards, other curves unfolding level '

@@ -76,6 +76,7 @@ substantially the original mathematics. The full account is
     - [1.7.1 Motion](#171-motion)
     - [1.7.2 Two channels of its own](#172-two-channels-of-its-own)
   - [1.8 Fractal flames](#18-fractal-flames)
+  - [1.9 4-D figures](#19-4-d-figures)
     - [1.8.1 The transform](#181-the-transform)
     - [1.8.2 Every particle has a fixed address](#182-every-particle-has-a-fixed-address)
     - [1.8.3 Motion](#183-motion)
@@ -110,6 +111,7 @@ substantially the original mathematics. The full account is
   - [5.5 Liquid: the iso-surface](#55-liquid-the-iso-surface)
   - [5.6 Ribbons and neon lines](#56-ribbons-and-neon-lines)
   - [5.6a Electric Discharge](#56a-electric-discharge)
+  - [5.6b Connections](#56b-connections)
   - [5.7 Depth and lighting cues](#57-depth-and-lighting-cues)
   - [5.8 Blending](#58-blending)
 - [6. Stage 6 — The Trail: Motion Blur as Feedback](#6-stage-6--the-trail-motion-blur-as-feedback)
@@ -1940,6 +1942,33 @@ because an unchanged flame's tight framing is its artist's choice.
 Trail Decay 0.97, no Translation Map, Figure Scale 1, a slow turn about Z (2° per second), the flame's gradient mapped by Flame colour
 (Prismatic when it has none), and Refill at 1.2 per second.
 
+### 1.9 4-D figures
+
+A figure that lives in **four dimensions** and is turned there and projected into the view: the **Hopf fibration**. The
+unit sphere of four dimensions is filled by great circles, the *fibres*; the fibre over the base point with latitude `η`
+and longitude `φ` is `(sin η · e^{i(s+φ)}, cos η · e^{is})`, `s ∈ [0, 2π)`. **Any two fibres are linked exactly once.**
+Four patterns choose which fibres are drawn: *One torus* (*Fibre Count* fibres at one latitude — 0.80 is about the even,
+Clifford torus), *Nested tori* (*Torus Count* tori over *Latitude ± Spread/2*), *Spiral* (base points along a spiral
+winding *Turns* times) and *Rings* (two to six single fibres). The particles are shared out over the fibres in fibre
+order, so each fibre is a stroke. Latitude and Spread are in radians. The figure is a closed form, computed every frame.
+
+**Orientation and motion.** The figure's 4-D orientation is Visual FX → *4D Spin*; the rotation runs inside the figure
+source, X-W then Y-W then Z-W (the order matters: 4-D rotations do not commute), exactly as the 4-D operator does. The
+operator's synthetic fourth coordinate is **not** used for a 4-D figure — it has a real one — so *4D Extent* and *4D
+Winding* do not apply to it. Motions advance with the figure's clock, so they follow Speed: *Flow* runs the particles
+along their circles, *Breathe* moves the latitude, *Turn* adds a steady turn in one 4-D plane, and *Route* plays one of
+two prepared paths, each closing on itself.
+
+**Projections.** *Stereographic* projects from the pole `w = 1`, `(x, y, z) / (1 − w)`: circles stay circles. A circle
+through the pole would project to a line through infinity, so distances are compressed smoothly, `r′ = R · tanh(r / R)`
+with `R` three figure half-extents — continuous while the figure turns, and never non-finite. *Perspective* is the 4-D
+operator's own divide. Model-space operators, 3-D Symmetry and the camera act on the projected figure unchanged.
+
+**Colour.** *Fibre* gives each fibre its own place on the palette, in fibre order. *Fourth coordinate (w)* maps each
+particle's fourth coordinate after the rotation, `(w + 1)/2` (exact on the sphere). A per-particle driver, *Fourth
+coordinate*, drives size, opacity or lightness. These reach the point and splat passes; ribbons and neon lines colour by
+depth.
+
 ## 2. Stage 2 — Field Systems That Move Particles
 
 Six field systems can push particles around after stage 1 has placed them. They are mathematically
@@ -2669,6 +2698,47 @@ filaments. The result **replaces** the image.
   engine enforces both directions in one place, `coupleDischargeToLines()` in `main.ts`, called after
   every write of the lines flag: enabling the discharge enables the lines (ending ribbons), and lines off ⇒
   discharge off, including when a preset or a Mixer blend arrives with the discharge on and no lines.
+
+### 5.6b Connections
+
+Faint lines between particles that are close in 3-D but lie on **different parts of the figure** — a web
+spanning its strands. Neon Lines join each particle to its own past and Ribbon joins neighbours along the
+figure; Connections join different strands across space, and may be on together with either.
+
+- **Nodes.** Every n-th wave particle is a node, `n = ⌈count / Nodes⌉`, so the node set is the same
+  particles from frame to frame (a spatial resampling would change the nodes every frame and the web would
+  flicker). Sparks, the liquid pool and crystals are never nodes.
+- ⚠️⚠️ **Distances are measured in MODEL space.** The generator copies the nodes' positions at its last
+  model-space point — after the fields and the folds, before scale, rotation and perspective, where the
+  crystal snapshot is taken. A rotation therefore never changes a link; only the figure's own motion does.
+  Measuring on screen would make the web flicker as the figure turns, because turning changes which
+  particles *look* close.
+- **The skip rule.** A pair closer than *Skip Own Strand* along the figure (an index gap, as a share of
+  the particle count) is never linked, so the web crosses between strands instead of retracing them. The
+  gap is **cyclic** on a closed figure (a wave figure — its seam is not a gap) and **linear** on an open one
+  (a self-similar curve, a limit set, a flame), read from the figure-type registry.
+- **The selection.** Every pair within the reach (a fraction of the figure's model half-extent, breathing
+  by `Reach Breath · sin(2π t / Reach Rate)`) is measured once; each node keeps its *Links per Node*
+  shortest admissible neighbours, and those proposals are accepted shortest first (a counting sort over
+  4 096 length bins) while both ends still have room. So no node exceeds the cap and the kept links are the
+  shortest, to 1/4 096 of the reach. The scan is exhaustive, so its cost grows with the square of *Nodes* —
+  the reason *Nodes* stops at 512.
+- **The opacity** of a link is `Opacity · (1 − d/reach)^Falloff · fade`.
+- **The fade.** Each link's fade state lives in a fixed-size open-addressing table keyed by the node pair,
+  rebuilt into a second table every frame: a present link's fade rises by `dt / Fade Time`, an absent one's
+  falls by the same step from its last weight and is dropped at 0. Nothing is allocated per frame; a full
+  table drops the link still fading out rather than growing.
+- **Drawing.** One instanced quad per link (Chrome on Windows ignores line widths above 1), from the two
+  endpoints' screen positions, premultiplied and added **into the trail**, after the figure and before the
+  physarum overlay — so the decay streaks a moving web and the Translation Map warps it. Width is constant
+  on screen; depth cues do not reach it. Hidden with the figure when the dye hides it.
+- **Colour.** *Particles* resolves both endpoints through the same palette lookup Ribbon and Neon Lines use,
+  blended along the line; *Palette by length* samples the resolved palette's gradient at `d / reach` (no
+  palette ⇒ *Particles*); *Single colour* is one RGB.
+- **Time.** Fade Time and Reach Rate run in real seconds, or at the figure's Speed with *Effects follow
+  Speed* on; at Speed 0 with the switch on nothing is drawn into the trail, so the web holds still.
+- ⚠️ **Off is a branch**: nothing is snapshotted, computed, uploaded or drawn. A preset change starts the web
+  from nothing. The preview grid does not draw it, and *Apply Visual FX* off drops it.
 
 ### 5.7 Depth and lighting cues
 
@@ -5087,6 +5157,25 @@ also takes `'onset'`, written as the word alone, and `paletteMapping` takes `'es
 Mixer at the halfway point, like every attractor key — except `paletteTravelRate`, which blends exactly to its two
 endpoints — and like the layout they belong to Visual FX, so `Apply Visual FX` off drops them.
 
+#### The 4-D figure block
+
+`generators.fourd` holds a 4-D figure: `projection` (`'stereographic'` · `'perspective'`), `hopf` (`pattern`, `fibres`,
+`latitude`, `spread`, `tori`, `turns`) and the motion fields
+(`motion`, `flowTime`, `breatheDepth`, `breatheTime`, `turnTime`, `turnPlane`, `route`, `routeTime`). Every field is read
+back clamped to its range, and a word the resolver does not know falls back to its default. Like the other figure blocks
+it is kept when the figure type is switched away from it. In the Mixer the projection, pattern, the turn plane, the
+motion, the route, the fibre count and the torus count snap at the halfway point; every other number blends. The palette mappings `fibre` and `wCoord` and the driver `wCoord` are new values of their keys.
+
+#### The Connections keys
+
+`connectionsEnabled` (`false`), `connectionsNodes` (320), `connectionsReach` (0.45), `connectionsReachDepth`
+(0), `connectionsReachRate` (30 s), `connectionsSkip` (2.5 %), `connectionsMaxLinks` (6), `connectionsOpacity`
+(0.7), `connectionsFalloff` (2), `connectionsFade` (0.3 s), `connectionsWidth` (1 px), `connectionsColour`
+(`'particles'` · `'palette'` · `'single'`) and `connectionsRGB` (`[0.55, 0.8, 1]`) are thirteen flat keys, each
+written **only when it differs from its default**, and read back clamped to its range. In the Mixer the switch,
+the colour choice, the node count, the cap and the colour snap at the halfway point; the eight amounts blend
+exactly to their endpoints. They belong to Visual FX.
+
 ### 10.6 Absence is meaningful
 
 A key missing from an export means one of four distinct things, and reading the wrong one is how a
@@ -5857,6 +5946,10 @@ fix.
 | **Copy Stretch** | a branching rule (Plant) | **Absent** on every other rule. | Pick Plant. |
 | **Smoothness** | a value above 0 | At exactly 0 the stroke is drawn precisely as the rule produces it, with no spline evaluated at all. That is the intended identity, not a failure. | Raise it. The visible range is the lower half; the top is measurably flat. |
 | **The trail**, **ribbons**, **neon lines** | at least one modulated curve parameter, or a non-zero Rotation | A completely static curve gives the trail nothing to accumulate and the trajectory renderers nothing to join, so all three go quiet while appearing to be on. | Give one row a non-zero **Depth** and **Rate**. Every shipped curve preset does. |
+| **Palette `Fibre`** | a Hopf figure | **Not offered** on any other figure | Pick a Hopf figure |
+| **4D Extent**, **4D Winding** | a figure that is not a 4-D figure | **Hidden** on a 4-D figure, with the reason — its fourth direction is real; 4D Spin still turns it | — |
+| **Connections** | *Enable*, and strands that pass within *Reach* of each other farther apart along the figure than *Skip Own Strand* | **No lines at all** on a figure whose strands never come close, or only lines retracing the strands when Skip is very low | Raise **Reach**, or raise **Skip Own Strand** |
+| **Connections**, on a still figure | the figure's own motion | **The web never changes** — turning the figure does not change it, by design | Give the figure motion (a modulated wave, Speed) |
 | **Ribbon Mode: Streaks** | particles with real velocity | **The figure disappears** and is replaced by a sparse field of isolated dots. A ribbon mode draws instead of the points, and this one draws along each particle's motion — on a slowly-turning curve there is almost no motion to draw along. Measured mean brightness 0.19 of 255. | Use **Hybrid**, which does not read velocity, or raise **Rotation** until the figure is genuinely moving. |
 | **Curl Noise**, on this figure type | nothing — it works, and that is the problem | **The figure drifts out of its own frame and scatters.** Curl pushes each particle along a flowing field and nothing pulls it back, so a shape whose whole identity is its exact geometry comes apart. Measured: the lit centre of the picture wanders halfway to the canvas edge and never settles, against a tenth of that with curl off on the same preset. | Use **Fluid Advection** instead — it has a return force, so the figure drifts and recovers. No Turbulence setting makes Curl Noise safe here. |
 

@@ -1,5 +1,5 @@
 import type { Generator, GeneratorState, GeneratorConfig, CanvasSize,  AttractorParams, WaveConfig,
-  ChannelDriver, FigureType, LSystemConfig, LimitSetConfig, FlameConfig } from '../core/interfaces.ts';
+  ChannelDriver, FigureType, LSystemConfig, LimitSetConfig, FlameConfig, FourDConfig } from '../core/interfaces.ts';
 import {
   LSYSTEM_RULE_BY_KEY, LSYSTEM_DEFAULT_RULE, DESCEND_MIN, DESCEND_MAX, type RuleKey, type LSystemRule,
 } from './lsystem/rules.ts';
@@ -8,6 +8,8 @@ import { growthProgress, effectiveSeed, GROWTH_DEFAULTS, TAPER_FLOOR } from './l
 import { generatorFlagsFor, type LSYSTEM_GENERATORS } from './lsystem/generator.ts';
 import { resolveCustomRule, customHasBranches, CUSTOM_RANGES, type ResolvedCurveRule } from './lsystem/custom.ts';
 import { LSYSTEM_DESIGN_FRACTION } from './lsystem/curve.ts';
+import { nodeStride, nodeCount } from '../renderers/connections.ts';
+import { FIGURE_TYPE_BY_KEY } from './figure-types.ts';
 import { resolveSym3d, stemToZ, type Sym3dConfig, type Sym3dOperator } from '../core/symmetry-groups.ts';
 import {
   createAttractorState, initAttractorState, iterateAttractor, type AttractorState, type AttractorTierOpts,
@@ -19,6 +21,8 @@ import { resolveLimitSet } from './limitset/config.ts';
 import { createLimitSetRuntime, stepLimitSet, wordCount, poseAt as limitSetPoseAt } from './limitset/figure.ts';
 import { resolveFlame } from './flame/config.ts';
 import { createFlameRuntime, stepFlame } from './flame/figure.ts';
+import { createFourDRuntime, stepFourD } from './fourd/figure.ts';
+import { resolveFourD } from './fourd/config.ts';
 import type { PaletteMapping } from '../renderers/film-looks.ts';
 import {
   AttractorStrand, STRAND_CAPABLE, STRAND_SPAN_MIN, STRAND_SPAN_MAX, STRAND_SPAN_DEFAULT,
@@ -275,10 +279,12 @@ export function juliaSettingsExport(s: JuliaFrameSettings): Partial<OverlayState
 }
 
 /** Phase 47 (`47.6`) — the palette mappings that sample `GeneratorState.fields`, and which channel each reads. */
-export const FIELD_MAPPING_CHANNEL: Partial<Record<PaletteMapping, 'escape' | 'trap' | 'basin' | 'branch' | 'angle' | 'word' | 'scale' | 'flameColour'>> = {
+export const FIELD_MAPPING_CHANNEL: Partial<Record<PaletteMapping, 'escape' | 'trap' | 'basin' | 'branch' | 'angle' | 'word' | 'scale' | 'flameColour' | 'fibre' | 'wCoord'>> = {
   escape: 'escape', trapPoint: 'trap', trapAxis: 'trap', basin: 'basin', branch: 'branch', escapeAngle: 'angle',
   // Phase 48 — the iterated-map figures' own channels (`48.5`).
   word: 'word', scale: 'scale', flameColour: 'flameColour',
+  // Phase 49 — a 4-D figure's fibre and fourth coordinate.
+  fibre: 'fibre', wCoord: 'wCoord',
 };
 
 /** v8 Phase 37 — the strand settings `setAttractorStrand` takes and `getAttractorStrand` reads back. */
@@ -373,6 +379,14 @@ export class LissajousGenerator implements Generator {
    * the same quantity.
    */
   private figureType: FigureType = 'lissajous';
+  /**
+   * v8 Phase 50 — Connections' node target (0 = off, `50.D11`: nothing is copied or published) and its grow-only snapshot
+   * buffer (invariant 8). See `GeneratorState.connectionNodes`.
+   */
+  private connTarget = 0;
+  private connNodes = new Float32Array(0);
+  private connNodeCount = 0;
+  private connStride = 1;
   private lsystem: LSystemConfig | null = null;
   private lsysCache = createFigureCache();
   /** Resolved curve, `particleCount` xyz triples in [-1,1]. A FIELD: invariant 8 is about RATE. */
@@ -386,6 +400,12 @@ export class LissajousGenerator implements Generator {
   private flame: FlameConfig | null = null;
   private limitSetRt = createLimitSetRuntime();
   private flameRt = createFlameRuntime();
+  /** Phase 49 — the 4-D figure block and its runtime; `figFourDLive` is this frame's answer (the field channels read it). */
+  private fourd: FourDConfig | null = null;
+  private fourdRt = createFourDRuntime();
+  private figFourDLive = false;
+  private figFibre: Float32Array = new Float32Array(0);
+  private figW: Float32Array = new Float32Array(0);
   private figClock = 0;
   private figLimitSetLive = false;
   private figFlameLive = false;
@@ -919,6 +939,7 @@ export class LissajousGenerator implements Generator {
     this.lsystem = config.lsystem ?? null;
     this.limitset = config.limitset ?? null;   // Phase 48 — adopted whether or not live (the dormant block)
     this.flame = config.flame ?? null;
+    this.fourd = config.fourd ?? null;
     this.limitSetRt = createLimitSetRuntime();
     this.flameRt = createFlameRuntime();
     this.figClock = 0;
@@ -1730,6 +1751,11 @@ export class LissajousGenerator implements Generator {
     if (regenome) this.flameRt.warm = false;
   }
 
+  /** Phase 49 — the 4-D figure block (`null`: none); a no-op while another type is live. */
+  setFourD(config: FourDConfig | null): void {
+    this.fourd = config;
+  }
+
   /** Phase 48 — the live limit set's word count at its current depth (the readout), or 0. */
   getLimitSetWordCount(): number {
     if (this.figureType !== 'limitset' || this.limitset === null) return 0;
@@ -1748,7 +1774,9 @@ export class LissajousGenerator implements Generator {
   }
 
   /** Phase 48 — does the live figure have this channel? The Lab's option filters read this (one predicate). */
-  figureFieldAvailable(ch: 'word' | 'scale' | 'flameColour'): boolean {
+  figureFieldAvailable(ch: 'word' | 'scale' | 'flameColour' | 'fibre' | 'wCoord'): boolean {
+    // Phase 49 — the 4-D figure's channels.
+    if (ch === 'fibre' || ch === 'wCoord') return this.figureType === 'fourd' && this.fourd !== null;
     if (ch === 'flameColour') return this.figureType === 'flame' && this.flame !== null;
     return this.figureType === 'limitset' && this.limitset !== null;
   }
@@ -1804,6 +1832,12 @@ export class LissajousGenerator implements Generator {
       stretchAnimated: stretchOn && st.amplitude !== 0,
       generator: gen,
     };
+  }
+
+  /** v8 Phase 50 — how many wave particles act as Connections nodes; 0 switches the snapshot off (`50.D11`). */
+  setConnectionNodes(nodes: number): void {
+    this.connTarget = nodes > 0 && Number.isFinite(nodes) ? Math.round(nodes) : 0;
+    if (this.connTarget === 0) this.connNodeCount = 0;
   }
 
   /** v8 `36.1` — which source fills the `[wave]` block. Resolved by the caller (`resolveFigureType`). */
@@ -2215,6 +2249,7 @@ export class LissajousGenerator implements Generator {
     // Phase 48 — the iterated-map figures' drivers: live only on their own figure type.
     if (driver === 'scale' && (!this.figLimitSetLive || this.figScale.length < n)) driver = 'index';
     if (driver === 'flameColour' && (!this.figFlameLive || this.figColour.length < n)) driver = 'index';
+    if (driver === 'wCoord' && (!this.figFourDLive || this.figW.length < n)) driver = 'index';
 
     const aS = this.channelSize, aA = this.channelAlpha, aL = this.channelLight;
     const invN = n > 1 ? 1 / (n - 1) : 0;
@@ -2229,6 +2264,7 @@ export class LissajousGenerator implements Generator {
         case 'basin': d = this.basins[i]!; break;  // Phase 47 — (root + 0.5) / n
         case 'scale': d = this.figScale[i]!; break;   // Phase 48 — the nesting depth, equalised
         case 'flameColour': d = this.figColour[i]!; break;
+        case 'wCoord': d = this.figW[i]!; break;   // Phase 49 — normalised over the figure
         case 'colourPhase': {
           // The colour law's own coordinate, in TURNS, for the red channel — the same quantity both
           // branches of `writeColourAt()` compute, so "the same colour" and "the same channel value"
@@ -2798,6 +2834,7 @@ export class LissajousGenerator implements Generator {
      */
     this.figLimitSetLive = false;
     this.figFlameLive = false;
+    this.figFourDLive = false;
     if (lsysPts === null && this.figureType === 'limitset' && this.limitset !== null) {
       const res = stepLimitSet(this.limitSetRt, resolveLimitSet(this.limitset).cfg, this.figClock, Math.max(0, dt) / 1000, this.particleCount);
       lsysPts = res.pos; lsysFit = LSYSTEM_DESIGN_FRACTION * Math.min(this.designW, this.designH);
@@ -2808,8 +2845,21 @@ export class LissajousGenerator implements Generator {
       lsysPts = res.pos; lsysFit = LSYSTEM_DESIGN_FRACTION * Math.min(this.designW, this.designH);
       this.figColour = res.colour; this.figFlameLive = true;
       this.figClock += Math.min(Math.max(dt, 0), 100) / 1000;
+    } else if (lsysPts === null && this.figureType === 'fourd' && this.fourd !== null) {
+      /*
+       * Phase 49 (`49.D14`, `49.D30`) — a 4-D figure: rotated (4D Spin + Turn) and projected INSIDE its source, then into
+       * the curve's slot like the iterated-map figures. Its motions run on `figClock`, i.e. on `dt`, which `main.ts` passes
+       * as `dt · speedFactor` — so every 4-D motion follows Speed, whatever *Effects follow Speed* says.
+       */
+      const cfg4 = resolveFourD(this.fourd);
+      const res = stepFourD(this.fourdRt, cfg4, this.figClock, dt > 0 ? Math.min(dt, 100) / 16.667 : 0, this.particleCount,
+        [this.wAngleXW, this.wAngleYW, this.wAngleZW]);
+      lsysPts = res.pos; lsysFit = LSYSTEM_DESIGN_FRACTION * Math.min(this.designW, this.designH);
+      this.figFibre = res.fibre; this.figW = res.w;
+      this.figFourDLive = true;
+      this.figClock += Math.min(Math.max(dt, 0), 100) / 1000;
     }
-    if (this.figLimitSetLive || this.figFlameLive) this.taperLive = false;
+    if (this.figLimitSetLive || this.figFlameLive || this.figFourDLive) this.taperLive = false;
 
     // v8 CPU pass (C) — the wave sum for the WHOLE figure at once (`sumWaveAxesBulk`: a rotation recurrence instead of
     // nine `Math.sin` per particle, re-anchored every 32). The Score keeps the exact per-particle `sumWaveAxes`.
@@ -3234,7 +3284,8 @@ export class LissajousGenerator implements Generator {
      * coordinate and the divide is `d/d = 1`. **Gating on the angles too would leave the stage running
      * (and the divide rounding) for an operator that provably cannot move anything.**
      */
-    if (this.wScale > 0) {
+    // Phase 49 (`49.D14`) — SKIPPED for a 4-D figure: it has a REAL fourth coordinate, rotated and projected in its source.
+    if (this.wScale > 0 && !this.figFourDLive) {
       const halfExtent = Math.max(1e-6, Math.min(this.designW, this.designH) * 0.5);
       const d = W_VIEW_DISTANCE * halfExtent;
       const minDen = W_MIN_DEN_FRACTION * d;
@@ -3739,6 +3790,23 @@ export class LissajousGenerator implements Generator {
     if (this.crystalConfig?.enabled === true) {
       this.modelPos.set(this.positions);
       this.modelPosReady = true;
+    }
+    // v8 Phase 50 (`50.D12`, `50.D13`) — Connections' nodes, every n-th wave particle, at the SAME model-space point.
+    // Every figure source (waves, attractor blend, curves, limit sets, flames) has filled `positions` by here.
+    if (this.connTarget > 0) {
+      const N = this.particleCount;
+      const stride = nodeStride(N, this.connTarget);
+      const m = nodeCount(N, stride);
+      if (this.connNodes.length < m * 3) this.connNodes = new Float32Array(m * 3);
+      const src = this.positions, dst = this.connNodes;
+      for (let k = 0; k < m; k++) {
+        const o = k * stride * 3;
+        dst[k * 3] = src[o]!;
+        dst[k * 3 + 1] = src[o + 1]!;
+        dst[k * 3 + 2] = src[o + 2]!;
+      }
+      this.connNodeCount = m;
+      this.connStride = stride;
     }
 
     // Apply scale + rotation + perspective projection.
@@ -4340,6 +4408,14 @@ export class LissajousGenerator implements Generator {
     // It is 1 across exactly the crystal tail block and 0 for every wave particle and every spark.
     // Published only when the pool holds something, so with crystal off both fields are absent and
     // every renderer takes its pre-feature path unchanged.
+    // v8 Phase 50 — published only while Connections is on (`50.D11`); absent otherwise, so nothing reads a stale web.
+    if (this.connTarget > 0 && this.connNodeCount > 0) {
+      state.connectionNodes = this.connNodes;
+      state.connectionNodeCount = this.connNodeCount;
+      state.connectionStride = this.connStride;
+      state.connectionHalfExtent = Math.max(1e-6, Math.min(this.designW, this.designH) * 0.5);
+      state.connectionCyclic = (FIGURE_TYPE_BY_KEY[this.figureType] ?? FIGURE_TYPE_BY_KEY.lissajous).closed;
+    }
     if (crystalState && crystalCount > 0) {
       state.crystalCount = crystalCount;
       // ⚠️ Both ranges are written EVERY frame, and that is load-bearing under the reused buffer: the
@@ -4758,6 +4834,9 @@ export class LissajousGenerator implements Generator {
     if (fch === 'word') return this.figLimitSetLive ? this.figWord : null;
     if (fch === 'scale') return this.figLimitSetLive ? this.figScale : null;
     if (fch === 'flameColour') return this.figFlameLive ? this.figColour : null;
+    // Phase 49 — the 4-D figure's Fibre and fourth coordinate.
+    if (fch === 'fibre') return this.figFourDLive ? this.figFibre : null;
+    if (fch === 'wCoord') return this.figFourDLive ? this.figW : null;
     if (!this.attractorParams || !this.attractorState || this.attractorBlend <= 0) return null;
     switch (FIELD_MAPPING_CHANNEL[this.fieldMapping]) {
       case 'escape': return this.escFieldLive ? (this.travelLive ? this.travelOut : this.escField) : null;

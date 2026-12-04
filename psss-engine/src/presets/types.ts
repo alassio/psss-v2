@@ -1,5 +1,5 @@
 import type {
-  WaveConfig, AttractorParams, RenderMode, ChannelDriver, FigureType, LSystemConfig, LimitSetConfig, FlameConfig,
+  WaveConfig, AttractorParams, RenderMode, ChannelDriver, FigureType, LSystemConfig, LimitSetConfig, FlameConfig, FourDConfig,
 } from '../core/interfaces.ts';
 import type { FluidFeedbackExt } from '../post-processors/fluid-feedback.ts';
 import type { FilmLookParams, PaletteMapping } from '../renderers/film-looks.ts';
@@ -819,6 +819,8 @@ export interface UnifiedPreset {
     /** Phase 48 — the limit-set and flame blocks; a type switch writes `type` only and keeps a dormant block (the `36.2` rule). */
     limitset?: LimitSetConfig;
     flame?: FlameConfig;
+    /** Phase 49 — the 4-D figure block; kept dormant across a type switch (the `36.2` rule). */
+    fourd?: FourDConfig;
   };
   // A REQUIRED `fields: { active: string[] }` block sat here and was deleted on 2026-08-10 (triage G8).
   // It was written at 14 sites — `migration.ts` synthesised `{ active: [] }` for every legacy preset and
@@ -1200,6 +1202,24 @@ export interface OverlayState {
   dischargeFilament?:    number;
   dischargeCrackle?:     number;
   dischargeBranching?:   number;
+  /**
+   * v8 Phase 50 — **Connections**, thirteen FLAT optional keys (invariant 14: no nested block, so no migration). Absent
+   * reads as off / `CONNECTIONS_DEFAULTS` (`renderers/connections.ts`, the one reader `connectionsOf`); exported only when
+   * a key differs from its default. Independent of Neon Lines and Electric Discharge.
+   */
+  connectionsEnabled?:   boolean;
+  connectionsNodes?:     number;
+  connectionsReach?:     number;
+  connectionsReachDepth?: number;
+  connectionsReachRate?: number;
+  connectionsSkip?:      number;
+  connectionsMaxLinks?:  number;
+  connectionsOpacity?:   number;
+  connectionsFalloff?:   number;
+  connectionsFade?:      number;
+  connectionsWidth?:     number;
+  connectionsColour?:    'particles' | 'palette' | 'single';
+  connectionsRGB?:       [number, number, number];
   filmLook?:             string;
   customFilmLookParams?: FilmLookParams;
   /**

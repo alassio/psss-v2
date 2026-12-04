@@ -1,8 +1,9 @@
 import type { TabModule } from '../../../exploration/tab-module.ts';
 import { fluidFeedbackOf, FLUID_FEEDBACK_SLIDERS, type FluidFeedbackSliderKey, type FluidDrive, type FocusSource, type FocusShape } from '../../../post-processors/fluid-feedback.ts';
-import type { FigureType, LSystemConfig, LimitSetConfig, FlameConfig } from '../../../core/interfaces.ts';
+import type { FigureType, LSystemConfig, LimitSetConfig, FlameConfig, FourDConfig } from '../../../core/interfaces.ts';
 import type { ExplorationState, TabId } from '../../../exploration/state.ts';
 import type { RibbonMode } from '../../../renderers/ribbon-renderer.ts';
+import { CONNECTIONS_RANGES, type ConnectionsConfig, type ConnectionsColour } from '../../../renderers/connections.ts';
 import type { RenderMode, WaveConfig } from '../../../core/interfaces.ts';
 import type { OverlayState, FilmLookParams, IfsTransform, PhysarumConfig, FluidAdvectionConfig, MaterialConfig, BuoyancyConfig, SparkConfig, VolumeRenderConfig, LiquidSurfaceConfig, LiquidTintSource, LiquidColourMixModel, CohesionConfig, LiquidFieldConfig, LiquidSeedPattern, DyeFieldConfig, ColourRampName, ProceduralFlowConfig, FluidFeedbackConfig, CrystalRenderConfig, UnifiedPreset, TransMapLayer, TransMapStyle, ForceGateSource, SinMagicParams } from '../../../presets/types.ts';
 import { CUSTOMIZE_FILM_LOOK, type PaletteMapping } from '../../../renderers/film-looks.ts';
@@ -172,6 +173,8 @@ const CHANNEL_DRIVER_LABELS: Record<ChannelDriver, string> = {
   // Phase 48 — hidden like the escape drivers unless the figure has the channel or it is the stored value.
   scale: 'Scale (nesting depth)',
   flameColour: 'Flame colour',
+  // Phase 49 — hidden unless the figure is a 4-D figure or it is the stored value.
+  wCoord: 'Fourth coordinate (w)',
 };
 
 /*
@@ -987,6 +990,11 @@ export interface VisualFxControls {
     branching: number }>): void;
   getLineWidth(): number;
   setLineWidth(w: number): void;
+  /** v8 Phase 50 — Connections: the switch and its settings, read and patched as one record. */
+  getConnections(): ConnectionsConfig;
+  setConnections(patch: Partial<ConnectionsConfig>): void;
+  /** The links the last frame drew and the nodes they joined — the section's live readout. */
+  getConnectionStats(): { links: number; nodes: number };
   getFilmLook(): string;
   setFilmLook(name: string): void;
   /** Returns a copy of the current custom film look params (seeded from last named bundle). */
@@ -1332,13 +1340,16 @@ export interface VisualFxControls {
   getLSystem(): LSystemConfig | null;
   setLSystem(config: LSystemConfig | null): void;
   /** Phase 48 — the iterated-map blocks (copies; the setter writes the preset and the engine), and their readouts. */
+  /** Phase 49 — the 4-D figure block. */
+  getFourD(): FourDConfig | null;
+  setFourD(config: FourDConfig | null): void;
   getLimitSet(): LimitSetConfig | null;
   setLimitSet(config: LimitSetConfig | null): void;
   getFlame(): FlameConfig | null;
   setFlame(config: FlameConfig | null): void;
   getLimitSetWordCount(): number;
   getLimitSetMu(): [number, number] | null;
-  figureFieldAvailable(ch: 'word' | 'scale' | 'flameColour'): boolean;
+  figureFieldAvailable(ch: 'word' | 'scale' | 'flameColour' | 'fibre' | 'wCoord'): boolean;
   /**
    * `generators.waveSpeed` — how fast the figure's modulators sweep. ⚠️ **NOT `WaveConfig.speed`**, which is
    * required by the type, interpolated by the Mixer, and read by nothing (invariant 13 if it were exposed).
@@ -1990,10 +2001,17 @@ export class VisualFxTab implements TabModule {
   private neonBody: HTMLElement = document.createElement('div');
   /** v8 Phase 40 — Electric Discharge's body, shown only while its switch is on (31.U's gate). */
   private dischargeBody: HTMLElement = document.createElement('div');
+  /** v8 Phase 50 — the Connections rows below Enable, and the Line Colour row shown only under Single colour. */
+  private connectionsBody: HTMLElement = document.createElement('div');
+  private connectionsRgbRow: HTMLElement | null = null;
+  private connectionsReadout: HTMLElement | null = null;
   private curlBody: HTMLElement = document.createElement('div');
   private physarumBody: HTMLElement = document.createElement('div');
   private wAngleRow: HTMLElement | null = null;
   private wWindingRow: HTMLElement | null = null;
+  /** Phase 49 — the 4D Extent row and the 4-D figure's note (Extent and Winding hidden, Spin kept: `49.D14`). */
+  private wExtentRow: HTMLElement | null = null;
+  private fourDNote: HTMLElement | null = null;
   // v8 Step 14.4 — the force gate's dependent rows and its "needs a material" note. Visibility is derived
   // in `updateGateRows()`, which is called from `syncFromControls()` and from the Gate By handler.
   private gateBySelect: HTMLSelectElement | null = null;
@@ -2107,6 +2125,8 @@ export class VisualFxTab implements TabModule {
     this.liquidColourMixRow = null;
     this.liquidMixModelRow = null;
     this.dyeFixedColourRow = null;
+    this.connectionsRgbRow = null;
+    this.connectionsReadout = null;
     this.dyeRampRow = null;
     this.dyeMapRow = null;
     this.dyeCyclesRow = null;
@@ -2830,7 +2850,8 @@ export class VisualFxTab implements TabModule {
         + on(ch.size !== 0 || ch.alpha !== 0 || ch.light !== 0)
         + on(this.controls.getRibbonState() !== 'off')
         + on(this.controls.getLinesEnabled())
-        + on(this.controls.getDischarge().enabled));
+        + on(this.controls.getDischarge().enabled)
+        + on(this.controls.getConnections().enabled));
 
       // ⚠️ The palette has TWO sources and `resolvePaletteSelection` owns the order; this reads the
       // SELECTION rather than either raw field, so the badge cannot disagree with what is drawn.
@@ -2851,10 +2872,17 @@ export class VisualFxTab implements TabModule {
     show(this.dyeBody, this.controls.getDyeConfig().enabled);
     show(this.neonBody, this.controls.getLinesEnabled());
     show(this.dischargeBody, this.controls.getDischarge().enabled);
+    show(this.connectionsBody, this.controls.getConnections().enabled);
+    if (this.connectionsRgbRow) show(this.connectionsRgbRow, this.controls.getConnections().colour === 'single');
     show(this.curlBody, this.controls.getCurlEnabled());
     show(this.physarumBody, (this.controls.getPhysarumConfig()?.blend ?? 0) > 0);
-    show(this.wAngleRow, this.controls.getDeform4d().wScale > 0);
-    show(this.wWindingRow, this.controls.getDeform4d().wScale > 0);
+    // Phase 49 (`49.D14`) — on a 4-D figure the fourth coordinate is REAL: 4D Spin sets its orientation (shown at any
+    // Extent), while Extent and Winding — which build a synthetic fourth coordinate — do nothing and are hidden.
+    const fourD = this.controls.getFigureType() === 'fourd';
+    show(this.wAngleRow, fourD || this.controls.getDeform4d().wScale > 0);
+    show(this.wWindingRow, !fourD && this.controls.getDeform4d().wScale > 0);
+    show(this.wExtentRow, !fourD);
+    show(this.fourDNote, fourD);
 
     if (this.pipelineReadout) {
       this.pipelineReadout.textContent = this.controls.getTransMapPipelineDescription();
@@ -2954,7 +2982,7 @@ export class VisualFxTab implements TabModule {
     const mk = () => document.createElement('div');
     const secFraming = mk(), secBasis = mk(), secDeform = mk(), secAttractor = mk();
     const secRenderMode = mk(), secVolume = mk(), secLiquidSurface = mk(), secPerParticle = mk();
-    const secSplat = mk(), secRibbon = mk(), secNeon = mk(), secDischarge = mk();
+    const secSplat = mk(), secRibbon = mk(), secNeon = mk(), secDischarge = mk(), secConnections = mk();
     const secFilm = mk(), secPalette = mk(), secDye = mk();
     const secTransMap = mk();
     const secCohesion = mk(), secLiquidField = mk(), secFluid = mk(), secCurl = mk(), secPhysarum = mk();
@@ -3700,12 +3728,18 @@ export class VisualFxTab implements TabModule {
      * twice is the trap `31.4`'s own step text names. The labels say which plane each one is so that
      * absence reads as deliberate rather than as an omission.
      */
-    tgt.appendChild(this.makeRow('4D Extent', this.slider({
+    this.wExtentRow = this.makeRow('4D Extent', this.slider({
       key: 'wScale', min: 0, max: W_SCALE_MAX, step: W_STEP, decimals: 2,
       get: () => this.controls.getDeform4d().wScale,
       set: v => { this.controls.setWScale(v); this.syncVisibility(); },
       fmt: fmtWScale,
-    })));
+    }));
+    tgt.appendChild(this.wExtentRow);
+    const fdNote = document.createElement('div');
+    fdNote.className = 'sl-vfx-note';
+    fdNote.textContent = 'This is a 4-D figure, so its fourth direction is real: 4D Spin turns it, and 4D Extent and 4D Winding, which invent a fourth direction for a 3-D figure, do not apply.';
+    tgt.appendChild(fdNote);
+    this.fourDNote = fdNote;
     this.wAngleRow = this.tripletRow('4D Spin', {
       key: 'wAngles', min: -0.5, max: 0.5, step: W_STEP,
       captions: ['X-W', 'Y-W', 'Z-W'],
@@ -3838,6 +3872,102 @@ export class VisualFxTab implements TabModule {
       get: () => this.controls.getDischarge().branching,
       set: v => this.controls.setDischarge({ branching: v }),
     }), 'Discharge Branching'));
+
+    /*
+     * --- Connections section (v8 Phase 50), below Electric Discharge (`50.D2`). Faint lines between particles that are
+     * close in 3-D but lie on different parts of the figure — a web across its strands. ⚠️ NOT coupled to Neon Lines or
+     * Electric Discharge: any of the three may be on. Rows are descriptors with their tooltips by key (`tipcheck`); each
+     * step is a negative power of two and each range a whole number of steps (`CONNECTIONS_RANGES` owns the bounds).
+     */
+    tgt = secConnections;
+    tgt.appendChild(this.sectionTitle('Connections'));
+    const CR = CONNECTIONS_RANGES;
+    tgt.appendChild(this.makeRow('Enable', this.check({
+      key: 'connectionsEnabled',
+      get: () => this.controls.getConnections().enabled,
+      set: on => { this.controls.setConnections({ enabled: on }); this.syncVisibility(); },
+    }), 'Enable Connections'));
+    secConnections.appendChild(this.connectionsBody);
+    tgt = this.connectionsBody;
+    tgt.appendChild(this.makeRow('Nodes', this.slider({
+      key: 'connectionsNodes', min: CR.nodes[0], max: CR.nodes[1], step: 1, decimals: 0,
+      get: () => this.controls.getConnections().nodes,
+      set: v => this.controls.setConnections({ nodes: v }),
+    }), 'Connections Nodes'));
+    tgt.appendChild(this.makeRow('Reach', this.slider({
+      key: 'connectionsReach', min: CR.reach[0], max: CR.reach[1], step: 1 / 64, decimals: 2,
+      get: () => this.controls.getConnections().reach,
+      set: v => this.controls.setConnections({ reach: v }),
+    }), 'Connections Reach'));
+    tgt.appendChild(this.makeRow('Reach Breath', this.slider({
+      key: 'connectionsReachDepth', min: CR.reachDepth[0], max: CR.reachDepth[1], step: 1 / 64, decimals: 2,
+      get: () => this.controls.getConnections().reachDepth,
+      set: v => this.controls.setConnections({ reachDepth: v }),
+    }), 'Connections Reach Breath'));
+    tgt.appendChild(this.makeRow('Reach Rate', this.slider({
+      key: 'connectionsReachRate', min: CR.reachRate[0], max: CR.reachRate[1], step: 1, decimals: 0,
+      get: () => this.controls.getConnections().reachRate,
+      set: v => this.controls.setConnections({ reachRate: v }),
+    }), 'Connections Reach Rate'));
+    tgt.appendChild(this.makeRow('Skip Own Strand', this.slider({
+      key: 'connectionsSkip', min: CR.skip[0], max: CR.skip[1], step: 1 / 8, decimals: 1,
+      get: () => this.controls.getConnections().skip,
+      set: v => this.controls.setConnections({ skip: v }),
+    }), 'Connections Skip Own Strand'));
+    tgt.appendChild(this.makeRow('Links per Node', this.slider({
+      key: 'connectionsMaxLinks', min: CR.maxLinks[0], max: CR.maxLinks[1], step: 1, decimals: 0,
+      get: () => this.controls.getConnections().maxLinks,
+      set: v => this.controls.setConnections({ maxLinks: v }),
+    }), 'Connections Links per Node'));
+    tgt.appendChild(this.makeRow('Opacity', this.slider({
+      key: 'connectionsOpacity', min: CR.opacity[0], max: CR.opacity[1], step: 1 / 64, decimals: 2,
+      get: () => this.controls.getConnections().opacity,
+      set: v => this.controls.setConnections({ opacity: v }),
+    }), 'Connections Opacity'));
+    tgt.appendChild(this.makeRow('Falloff', this.slider({
+      key: 'connectionsFalloff', min: CR.falloff[0], max: CR.falloff[1], step: 1 / 16, decimals: 2,
+      get: () => this.controls.getConnections().falloff,
+      set: v => this.controls.setConnections({ falloff: v }),
+    }), 'Connections Falloff'));
+    tgt.appendChild(this.makeRow('Fade Time', this.slider({
+      key: 'connectionsFade', min: CR.fade[0], max: CR.fade[1], step: 1 / 64, decimals: 2,
+      get: () => this.controls.getConnections().fade,
+      set: v => this.controls.setConnections({ fade: v }),
+    }), 'Connections Fade Time'));
+    tgt.appendChild(this.makeRow('Width', this.slider({
+      key: 'connectionsWidth', min: CR.width[0], max: CR.width[1], step: 1 / 16, decimals: 2,
+      get: () => this.controls.getConnections().width,
+      set: v => this.controls.setConnections({ width: v }),
+    }), 'Connections Width'));
+    tgt.appendChild(this.makeRow('Colour', this.select({
+      key: 'connectionsColour',
+      options: [['particles', 'Particles'], ['palette', 'Palette by length'], ['single', 'Single colour']],
+      get: () => this.controls.getConnections().colour,
+      set: v => { this.controls.setConnections({ colour: v as ConnectionsColour }); this.syncVisibility(); },
+    }), 'Connections Colour'));
+    const cRgb = this.rgbRow('Line Colour', {
+      key: 'connectionsRGB', min: 0, max: 1, step: 1 / 128,
+      get: () => this.controls.getConnections().rgb,
+      set: v => this.controls.setConnections({ rgb: [v[0], v[1], v[2]] }),
+    });
+    tgt.appendChild(cRgb);
+    this.connectionsRgbRow = cRgb;
+    // The live readout: refreshed twice a second while the section is in the document and Connections is on; the
+    // loop ends itself when the tab is rebuilt (the element leaves the document). Text set once per tick, display toggled.
+    const readout = document.createElement('div');
+    readout.className = 'sl-vfx-note';
+    readout.setAttribute('aria-label', 'Connections readout');
+    tgt.appendChild(readout);
+    this.connectionsReadout = readout;
+    const refresh = (): void => {
+      if (!readout.isConnected && this.connectionsReadout !== readout) return;
+      const c = this.controls.getConnections();
+      const s = this.controls.getConnectionStats();
+      readout.style.display = c.enabled ? '' : 'none';
+      if (c.enabled) readout.textContent = `${s.nodes} nodes · ${s.links} links now · reach ${c.reach.toFixed(2)} of the figure`;
+      window.setTimeout(refresh, 500);
+    };
+    refresh();
 
     // --- Film Look section ---
     tgt = secFilm;
@@ -4226,7 +4356,7 @@ export class VisualFxTab implements TabModule {
         .filter(d => (d !== 'trap' && d !== 'basin')
           || this.controls.attractorFieldAvailable(d)
           || this.controls.getChannels().driver === d)
-        .filter(d => (d !== 'scale' && d !== 'flameColour')
+        .filter(d => (d !== 'scale' && d !== 'flameColour' && d !== 'wCoord')
           || this.controls.figureFieldAvailable(d)
           || this.controls.getChannels().driver === d)
         .map(d => [d, CHANNEL_DRIVER_LABELS[d]] as [string, string]),
@@ -4599,7 +4729,7 @@ export class VisualFxTab implements TabModule {
      */
     gFigure.body.append(secFraming, secBasis, secDeform, secAttractor);
     gParticles.body.append(secRenderMode, secVolume, secLiquidSurface, secPerParticle,
-      secSplat, secRibbon, secNeon, secDischarge);
+      secSplat, secRibbon, secNeon, secDischarge, secConnections);
     gColour.body.append(secFilm, secPalette);
     gImage.body.append(secTransMap);
     gFields.body.append(secCohesion, secLiquidField, secDye, secFluid, secCurl, secPhysarum);
@@ -5658,7 +5788,7 @@ export class VisualFxTab implements TabModule {
   private paletteMappingOptions(): [string, string][] {
     return PALETTE_MAPPING_ORDER
       .filter(m => {
-        if (m === 'word' || m === 'scale' || m === 'flameColour') {
+        if (m === 'word' || m === 'scale' || m === 'flameColour' || m === 'fibre' || m === 'wCoord') {
           return this.controls.figureFieldAvailable(m) || this.controls.getPaletteSelection().mapping === m;
         }
         const ch = m === 'escape' ? 'escape' : (m === 'trapPoint' || m === 'trapAxis') ? 'trap'

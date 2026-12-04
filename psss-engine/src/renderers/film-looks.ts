@@ -104,7 +104,9 @@ export type PaletteMapping = 'depth' | 'phase' | 'velocity' | 'temperature' | 'p
   // Phase 51 (`51.D5`) — the escape angle, also mapping 6.
   | 'escapeAngle'
   // Phase 48 (`48.5`) — the channels of the iterated-map figures, also mapping 6.
-  | 'word' | 'scale' | 'flameColour';
+  | 'word' | 'scale' | 'flameColour'
+  // Phase 49 (`49.D9`, `49.D25`) — the fibre (Hopf) and the fourth coordinate after rotation of a 4-D figure, also mapping 6.
+  | 'fibre' | 'wCoord';
 
 /**
  * The int handed to `uPaletteMapping` when no LUT mapping is in effect.
@@ -136,7 +138,7 @@ export function paletteMappingToInt(m: PaletteMapping): number {
     // Phase 47 — ONE int for the five field mappings: the CPU chooses the channel, the shader samples `vPointField`.
     // ⚠️ Without a published `fields` array the renderer degrades 6 to Depth (0) — see `hdr-particle.ts`.
     case 'escape': case 'trapPoint': case 'trapAxis': case 'basin': case 'branch': case 'escapeAngle':
-    case 'word': case 'scale': case 'flameColour': return PALETTE_MAPPING_FIELD;
+    case 'word': case 'scale': case 'flameColour': case 'fibre': case 'wCoord': return PALETTE_MAPPING_FIELD;
   }
 }
 
