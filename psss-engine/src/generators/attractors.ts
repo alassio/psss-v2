@@ -1549,9 +1549,16 @@ function pseudoRandom(): number {
   return _rngState / 0x7fffffff;
 }
 
+/**
+ * Post-v1.29.0 perf round — the step's result, written here instead of a fresh `[nx, ny]` per particle per frame, and the
+ * escape value it sampled AT the new position (`FLOW_STEP[2]`): `advanceEscapeFlow` re-sampled exactly that point, so it
+ * reads it back — the same `sampleGrid(grid, nx, ny)`, bit-identical, one grid sample of seven saved.
+ */
+const FLOW_STEP = new Float64Array(3);
+
 function escapeFlowStep(
   grid: EscapeGrid, x: number, y: number, ray: boolean
-): [number, number] | null {
+): boolean {
   const { bounds, maxIter, size } = grid;
   const bw = bounds[2] - bounds[0];
   const bh = bounds[3] - bounds[1];
@@ -1560,7 +1567,7 @@ function escapeFlowStep(
 
   const iterHere = sampleGrid(grid, x, y);
   if (iterHere < 0 || iterHere <= 2 || iterHere >= maxIter - 2) {
-    return null;
+    return false;
   }
 
   let iterR = sampleGrid(grid, x + eps, y);
@@ -1575,7 +1582,7 @@ function escapeFlowStep(
   const gx = (iterR - iterL) / (2 * eps);
   const gy = (iterU - iterD) / (2 * eps);
   const gradMag = Math.sqrt(gx * gx + gy * gy);
-  if (gradMag < 1e-8) return null;
+  if (gradMag < 1e-8) return false;
 
   /*
    * v8 `33.4` — **TWO FOLIATIONS OF ONE FIELD, AND THE ONLY DIFFERENCE IS WHICH VECTOR IS TAKEN.**
@@ -1607,16 +1614,17 @@ function escapeFlowStep(
   const nx = x + dirX * speed;
   const ny = y + dirY * speed;
 
-  if (!isFinite(nx) || !isFinite(ny)) return null;
+  if (!isFinite(nx) || !isFinite(ny)) return false;
   // ⚠️ The ELLIPSE, not the rectangle — see `maskRadius`. A rectangular test made the window edge a crisp
   // four-sided clip line on 6 of the 10 shipped Mandelbrot presets. This must stay in step with
   // `collectSeeds`' own mask, or a particle respawns into a corner the flow test will refuse next frame.
-  if (maskRadius(bounds, nx, ny) >= 1) return null;
+  if (maskRadius(bounds, nx, ny) >= 1) return false;
 
   const newIter = sampleGrid(grid, nx, ny);
-  if (newIter < 0 || newIter <= 2 || newIter >= maxIter - 2) return null;
+  if (newIter < 0 || newIter <= 2 || newIter >= maxIter - 2) return false;
 
-  return [nx, ny];
+  FLOW_STEP[0] = nx; FLOW_STEP[1] = ny; FLOW_STEP[2] = newIter;
+  return true;
 }
 
 /**
@@ -1686,6 +1694,8 @@ function advanceEscapeFlow(
   const whole = Math.floor(dtScale);
   const frac = dtScale - whole;
   const respawn: [number, number] = [0, 0];
+  // The lazily blended angle (`gridAngleAt`), looked up once per frame rather than once per particle.
+  const angArr = grid.angle, angLazy = angArr ? LAZY_ANGLE.get(angArr) : undefined;
 
   for (let i = 0; i < count; i++) {
     /*
@@ -1703,11 +1713,12 @@ function advanceEscapeFlow(
     let y = s.y[i]!;
     const x0 = x, y0 = y;
     let respawned = false;
+    let escHere = NaN;   // the escape value at (x, y) when the last step sampled it there (`FLOW_STEP`)
     for (let n = 0; n < steps; n++) {
-      const result = escapeFlowStep(grid, x, y, ray);
-      if (result) {
-        x = result[0];
-        y = result[1];
+      if (escapeFlowStep(grid, x, y, ray)) {
+        x = FLOW_STEP[0]!;
+        y = FLOW_STEP[1]!;
+        escHere = FLOW_STEP[2]!;
       } else {
         pickRespawn(grid, respawn);
         x = respawn[0];
@@ -1718,7 +1729,7 @@ function advanceEscapeFlow(
     }
     s.x[i] = x;
     s.y[i] = y;
-    const esc = sampleGrid(grid, x, y);
+    const esc = respawned || escHere !== escHere ? sampleGrid(grid, x, y) : escHere;
     const norm = esc >= 0 ? esc / grid.maxIter : 0;
     s.z[i] = norm;
     /*
@@ -1744,8 +1755,8 @@ function advanceEscapeFlow(
     if (outRespawn && outRespawn.length > i) outRespawn[i] = respawned ? 1 : 0;
     if (outStep && outStep.length > i) outStep[i] = respawned ? 0 : Math.hypot(x - x0, y - y0);
     if (outAngle && outAngle.length > i) {
-      const cell = grid.angle ? gridCell(grid, x, y) : -1;
-      outAngle[i] = cell >= 0 ? grid.angle![cell]! : -1;
+      const cell = angArr ? gridCell(grid, x, y) : -1;
+      outAngle[i] = cell >= 0 ? (angLazy ? lazyAngleCell(angArr!, angLazy, cell) : angArr![cell]!) : -1;
     }
     // Phase 47 — the extra channels, read at the particle's cell (nearest; the trap/basin fields are not smooth).
     if (outTrap || outBasin) {
@@ -2220,6 +2231,7 @@ export function advanceMovingGrid(
        */
       const blending = m.back !== null && m.blend !== null && m.blend.data.length === m.front.data.length
         && m.sinceDone < m.lastFrames;
+      if (blending && m.blend!.angle) materialiseAngle(m.blend!.angle);   // the lazy blend, filled before it is copied whole
       m.back = blending ? { ...m.blend!, data: m.blend!.data.slice(), ...(m.blend!.trap ? { trap: m.blend!.trap.slice() } : {}),
         ...(m.blend!.angle ? { angle: m.blend!.angle.slice() } : {}) } : m.front;
       m.front = done;
@@ -2270,19 +2282,87 @@ export function advanceMovingGrid(
   if (f.angle && b.angle) {
     const ad = (g.angle && g.angle.length === n && g.angle !== f.angle) ? g.angle : new Float32Array(n);
     const fa = f.angle, ba = b.angle, newton = f.fracType === 'newton', nr = Math.max(1, Math.round(f.params[0] ?? 1));
-    for (let i = 0; i < n; i++) {
-      const u = fa[i]!, v = ba[i]!;
-      if (u < 0 || v < 0) { ad[i] = a < 0.5 ? v : u; continue; }
-      let ku = 0, kv = 0, uu = u, vv = v;
-      if (newton) { ku = Math.floor(u * nr); kv = Math.floor(v * nr); if (ku !== kv) { ad[i] = a < 0.5 ? v : u; continue; } uu = u * nr - ku; vv = v * nr - kv; }
-      const t = Math.atan2(Math.sin(2 * Math.PI * vv) * (1 - a) + Math.sin(2 * Math.PI * uu) * a,
-        Math.cos(2 * Math.PI * vv) * (1 - a) + Math.cos(2 * Math.PI * uu) * a) / (2 * Math.PI);
-      const w = t < 0 ? t + 1 : t;
-      ad[i] = newton ? (ku + w) / nr : w;
-    }
+    // The per-grid trig (`angleTrig`): the same `sin`/`cos`/band the loop computed per frame, once per grid. And the blend
+    // itself is LAZY (`lazyAngle`): a cell is blended when it is READ, by the same statements — only the cells the particles
+    // sample cost an atan2, not all 262 144 every frame.
+    const ft = angleTrig(f, newton, nr), bt = angleTrig(b, newton, nr);
+    let lz = LAZY_ANGLE.get(ad);
+    if (!lz || lz.stamp.length !== n) { lz = { fa, ba, ft, bt, a, newton, nr, stamp: new Int32Array(n), epoch: 0 }; LAZY_ANGLE.set(ad, lz); }
+    lz.fa = fa; lz.ba = ba; lz.ft = ft; lz.bt = bt; lz.a = a; lz.newton = newton; lz.nr = nr;
+    lz.epoch = (lz.epoch + 1) | 0;
+    if (lz.epoch === 0) { lz.stamp.fill(0); lz.epoch = 1; }
     g.angle = ad;
   } else if (f.angle) g.angle = f.angle;
   return g;
+}
+
+/**
+ * Post-v1.29.0 performance round — the angle's per-cell unit vector and (Newton) band, computed ONCE per angle array and
+ * cached: exactly the statements the circular blend evaluated per cell per FRAME — `ku = floor(u·nr)`, `uu = u·nr − ku`
+ * (Newton) or `uu = u`, then `sin(2π·uu)`, `cos(2π·uu)` — so the blend is bit-identical (`juliacheck`). Measured: those four
+ * trig calls over 262 144 cells were the bulk of Julia Rabbit Travelling Colours' 39 ms figure.
+ * ⚠️ Keyed on the ANGLE ARRAY (a WeakMap), never stored on the grid: the blend grid is built by spreading the front grid,
+ * so a cache field would ride along onto a copy holding a different angle array — a stale cache, silently wrong colours.
+ * A cell with no angle (`u < 0`) is never read through these.
+ */
+/** A lazily blended angle array's inputs and per-cell stamp (the cell holds this frame's value when `stamp === epoch`). */
+interface LazyAngle {
+  fa: Float32Array; ba: Float32Array;
+  ft: { s: Float64Array; c: Float64Array; k: Int32Array }; bt: { s: Float64Array; c: Float64Array; k: Int32Array };
+  a: number; newton: boolean; nr: number; stamp: Int32Array; epoch: number;
+}
+const LAZY_ANGLE = new WeakMap<Float32Array, LazyAngle>();
+
+/** The blended angle of `cell`, computed on first read this frame — the statements the full per-frame loop ran, verbatim. */
+function lazyAngleCell(ad: Float32Array, lz: LazyAngle, i: number): number {
+  if (lz.stamp[i] !== lz.epoch) {
+    lz.stamp[i] = lz.epoch;
+    const a = lz.a, u = lz.fa[i]!, v = lz.ba[i]!;
+    let ku = 0;
+    if (u < 0 || v < 0) ad[i] = a < 0.5 ? v : u;
+    else if (lz.newton && (ku = lz.ft.k[i]!) !== lz.bt.k[i]!) ad[i] = a < 0.5 ? v : u;
+    else {
+      const t = Math.atan2(lz.bt.s[i]! * (1 - a) + lz.ft.s[i]! * a, lz.bt.c[i]! * (1 - a) + lz.ft.c[i]! * a) / (2 * Math.PI);
+      const w = t < 0 ? t + 1 : t;
+      ad[i] = lz.newton ? (ku + w) / lz.nr : w;
+    }
+  }
+  // ⚠️ The STORED (Float32) value, never the assignment's double: a first read must equal every later one (`juliacheck` §M).
+  return ad[i]!;
+}
+
+/** A grid's angle at `cell` — the ONE reader of an angle grid (a lazily blended one is computed on read). */
+export function gridAngleAt(grid: EscapeGrid, cell: number): number {
+  const ad = grid.angle!;
+  const lz = LAZY_ANGLE.get(ad);
+  return lz ? lazyAngleCell(ad, lz, cell) : ad[cell]!;
+}
+
+/** Fill every not-yet-read cell of a lazily blended angle array (before it is copied whole). */
+function materialiseAngle(ad: Float32Array): void {
+  const lz = LAZY_ANGLE.get(ad);
+  if (!lz) return;
+  for (let i = 0; i < ad.length; i++) lazyAngleCell(ad, lz, i);
+}
+
+const ANGLE_TRIG = new WeakMap<Float32Array, { s: Float64Array; c: Float64Array; k: Int32Array; nr: number; newton: boolean }>();
+function angleTrig(g: EscapeGrid, newton: boolean, nr: number): { s: Float64Array; c: Float64Array; k: Int32Array } {
+  const ang = g.angle!, n = ang.length;
+  const hit = ANGLE_TRIG.get(ang);
+  if (hit && hit.nr === nr && hit.newton === newton) return hit;
+  const s = new Float64Array(n), c = new Float64Array(n), k = new Int32Array(n);
+  for (let i = 0; i < n; i++) {
+    const u = ang[i]!;
+    if (u < 0) continue;
+    let uu = u, ku = 0;
+    if (newton) { ku = Math.floor(u * nr); uu = u * nr - ku; }
+    k[i] = ku;
+    s[i] = Math.sin(2 * Math.PI * uu);
+    c[i] = Math.cos(2 * Math.PI * uu);
+  }
+  const entry = { s, c, k, nr, newton };
+  ANGLE_TRIG.set(ang, entry);
+  return entry;
 }
 
 // ── On the set: the Julia set itself, followed as the constant moves (`47.4`) ───────────────────────────────────────

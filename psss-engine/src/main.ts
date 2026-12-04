@@ -3640,9 +3640,13 @@ async function init() {
       fluidPrevCount = n;
       const emaAlpha = 0.3;
       const edgeMargin = 0.03;
+      // Post-v1.29.0 perf round — the buffers as LOCALS: `fluidPrevPositions`/`fluidSmoothedVel` are closure `let`s and
+      // `state.positions` a property, re-read every iteration (measured: this loop was 18 % of a 150 000-particle
+      // frame). The same reads and writes — the smoothed velocity still goes through its Float32 slot before `fade`.
+      const posArr = state.positions, prevArr = fluidPrevPositions, smVel = fluidSmoothedVel;
       for (let i = 0; i < n; i++) {
-        const px = state.positions[i * 3]!;
-        const py = state.positions[i * 3 + 1]!;
+        const px = posArr[i * 3]!;
+        const py = posArr[i * 3 + 1]!;
         const u = px / w;
         const v = py / h;
         uvs[i * 2]     = u;
@@ -3653,18 +3657,18 @@ async function init() {
         // to at least `n * 3` above, and a slot with no history reads zeros and is rejected by the
         // teleport guard below — so the branch is unconditional and `velUVs` is always written for
         // every index the consumer will read.
-        const dx = px - fluidPrevPositions[i * 3]!;
-        const dy = py - fluidPrevPositions[i * 3 + 1]!;
+        const dx = px - prevArr[i * 3]!;
+        const dy = py - prevArr[i * 3 + 1]!;
         const dMag = dx * dx + dy * dy;
         const rawVx = dMag < 900 ? (dx / w) * 0.08 : 0;
         const rawVy = dMag < 900 ? (dy / h) * 0.08 : 0;
-        fluidSmoothedVel[i * 2]     = fluidSmoothedVel[i * 2]! * (1 - emaAlpha) + rawVx * emaAlpha;
-        fluidSmoothedVel[i * 2 + 1] = fluidSmoothedVel[i * 2 + 1]! * (1 - emaAlpha) + rawVy * emaAlpha;
+        smVel[i * 2]     = smVel[i * 2]! * (1 - emaAlpha) + rawVx * emaAlpha;
+        smVel[i * 2 + 1] = smVel[i * 2 + 1]! * (1 - emaAlpha) + rawVy * emaAlpha;
         // Fade velocity to zero near edges so no energy accumulates at borders
         const ef = Math.min(u, 1 - u, v, 1 - v) / edgeMargin;
         const fade = ef < 1 ? ef * ef : 1;
-        velUVs[i * 2]     = fluidSmoothedVel[i * 2]! * fade;
-        velUVs[i * 2 + 1] = fluidSmoothedVel[i * 2 + 1]! * fade;
+        velUVs[i * 2]     = smVel[i * 2]! * fade;
+        velUVs[i * 2 + 1] = smVel[i * 2 + 1]! * fade;
       }
 
       // Save pure wave positions before advection — these become prevPositions next frame.

@@ -22,6 +22,7 @@
  *   §F  On the set: on the set, spread over it, exactly still when `c` is still, a bounded hop when it moves
  *   §G  Newton: known points reach their roots; basins relabel exactly under a rotation of the roots by 2π/3
  *   §H  the moving grid: the sliced build is BIT-IDENTICAL to the plain build (a starting motion must not jump)
+ *   §M  the lazy angle blend reads as the full blend; §N the reused escape sample is the sample at the particle
  */
 import { readFileSync, writeFileSync, unlinkSync } from 'node:fs';
 
@@ -405,7 +406,7 @@ await clause('§I the escape angle: mirrored points have angles a and 1 − a (c
 
 await clause('§J the moving grid blends the angle CIRCULARLY: every blended cell lies on the shorter arc between its two grids', AT, {
   what: 'a plain lerp of the angle',
-  load: () => mutant('generators/attractors.ts', 'ad[i] = newton ? (ku + w) / nr : w;', 'ad[i] = newton ? (ku + w) / nr : v + (u - v) * a;'),
+  load: () => mutant('generators/attractors.ts', 'ad[i] = lz.newton ? (ku + w) / lz.nr : w;', 'ad[i] = lz.newton ? (ku + w) / lz.nr : v + (u - v) * a;'),
 }, (M) => {
   const S = 128, B = [-1.6, -1.6, 1.6, 1.6], m = M.createMovingGrid();
   const cd = (x, y) => { const d = Math.abs(x - y) % 1; return Math.min(d, 1 - d); };
@@ -417,7 +418,7 @@ await clause('§J the moving grid blends the angle CIRCULARLY: every blended cel
       if (!m.back || !m.back.angle || g === m.front) continue;
       const fa = m.front.angle, ba = m.back.angle;
       for (let i = 0; i < S * S; i += 3) {
-        const u = fa[i], v = ba[i], w = g.angle[i];
+        const u = fa[i], v = ba[i], w = M.gridAngleAt(g, i);   // the blend is LAZY: read through its reader (§M)
         if (u < 0 || v < 0 || cd(u, v) > 0.45) continue;
         if (Math.abs(u - v) > 0.5) wraps++;
         checked++;
@@ -426,6 +427,67 @@ await clause('§J the moving grid blends the angle CIRCULARLY: every blended cel
     }
   }
   return [checked > 1000 && wraps > 0 && bad === 0, `${checked} blended cells (${wraps} across the 1 → 0 wrap), ${bad} off the shorter arc`];
+});
+
+await clause('§M the LAZY angle blend: cells read sparsely, as the flow reads them, equal the same cells of a blend read in full every frame — across grid completions (the frozen copy is filled first)', AT, {
+  what: 'the blend copied whole without filling its unread cells',
+  load: () => mutant('generators/attractors.ts', 'if (blending && m.blend!.angle) materialiseAngle(m.blend!.angle);', ''),
+}, (M) => {
+  // Post-v1.29.0 perf round — a blended cell is computed when READ (`gridAngleAt`); the per-frame full loop it replaced
+  // is what reading every cell every frame reproduces. Two moving grids in lockstep: A reads all, B 1 cell in 7.
+  const S = 128, B = [-1.6, -1.6, 1.6, 1.6], ma = M.createMovingGrid(), mb = M.createMovingGrid();
+  let n = 0, bad = 0, freezes = 0, seed = 11;
+  const rnd = () => (seed = (seed * 1664525 + 1013904223) >>> 0) % 7;
+  // The constant moves EVERY frame (a Motion loop), so a new grid keeps landing while the last blend is part-way — the
+  // case where the blend is frozen into a copy (`blending` in `advanceMovingGrid`), counted as `freezes`.
+  {
+    for (let f = 0; f < 900; f++) {
+      const th = (f / 900) * 2 * Math.PI, c = [-0.12256 + 0.03 * Math.cos(th), 0.74486 + 0.03 * Math.sin(th)];
+      const backA = ma.back, frontA = ma.front;
+      const ga = M.advanceMovingGrid(ma, 'julia', c, B, S, null, 6000, true);
+      const gb = M.advanceMovingGrid(mb, 'julia', c, B, S, null, 6000, true);
+      if (ma.back !== backA && ma.back !== null && ma.back !== frontA) freezes++;
+      if (!ga.angle) continue;
+      const all = new Float32Array(S * S);
+      for (let i = 0; i < S * S; i++) all[i] = M.gridAngleAt(ga, i);
+      for (let i = rnd(); i < S * S; i += 7) { n++; if (!Object.is(M.gridAngleAt(gb, i), all[i])) bad++; }
+    }
+  }
+  return [n > 100000 && freezes > 0 && bad === 0, `${n} sparse reads over ${freezes} mid-blend completions, ${bad} differ from the full read`];
+});
+
+await clause('§N the flow publishes the escape value AT the particle: the step\'s own sample of its new point is reused, and equals a fresh bilinear sample there', AT, {
+  what: 'the step\'s value taken at the OLD point',
+  load: () => mutant('generators/attractors.ts', 'FLOW_STEP[0] = nx; FLOW_STEP[1] = ny; FLOW_STEP[2] = newIter;', 'FLOW_STEP[0] = nx; FLOW_STEP[1] = ny; FLOW_STEP[2] = iterHere;'),
+}, (M) => {
+  const N = 4000, B = [-1.6, -1.6, 1.6, 1.6];
+  const s = M.createAttractorState(N);
+  const params = { type: 'julia', params: [-0.12256, 0.74486], blend: 1, bounds: B, maxIter: 256 };
+  M.initAttractorState(s, params);
+  const grid = M.advanceMovingGrid(M.createMovingGrid(), 'julia', params.params, B, 512, null);
+  const ox = new Float32Array(N), oy = new Float32Array(N), oz = new Float32Array(N), esc = new Float32Array(N), rs = new Float32Array(N);
+  // the reference: `sampleGrid`'s bilinear law, at the particle's (Float32-stored) position
+  const ref = (x, y) => {
+    const { data, bounds, size } = grid;
+    const fx = (x - bounds[0]) / (bounds[2] - bounds[0]) * size - 0.5, fy = (y - bounds[1]) / (bounds[3] - bounds[1]) * size - 0.5;
+    const ix = Math.floor(fx), iy = Math.floor(fy);
+    if (ix < 0 || ix >= size - 1 || iy < 0 || iy >= size - 1) return -1;
+    const tx = fx - ix, ty = fy - iy, k = iy * size + ix;
+    return data[k] * (1 - tx) * (1 - ty) + data[k + 1] * tx * (1 - ty) + data[k + size] * (1 - tx) * ty + data[k + size + 1] * tx * ty;
+  };
+  let n = 0, worst = 0;
+  for (let f = 0; f < 60; f++) {
+    M.iterateAttractor(s, params, ox, oy, oz, 1, { grid, outEscape: esc, outRespawn: rs });
+    if (f < 2) continue;
+    for (let i = 0; i < N; i++) {
+      if (rs[i] > 0) continue;
+      const e = ref(s.x[i], s.y[i]);
+      if (e < 0) continue;
+      n++; worst = Math.max(worst, Math.abs(esc[i] * grid.maxIter - e));
+    }
+  }
+  // Float32 storage of the position moves the sample by ~1e-5 iterations; a stale value moves it by a step's worth.
+  return [n > 100000 && worst < 0.01, `${n} stepped particles, worst |published − fresh sample| ${worst.toExponential(2)} iterations`];
 });
 
 /** Run a generator with Colour Travels on and hand each frame's private state to `visit` (TS `private` is not runtime-private). */

@@ -36,6 +36,10 @@ export const PERF_RUN_PRESETS: readonly string[] = [
   'Necklace Loop', 'Flame Relief',
   // Phase 50 — Connections (the pair scan and the link draw); Phase 49 — the 4-D figure (a Hopf fibration in motion).
   'Torus Knot Net', 'Hopf Torus Flow',
+  // Post-v1.29.0 performance round (owner, 2026-12-04) — the cost classes the list did not yet measure: Connections on a
+  // 4-D figure, Fluid Feedback (the advection field and the level readback), Electric Discharge (its own pass and
+  // buffers), Fluid Feedback on a flame, and Effects follow Speed (the re-timed trail).
+  'Hopf Woven Net', 'Fluid Feedback Bloom Rain', 'Quader Discharge', 'Flame Grand Julian Marbled', 'Earth flowing in Space',
 ];
 const SWITCH_WINDOW_MS = 3000;
 const SETTLE_MS = 10_000;
@@ -51,7 +55,8 @@ export const PERF_RUN_STORAGE_KEY = 'psss-perf-run-last';
  * ever and the log never arrives (found on the software renderer, where the heaviest presets draw < 1 fps).
  */
 const MAX_ROUNDS = 3;
-const SECTIONS = ['trail', 'figure', 'particles', 'lines', 'ribbons', 'warp', 'discharge', 'glow', 'grade', 'present', 'tiles'];
+// Phase 50 — `connections` (the link search and draw) is a section of its own, or its cost would sit unlogged.
+const SECTIONS = ['trail', 'figure', 'particles', 'lines', 'ribbons', 'connections', 'warp', 'discharge', 'glow', 'grade', 'present', 'tiles'];
 
 export function perfTestReel(): Reel {
   return { name: 'Performance Test', presets: [...PERF_RUN_PRESETS], playMode: 'sequential', playSeconds: PERF_RUN_HOLD_SECONDS, transition: 'fade' };

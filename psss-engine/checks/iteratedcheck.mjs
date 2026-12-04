@@ -1016,9 +1016,62 @@ console.log('\n=== L. Phase 52 — the flam3 model, the .flame reader, the gradi
       let off = 0;
       for (let i = 0; i < N; i++) for (let c = 0; c < 3; c++) {
         let u = fc[i] * K * cfg.colorFreq[c] + (pos * cfg.colorShift[c]) / (Math.PI * 2) + g.indexHueShift; u -= Math.floor(u);
-        if (Math.abs(st.colors[i * 3 + c] - lut[Math.round(u * 255) * 4 + c] / 255) > 1e-6) off++;
+        if (!Object.is(st.colors[i * 3 + c], Math.fround(lut[Math.round(u * 255) * 4 + c] / 255))) off++;   // EXACT (the perf round's tables)
       }
       return [off === 0 && pos > 0, `${off} of ${3 * N} channel values off the law at the flame colour (pos ${pos.toFixed(3)})`];
+    });
+
+  // ── post-v1.29.0 perf round: the flame colour pass rounds without Math.round — exact at the half-way hazard too ──
+  await clause('§L15b the flame Index colour is EXACTLY the law at every half-way point of the LUT rounding (x = n + ½ and its ulp neighbours, x = u · 255); the cosine table is the law bit for bit',
+    await imp('generators/lissajous.ts'),
+    // ⚠️ The seed is NOT "the rounded-up sum not corrected": measured, x = u · 255 never lands on the one hazard double
+    // (½ − 2⁻⁵⁴; 0 hits in ±200 000 ulps of u) — that correction is the identity proof's completeness, and removing it
+    // cannot fail here. Seeded instead: rounding by truncation, the half-way error a rewrite of the rounding makes.
+    { what: 'the index truncated instead of rounded', load: () => mutant('generators/lissajous.ts', 'let r = (x + 0.5) | 0;', 'let r = x | 0;') },
+    (Lm) => {
+      const fn = Lm.LissajousGenerator.prototype.writeFlameColours;
+      const lut = new Uint8Array(256 * 4);
+      for (let j = 0; j < 1024; j++) lut[j] = (j * 37 + 11) & 255;
+      // Coordinate 0, so u = frac(hue) exactly: hues whose x = u · 255 is the hazard (`Math.round(x)` ≠ `floor(x + ½)`).
+      // ⚠️ In doubles that is ONE value, x = ½ − 2⁻⁵⁴ (above 1 the sum n + 1 − ulp is representable): searched by ulp steps
+      // around ½ / 255, plus the exact-half and one-ulp-off neighbours of every n, which the law rounds up / down.
+      const dv = new DataView(new ArrayBuffer(8));
+      const step = (h, k) => { dv.setFloat64(0, h); dv.setBigInt64(0, dv.getBigInt64(0) + BigInt(k)); return dv.getFloat64(0); };
+      const hues = [];
+      for (let k = -400; k <= 400; k++) { const h = step(0.5 / 255, k); const x = h * 255; if (Math.round(x) !== Math.floor(x + 0.5)) hues.push(h); }
+      const hazards = hues.length;
+      for (let n = 1; n < 255; n += 7) for (const k of [-2, -1, 0, 1, 2]) hues.push(step((n + 0.5) / 255, k));
+      const N = 64, fc = new Float32Array(N), out = new Float32Array(N * 3);
+      let off = 0, n = 0;
+      for (const hue of hues) {
+        fn.call({ indexPalette: { kind: 'lut', lut }, figColour: fc, colorFreq: [1, 1, 1], colorShift: [0, 0, 0], indexHueShift: hue }, N, 1, out);
+        for (let c = 0; c < 3; c++) { n++; let u = hue; u -= Math.floor(u); if (!Object.is(out[c], Math.fround(lut[Math.round(u * 255) * 4 + c] / 255))) off++; }
+      }
+      // the LUT branch on random coordinates with negative and large phases (the guarded integer floor, both sides of 0)
+      const fc3 = new Float32Array(3000), out3 = new Float32Array(9000);
+      for (let i = 0; i < 3000; i++) fc3[i] = i % 50 === 0 ? i % 2 : Math.random();
+      for (const pos3 of [0.13, -57.3, 4.1e9]) {
+        fn.call({ indexPalette: { kind: 'lut', lut }, figColour: fc3, colorFreq: [1, 2.5, 0.3], colorShift: [0.7, -1.3, 2.1], indexHueShift: -0.37 }, 3000, pos3, out3);
+        for (let i = 0; i < 3000; i++) for (let c = 0; c < 3; c++) {
+          n++;
+          let u = fc3[i] * (255 / 256) * [1, 2.5, 0.3][c] + (pos3 * [0.7, -1.3, 2.1][c]) / (Math.PI * 2) - 0.37; u -= Math.floor(u);
+          if (!Object.is(out3[i * 3 + c], Math.fround(lut[Math.round(u * 255) * 4 + c] / 255))) off++;
+        }
+      }
+      // the cosine ('ab') branch — the per-entry table against the per-particle law, random coordinates
+      const T = Float64Array.from({ length: 4096 }, (_, j) => Math.sin((2 * Math.PI * j) / 4096));
+      const M2 = 3000, fc2 = new Float32Array(M2), out2 = new Float32Array(M2 * 3);
+      for (let i = 0; i < M2; i++) fc2[i] = i % 50 === 0 ? i % 2 : Math.random();
+      const ab = { kind: 'ab', base: [100, 50, 200], amp: [300, -120, 90] }, freq = [1, 2.5, 0.3], shift = [0.7, -1.3, 2.1];
+      fn.call({ indexPalette: ab, figColour: fc2, colorFreq: freq, colorShift: shift, indexHueShift: 0.37 }, M2, 5.7, out2);
+      let off2 = 0;
+      for (let i = 0; i < M2; i++) for (let c = 0; c < 3; c++) {
+        let u = fc2[i] * (255 / 256) * freq[c] + (5.7 * shift[c]) / (Math.PI * 2) + 0.37; u -= Math.floor(u);
+        let v = ab.base[c] + T[Math.min(4095, Math.floor(u * 4096))] * ab.amp[c]; if (v < 0) v = 0; if (v > 255) v = 255;
+        if (!Object.is(out2[i * 3 + c], Math.fround(v / 255))) off2++;
+      }
+      return [off === 0 && off2 === 0,
+        `${hazards} hazard hue(s) (none reachable, see the seed) + ${hues.length - hazards} half-way neighbours, ${off} of ${n} LUT values off the law; ${off2} of ${3 * M2} cosine values off the law`];
     });
 
   // ── owner 2026-11-29: "you should not enable Density Refraction by default any more" ──

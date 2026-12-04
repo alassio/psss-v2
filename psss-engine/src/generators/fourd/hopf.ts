@@ -72,15 +72,18 @@ export function fibrePoint(eta: number, phi: number, s: number, p: Float64Array 
 export function hopfParticles(h: HopfShape, N: number, flowS: number, out4: Float64Array, fibre: Float32Array): void {
   const F = fibreTotal(h);
   const base: [number, number] = [0, 0];
-  const p = [0, 0, 0, 0];
   let i = 0;
   for (let f = 0; f < F && i < N; f++) {
     const n = Math.floor(((f + 1) * N) / F) - Math.floor((f * N) / F);
     fibreBase(h, f, base);
     const fv = (f + 0.5) / F;
+    // `fibrePoint`, inlined with its `sin η`/`cos η` taken ONCE per fibre (they depend on the fibre alone): the same
+    // statements on the same operands, bit-identical — two of the six trig calls per particle per frame saved.
+    const phi = base[1], se = Math.sin(base[0]), ce = Math.cos(base[0]), nn = Math.max(1, n);
     for (let k = 0; k < n && i < N; k++, i++) {
-      fibrePoint(base[0], base[1], (TAU * k) / Math.max(1, n) + flowS, p);
-      out4[i * 4] = p[0]!; out4[i * 4 + 1] = p[1]!; out4[i * 4 + 2] = p[2]!; out4[i * 4 + 3] = p[3]!;
+      const s = (TAU * k) / nn + flowS;
+      out4[i * 4] = se * Math.cos(s + phi); out4[i * 4 + 1] = se * Math.sin(s + phi);
+      out4[i * 4 + 2] = ce * Math.cos(s); out4[i * 4 + 3] = ce * Math.sin(s);
       fibre[i] = fv;
     }
   }

@@ -4486,7 +4486,7 @@ Measured on the same machine: no time left in `readPixels`, and the main view's 
 30–50 % to 7–16 %.
 
 **`?perf=1` measures all of this on the machine it runs on.** It brackets each section of the main frame —
-the trail's decay pass, the figure computation, the particle or splat draw, Neon Lines, ribbons, the
+the trail's decay pass, the figure computation, the particle or splat draw, Neon Lines, ribbons, Connections, the
 Translation Map warp, Electric Discharge, bloom, the grade (or, without one, the plain present blit) and the
 tiles — and reports CPU milliseconds per frame always, and GPU milliseconds where the browser offers
 `EXT_disjoint_timer_query_webgl2`. The GPU queries are collected frames later, never waited on, and a window in
@@ -4497,13 +4497,15 @@ animation clamps a long frame to 100 ms for its speed, the readout does not — 
 single frame of the last ten seconds, the reading for a lone hitch such as a reel's preset switch, which a
 half-second p95 cannot show.
 
-**`?reel=2` makes the measurement repeatable.** It plays a fixed test reel — a measurement set of 18 presets, one or
-more per cost class (wave, curve and attractor figures; star, splat, two-pass smoke, liquid and Neon Lines drawing;
-curl noise; the physarum and fluid-advection fields, whose readbacks are synchronous) — through the ordinary reel
+**`?reel=2` makes the measurement repeatable.** It plays a fixed test reel — a measurement set of 29 presets, one or
+more per cost class (wave, curve and attractor figures; the moving escape-time flows, flames and the 4-D figure; star,
+splat, two-pass smoke, liquid, Neon Lines, Connections and Electric Discharge drawing; curl noise; the physarum and
+fluid-advection fields, whose readbacks are synchronous) — through the ordinary reel
 presentation, held 16 s each, with a `fade` transition. For each preset it records the switch freeze (the longest
 frame in the first 3 s), then opens the readout's capture window after a 10 s settle and closes it 5 s later:
 frame rate, p50, p95 and worst frame, and the CPU and GPU milliseconds per section averaged over the window. Only
-full-screen frames are captured. The test reel is handed to the reel player directly and never enters the reel
+full-screen frames are captured — the page in full screen, or a window that covers the whole screen (a kiosk-mode
+browser), which therefore measures without a click. The test reel is handed to the reel player directly and never enters the reel
 library. When every preset has a row the reel stops and the log is downloaded, printed to the console and kept in
 `localStorage` under `psss-perf-run-last`. The list is fixed so that logs from different machines and versions stay
 comparable; a new preset is added at the end.

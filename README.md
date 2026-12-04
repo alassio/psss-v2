@@ -1,8 +1,8 @@
 # PSSS V2 — new generation Particle Systems Screen Saver
 
-<!-- LATEST-RELEASE:BEGIN — generated from release-notes/v1.29.0.md; edit that file, never this block -->
-> **🆕 Latest release: [v1.29.0](https://github.com/alassio/psss-v2/releases/tag/v1.29.0)** — **New since v1.27.0: webs of light between the strands of a figure, and a figure that lives in four dimensions.** **Connections** draws faint lines between particles that are close in space but lie on different parts of the figure, so a web spans its strands and grows and dissolves as the figure moves. The new figure type **4-D figure** is a Hopf fibration: circles filling the sphere of four dimensions, every two of them linked once, turned in four dimensions and projected into the view. Seven new presets show both.
-> [What's new, and the downloads →](https://github.com/alassio/psss-v2/releases/tag/v1.29.0)
+<!-- LATEST-RELEASE:BEGIN — generated from release-notes/v1.29.1.md; edit that file, never this block -->
+> **🆕 Latest release: [v1.29.1](https://github.com/alassio/psss-v2/releases/tag/v1.29.1)** — **The moving Julia figures and the 4-D figure run much faster, and every preset looks exactly as before.** The colour of a moving Julia figure is now worked out only where its particles are, its flow takes fewer samples, and flames and the 4-D figure compute their colours and circles with less work. On the test machine **Julia Rabbit Travelling Colours** went from 24 to 86 fps, **Julia Grand Tour** from 85 to 108 fps, and both Hopf demos now hold the full 120 fps.
+> [What's new, and the downloads →](https://github.com/alassio/psss-v2/releases/tag/v1.29.1)
 <!-- LATEST-RELEASE:END -->
 
 [![A live frame from the PSSS V2 engine — click to run it in your browser](manual-images/hero.png)](https://alassio.github.io/psss-v2/)
@@ -140,7 +140,7 @@ Some URL parameters are useful while developing:
 | Parameter | What it does |
 |---|---|
 | `?reel=1` | Start the main reel immediately, full screen, with the UI hidden. `?reel=0` forces it off. |
-| `?reel=2` | Run the **performance test reel**: 18 presets covering every kind of cost, each measured for 5 s in full screen after a 10 s settle, then a log is downloaded and shown. Click once to go full screen. Implies `?perf=1`. |
+| `?reel=2` | Run the **performance test reel**: 29 presets covering every kind of cost, each measured for 5 s in full screen after a 10 s settle, then a log is downloaded and shown. Click once to go full screen. Implies `?perf=1`. |
 | `?screensaver=1` | Behave like the Windows screensaver: play, and quit on the first key press, click or mouse move. |
 | `?preset=<name>` | Start on a named preset instead of a random one, e.g. `?preset=Quader`. |
 | `?tab=<name>` | Open the Lab on a named tab, e.g. `?tab=reel`, `?tab=visual-fx`. |

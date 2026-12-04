@@ -300,6 +300,9 @@ export interface AttractorStrandSettings {
 
 /** Phase 52 — one turn of sine, 4 096 entries: the flame's cosine-palette colour law (`writeFlameColours`). */
 const FLAME_SIN_TAB = Float64Array.from({ length: 4096 }, (_, j) => Math.sin((2 * Math.PI * j) / 4096));
+/** `writeFlameColours`' per-call value tables (reused: one allocation, not one per frame). */
+let FLAME_LUT_SCRATCH = new Float64Array(1024);
+const FLAME_VAL_SCRATCH = new Float64Array(4096);
 
 export class LissajousGenerator implements Generator {
   readonly id = 'lissajous';
@@ -1430,13 +1433,31 @@ export class LissajousGenerator implements Generator {
    */
   private writeFlameColours(count: number, pos: number, out: Float32Array): void {
     const ip = this.indexPalette, fc = this.figColour, K = 255 / 256;
+    /*
+     * Post-v1.29.0 perf round — the per-particle tail as a TABLE LOOK-UP: everything after the table index depends on
+     * the index alone (`lut[j] / 255`; `clamp(base + T[j] · amp) / 255`), so it is evaluated once per entry per call —
+     * the same statements on the same operands, bit-identical — instead of once per particle per channel (a division
+     * and a clamp ×3 × 150 000; measured ~20 % of a 150 000-particle flame frame). The particle loop is unchanged.
+     */
     if (ip !== null && ip.kind === 'lut' && ip.lut) {
       const lut = ip.lut, hue = this.indexHueShift;
+      const L = FLAME_LUT_SCRATCH.length >= lut.length ? FLAME_LUT_SCRATCH : (FLAME_LUT_SCRATCH = new Float64Array(lut.length));
+      for (let j = 0; j < lut.length; j++) L[j] = lut[j]! / 255;
       for (let c = 0; c < 3; c++) {
         const f = this.colorFreq[c]!, k = (pos * this.colorShift[c]!) / (Math.PI * 2) + hue;
         for (let i = 0; i < count; i++) {
-          let u = fc[i]! * K * f + k; u -= Math.floor(u);
-          out[i * 3 + c] = lut[Math.round(u * 255) * 4 + c]! / 255;
+          let u = fc[i]! * K * f + k;
+          // `u −= Math.floor(u)` with the floor as `| 0` inside the int32 range (truncation corrected below zero — exact;
+          // `Math.floor` outside it and for NaN): measured 2x faster in Edge, where `Math.floor` is the loop's cost.
+          let t: number;
+          if (u > -2147483648 && u < 2147483647) { t = u | 0; if (t > u) t--; } else t = Math.floor(u);
+          u -= t;
+          // `Math.round(x)` on 0 ≤ x ≤ 255, exactly and ~2.7x faster: `(x + 0.5) | 0` is it unless the sum ROUNDED up
+          // onto the next integer (`r − 0.5 > x`, a rarely taken — so well predicted — branch). NaN stays NaN.
+          const x = u * 255;
+          let r = (x + 0.5) | 0;
+          if (r - 0.5 > x) r--;
+          out[i * 3 + c] = x === x ? L[r * 4 + c]! : NaN;
         }
       }
       return;
@@ -1444,15 +1465,18 @@ export class LissajousGenerator implements Generator {
     const cBase = (ip !== null && ip.kind === 'ab' && ip.base) ? ip.base : this.colorBase;
     const cAmp = (ip !== null && ip.kind === 'ab' && ip.amp) ? ip.amp : this.colorAmp;
     const hueTurns = (ip !== null && ip.kind === 'ab') ? this.indexHueShift : 0;
-    const T = FLAME_SIN_TAB, M = FLAME_SIN_TAB.length;
+    const T = FLAME_SIN_TAB, M = FLAME_SIN_TAB.length, V = FLAME_VAL_SCRATCH;
     for (let c = 0; c < 3; c++) {
       const f = this.colorFreq[c]!, k = (pos * this.colorShift[c]!) / (Math.PI * 2) + hueTurns, base = cBase[c]!, amp = cAmp[c]!;
-      for (let i = 0; i < count; i++) {
-        let u = fc[i]! * K * f + k; u -= Math.floor(u);
-        let val = base + T[Math.min(M - 1, Math.floor(u * M))]! * amp;
+      for (let j = 0; j < M; j++) {
+        let val = base + T[j]! * amp;
         if (val < 0) val = 0;
         if (val > 255) val = 255;
-        out[i * 3 + c] = val / 255;
+        V[j] = val / 255;
+      }
+      for (let i = 0; i < count; i++) {
+        let u = fc[i]! * K * f + k; u -= Math.floor(u);
+        out[i * 3 + c] = V[Math.min(M - 1, Math.floor(u * M))]!;
       }
     }
   }

@@ -95,6 +95,36 @@ console.log('§A — Hopf fibres: on the 3-sphere, linked once');
 }
 
 // ---------------------------------------------------------------------------------------------------------------- §B
+console.log('§A4 — the particle layout is the fibre law, bit for bit');
+{
+  // Post-v1.29.0 perf round — `hopfParticles` inlines `fibrePoint` with sin η / cos η taken once per fibre: every
+  // particle must equal `fibreBase` + `fibrePoint` exactly (the same statements on the same operands), every pattern.
+  const law = (M, h, N, flowS) => {
+    const out = new Float64Array(N * 4), fib = new Float32Array(N);
+    M.hopfParticles(h, N, flowS, out, fib);
+    const F = M.fibreTotal(h), b = [0, 0], p = [0, 0, 0, 0];
+    let i = 0, off = 0;
+    for (let f = 0; f < F && i < N; f++) {
+      const n = Math.floor(((f + 1) * N) / F) - Math.floor((f * N) / F);
+      M.fibreBase(h, f, b);
+      for (let k = 0; k < n && i < N; k++, i++) {
+        M.fibrePoint(b[0], b[1], (TAU * k) / Math.max(1, n) + flowS, p);
+        for (let c = 0; c < 4; c++) if (!Object.is(out[i * 4 + c], p[c])) off++;
+        if (!Object.is(fib[i], Math.fround((f + 0.5) / F))) off++;
+      }
+    }
+    return off;
+  };
+  const run = (M) => { let off = 0;
+    for (const pattern of ['torus', 'nested', 'spiral', 'rings']) for (const [N, s] of [[5000, 0.3], [4999, -2.7], [37, 11]])
+      off += law(M, { pattern, fibres: 23, latitude: 0.8, spread: 1.2, tori: 3, turns: 2.5 }, N, s);
+    return off; };
+  const off = run(H);
+  chk('§A4 hopfParticles = fibreBase + fibrePoint for every particle, bit for bit (4 patterns, 3 counts)', off === 0, `${off} values differ`);
+  const bad = await mutant('hopf.ts', 'swapsc', [['se = Math.sin(base[0]), ce = Math.cos(base[0])', 'se = Math.cos(base[0]), ce = Math.sin(base[0])']]);
+  seed('§A4 vs sin η and cos η swapped in the per-fibre hoist', run(bad) > 0);
+}
+
 console.log('§B — stereographic: circles stay circles');
 {
   const residual = (pts) => {
