@@ -4,7 +4,7 @@ import { detectBackend } from './core/compute-backend.ts';
 import { BOX_FOLD_DEFAULT_LIMIT, CHANNEL_DRIVERS } from './core/deform-limits.ts';
 import { FRACTAL_FOLD_DEFAULT_LIMIT, FRACTAL_FOLD_DEFAULT_SCALE } from './core/fractal-fold.ts';
 import { createDefaultConfig } from './core/config.ts';
-import { compileProgram, TRAIL_SANITISE_GLSL, DIAG_SENTINEL, DIAG_SENTINEL_THRESHOLD } from './core/gl-program.ts';
+import { compileProgram, COMPILE_STATS, TRAIL_SANITISE_GLSL, DIAG_SENTINEL, DIAG_SENTINEL_THRESHOLD } from './core/gl-program.ts';
 import { PresetManager } from './presets/manager.ts';
 // The version-suffix rule, shared with the import path rather than reimplemented — see `renamePreset`.
 import { nextVersionedName } from './ui/synthesis-lab/export.ts';
@@ -2573,6 +2573,17 @@ async function init() {
   let perfHud: PerfHud | null = null;
   /** `?reel=2` — the performance test reel's recorder (`ui/perf-run.ts`); null otherwise. */
   let perfRun: PerfRun | null = null;
+  /**
+   * Phase 56 (`56.B0`) — under the perf reel only: the CPU milliseconds of each part of the preset switch being applied
+   * (`null` otherwise, so `phase` is a plain call). Read by `PerfRun.noteSwitch` into the log's switch breakdown.
+   */
+  let switchPhases: Record<string, number> | null = null;
+  const phase = <T,>(k: string, f: () => T): T => {
+    const sp = switchPhases;
+    if (sp === null) return f();
+    const t = performance.now();
+    try { return f(); } finally { sp[k] = (sp[k] ?? 0) + performance.now() - t; }
+  };
 
   /**
    * How much of the TransMap effect survives the active attractor blend — `1.0` = full, `0.0` = off.
@@ -5495,6 +5506,9 @@ async function init() {
 
   // --- Shared preset-change logic ---
   function applyPresetChange(newPreset: UnifiedPreset): void {
+    const switchT0 = perfRun ? performance.now() : 0;
+    const compile0 = COMPILE_STATS.ms, compiles0 = COMPILE_STATS.count;
+    if (perfRun) switchPhases = {};
     preset = newPreset;
     // Inert unless `?gldiag=1`. See `glDiagRearm` — a one-shot that fires on the startup preset can never
     // observe a configuration the reporter has to click their way to.
@@ -5505,19 +5519,17 @@ async function init() {
     // delta from ordinary motion reaches 0.19, so no magnitude threshold separates the two (see `smoothDepthBand`).
     // Placed in `applyPresetChange` because it is the ONE apply path (invariant 23) — the startup preset included.
     depthField.resetBand();
-    generator.dispose();
-    initGenerator(generator, preset, canvas.width, canvas.height);
+    phase('generator', () => { generator.dispose(); initGenerator(generator, preset, canvas.width, canvas.height); });
     // Reset attractor state: use the preset's own fractal config (not leftover UI state)
     // ⚠️ **The `if` half moved into `applyPresetFractalAttractor` (v8 16.18) because the bypass restore needs
     // the identical five lines — an EXTRACTION with two callers, not a tidy-up.** The `else` half stays here:
     // clearing the attractor is what a preset change does and what a bypass restore must NOT do.
-    if (!applyPresetFractalAttractor(preset)) {
+    if (!phase('generator', () => applyPresetFractalAttractor(newPreset))) {
       currentAttractorIndex = -1;
       currentBlend = 0;
       generator.setAttractor(null);
     }
-    renderer.dispose();
-    initRenderer(renderer, backend, preset, canvas.width, canvas.height);
+    phase('renderer', () => { renderer.dispose(); initRenderer(renderer, backend, preset, canvas.width, canvas.height); });
     // Film look: from the overlay if the preset declares one, else RESET TO `Legacy`.
     //
     // This fell back to `currentFilmLook` until 2026-08-06, i.e. a preset with no `overlay.filmLook`
@@ -5546,9 +5558,8 @@ async function init() {
     overlayPalette = preset.overlay?.palette;
     overlayPaletteMapping = preset.overlay?.paletteMapping;
     overlayPaletteHueShift = preset.overlay?.paletteHueShift ?? 0;
-    applyFilmLook(incomingFilmLook);
-    transMap.dispose();
-    initTransMap(transMap, gl, preset, canvas.width, canvas.height);
+    phase('filmLook', () => applyFilmLook(incomingFilmLook));
+    phase('transMap', () => { transMap.dispose(); initTransMap(transMap, gl, preset, canvas.width, canvas.height); });
     // `trailDecay` is NOT set from `preset.renderer.decayFactor` here — style 6 overrides it, so it is
     // derived once by `applyFluidFeedbackState()` below, after the overlay has settled both the style
     // and `currentFluidFeedback`. Assigning it here as well would put the decision in two places, which
@@ -5712,7 +5723,7 @@ async function init() {
       // `applyOverlayConfigBlocks` both re-hand again once they have settled the incoming preset's
       // values, so this is not the authoritative apply. It exists so the window between the two is
       // never a renderer with no material at all.
-      reinitRenderer(currentRenderMode);
+      phase('renderer', () => reinitRenderer(currentRenderMode));
     }
     // Adopt the mode the renderer actually ended up in — either call above may have fallen back to 'star'
     // for want of `EXT_color_buffer_float` (ADR 010). Without this, `currentRenderMode` and the Visual FX
@@ -5728,7 +5739,7 @@ async function init() {
       currentTransMapEnabled = ov.transMapEnabled ?? preset.postProcessors.transMap.enabled;
       currentTransMapChain = chainFromOverlay(ov, preset.postProcessors.transMap.style, preset.postProcessors.transMap.ifsParams);
       currentIfsParams = cloneIfsParams(ov.ifsParams ?? preset.postProcessors.transMap.ifsParams ?? defaultIfsParams());
-      reinitTransMap();
+      phase('transMap', () => reinitTransMap());
     }
 
     // Warp mix, force field, procedural flow — always reset from overlay
@@ -5790,11 +5801,11 @@ async function init() {
     if (modeWithMaterial !== currentRenderMode) {
       previousRenderMode = currentRenderMode;
       currentRenderMode = modeWithMaterial;
-      reinitRenderer(modeWithMaterial);
+      phase('renderer', () => reinitRenderer(modeWithMaterial));
     } else if ((!currentMaterial || currentMaterial.preset === 'None') && currentRenderMode === 'splat') {
       const fallback = previousRenderMode !== 'splat' ? previousRenderMode : 'star';
       currentRenderMode = fallback;
-      reinitRenderer(fallback);
+      phase('renderer', () => reinitRenderer(fallback));
     }
 
     // Physarum, fluid, buoyancy, sparks, volume, crystal — shared with `resetOverlays` (D5).
@@ -5850,6 +5861,14 @@ async function init() {
     applyBypassToEngine();
 
     notifyExternalChange();
+    if (perfRun && switchPhases) {
+      switchPhases.total = performance.now() - switchT0;
+      switchPhases.compile = COMPILE_STATS.ms - compile0;          // a SUBSET of the parts above
+      switchPhases.programs = COMPILE_STATS.count - compiles0;
+      perfHud?.addCpu('apply', switchPhases.total);
+      perfRun.noteSwitch(newPreset.metadata.name, switchPhases);
+      switchPhases = null;
+    }
   }
 
   // --- Synthesis Lab integration ---

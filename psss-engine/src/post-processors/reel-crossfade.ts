@@ -1,4 +1,4 @@
-import { compileProgram, TRAIL_SANITISE_GLSL } from '../core/gl-program.ts';
+import { compileProgram, releaseProgram, TRAIL_SANITISE_GLSL } from '../core/gl-program.ts';
 
 /**
  * The Reel `'fade'` transition's image half — a frozen copy of the outgoing preset's last HDR frame,
@@ -224,8 +224,8 @@ export class ReelCrossfade {
   dispose(): void {
     const gl = this.gl;
     this.releaseTargets();
-    if (this.copyProgram) gl.deleteProgram(this.copyProgram);
-    if (this.mixProgram) gl.deleteProgram(this.mixProgram);
+    if (this.copyProgram) releaseProgram(gl, this.copyProgram);
+    if (this.mixProgram) releaseProgram(gl, this.mixProgram);
     if (this.quadVao) gl.deleteVertexArray(this.quadVao);
     if (this.quadVbo) gl.deleteBuffer(this.quadVbo);
     if (this.fallbackTex) gl.deleteTexture(this.fallbackTex);

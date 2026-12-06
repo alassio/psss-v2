@@ -1,5 +1,5 @@
 import type { Renderer, GeneratorState, ComputeBackend, GPUTarget,  RendererConfig } from '../core/interfaces.ts';
-import { compileProgram } from '../core/gl-program.ts';
+import { compileProgram, releaseProgram } from '../core/gl-program.ts';
 import type { WebGL2Backend } from '../core/compute-backend.ts';
 import type { PaletteMapping } from './film-looks.ts';
 import { TrajectoryPalette } from './trajectory-palette.ts';
@@ -298,7 +298,7 @@ export class NeonLineRenderer implements Renderer {
   dispose(): void {
     const gl = this.gl;
     if (!gl) return;
-    if (this.program) gl.deleteProgram(this.program);
+    if (this.program) releaseProgram(gl, this.program);
     if (this.vao) gl.deleteVertexArray(this.vao);
     if (this.histTexture) gl.deleteTexture(this.histTexture);
     // Invariant 1: null every deleted handle. `render()`'s guard is only a guard while these are null.

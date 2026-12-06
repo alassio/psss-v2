@@ -1,4 +1,4 @@
-import { compileProgram } from '../core/gl-program.ts';
+import { compileProgram, releaseProgram } from '../core/gl-program.ts';
 
 export interface BloomConfig {
   enabled: boolean;
@@ -211,10 +211,10 @@ export class BloomProcessor {
     if (!gl) return;
     for (const tex of this.mipTextures) gl.deleteTexture(tex);
     for (const fbo of this.mipFBOs) gl.deleteFramebuffer(fbo);
-    if (this.brightPassProgram) gl.deleteProgram(this.brightPassProgram);
-    if (this.downsampleProgram) gl.deleteProgram(this.downsampleProgram);
-    if (this.upsampleProgram) gl.deleteProgram(this.upsampleProgram);
-    if (this.compositeProgram) gl.deleteProgram(this.compositeProgram);
+    if (this.brightPassProgram) releaseProgram(gl, this.brightPassProgram);
+    if (this.downsampleProgram) releaseProgram(gl, this.downsampleProgram);
+    if (this.upsampleProgram) releaseProgram(gl, this.upsampleProgram);
+    if (this.compositeProgram) releaseProgram(gl, this.compositeProgram);
     if (this.quadVao) gl.deleteVertexArray(this.quadVao);
     this.mipTextures = [];
     this.mipFBOs = [];

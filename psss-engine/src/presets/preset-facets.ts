@@ -99,7 +99,11 @@ import type { PaletteMapping } from '../renderers/film-looks.ts';
 import { FILM_LOOKS, CUSTOMIZE_FILM_LOOK } from '../renderers/film-looks.ts';
 import { getAllPaletteNames, isGradientPalette } from './palettes.ts';
 import { CRYSTAL_SHAPES } from '../crystal/crystal-config.ts';
-import { ATTRACTOR_PRESETS } from '../generators/attractors.ts';
+import { ATTRACTOR_PRESETS, hasEscapeField } from '../generators/attractors.ts';
+// Phase 56 (`56.C`) — the Fluid Feedback block's resolver and vocabularies, and the Composer's copies detector (both
+// modules import types only, so this file still loads under bare Node).
+import { fluidFeedbackOf, FLUID_DRIVES, FOCUS_SOURCES, FOCUS_SHAPES, type FluidDrive, type FocusSource, type FocusShape } from '../post-processors/fluid-feedback.ts';
+import { detectCopies, readFigure } from '../ui/synthesis-lab/composer-model.ts';
 import { STRAND_CAPABLE } from '../generators/attractor-strand.ts';
 
 // ════════════════════════════════════════════════════════════════════════════════════════════════════
@@ -125,8 +129,12 @@ export type BooleanFacetKey =
   // 4. MOTION & FIELDS
   | 'motion:curlNoise' | 'motion:cohesion' | 'motion:fluidAdvection' | 'motion:physarum'
   | 'motion:liquidField' | 'motion:dye' | 'motion:forceField' | 'motion:forceGate'
+  // Phase 56 (`56.C2`) — Effects follow Speed (Phase 55).
+  | 'motion:followSpeed'
   // 5. TRANSLATION MAP
   | 'tm:enabled' | 'tm:chain2' | 'tm:warpFirst' | 'tm:dispersion' | 'tm:ifs'
+  // Phase 56 (`56.C2`) — a live Fluid Feedback layer at Strength `Levelled` (Phase 54).
+  | 'tm:ffLevelled'
   // 6. SURFACES
   | 'surface:liquid' | 'surface:volume'
   // 7. FIGURE
@@ -143,7 +151,11 @@ export type BooleanFacetKey =
   // Phase 48 (`48.7`) — the iterated-map figure types.
   | 'figure:limitset' | 'figure:flame'
   // Phase 49 (`49.5`) — the 4-D figure type.
-  | 'figure:fourd';
+  | 'figure:fourd'
+  // Phase 56 (`56.C2`) — an arrangement of copies (Phase 45, DETECTED), the wave basis's Sharpness (33/34), Grow (34).
+  | 'figure:copies' | 'figure:sharpness' | 'figure:grow'
+  // 8. COLOUR & GRADE — Phase 56 (`56.C2`): Colour Travels (Phase 51), read through the generator's own gate.
+  | 'colour:travels';
 
 /** The invented BAND keys (`22.D12`'s ⚙ marks) — closed unions, because their boundaries are authored here. */
 export type TrailDecayBand = 'crisp' | 'medium' | 'long' | 'veryLong';
@@ -171,6 +183,8 @@ export type FacetKey =
   | `dyeColour:${string}`
   | `gateBy:${string}`
   | `tmStyle:${number}`
+  // Phase 56 (`56.C2`) — the Fluid Feedback layer's Drive / Focus / Shape, sub-enums of `tmStyle:6`.
+  | `ffDrive:${FluidDrive}` | `ffFocus:${FocusSource}` | `ffShape:${FocusShape}`
   | `tint:${string}`
   | `attractorType:${string}`
   | `liveWaves:${LiveWavesBand}`
@@ -258,6 +272,18 @@ interface Resolved {
   /** `max abs(fm.base)` over LIVE axes of LIVE slots. ⚠️ A silent axis's authored winding must not set the band. */
   readonly maxWinding: number;
   readonly aspect: DesignAspect;
+  /**
+   * Phase 56 (`56.C`) — the live Fluid Feedback layer's resolved block (`fluidFeedbackOf`), or `null` when no live
+   * chain layer runs style 6. ⚠️ The block is `overlay.fluidFeedback`, never the chain layer's own fields.
+   */
+  readonly ff: ReturnType<typeof fluidFeedbackOf> | null;
+  /** Phase 56 — the wave figure is an arrangement of copies (`detectCopies`, the Composer's own detector). */
+  readonly copies: boolean;
+  /**
+   * Phase 56 — Colour Travels RUNS: the generator's `travelLive` gate verbatim (`lissajous.ts`) — the switch, a live
+   * escape-time figure on its Cloud (not On the set), and a field mapping other than Branch.
+   */
+  readonly colourTravels: boolean;
 }
 
 /**
@@ -351,7 +377,22 @@ function resolve(preset: UnifiedPreset): Resolved {
     paletteName: sel.name, paletteMapping: sel.mapping,
     filmLook: ov.filmLook ?? '',
     liveSlots, flat, maxWinding, aspect,
+    ff: liveStyles.includes(6) ? fluidFeedbackOf(ov.fluidFeedback) : null,
+    copies: wavesCopies(preset),
+    colourTravels: ov.paletteTravel === true && attractorType !== null && hasEscapeField(attractorType as never)
+      && !(ov.attractorLayout === 'onset' && attractorType === 'julia')
+      && TRAVEL_MAPPINGS.has(sel.mapping),
   };
+}
+
+/** Phase 56 — the field mappings Colour Travels moves (`FIELD_MAPPING_CHANNEL` of an escape figure, Branch excluded). */
+const TRAVEL_MAPPINGS: ReadonlySet<string> = new Set(['escape', 'trapPoint', 'trapAxis', 'basin', 'escapeAngle']);
+
+/** Phase 56 — a wave figure arranged as copies, by the Composer's own detector (`45.D`: DETECTED, never stored). */
+function wavesCopies(preset: UnifiedPreset): boolean {
+  if (resolveFigureType(preset.generators?.type, preset.generators ?? {}).type !== 'lissajous') return false;
+  if ((preset.generators?.waves?.length ?? 0) === 0) return false;
+  return detectCopies(readFigure(preset)) !== null;
 }
 
 // ════════════════════════════════════════════════════════════════════════════════════════════════════
@@ -397,6 +438,12 @@ export const GATE_BY_LABELS: Record<ForceGateSource, string> = {
  * precondition and is therefore kept: a chip that drops it would be the only place in the UI that hides it.
  */
 export const MAPPING_LABELS: Record<PaletteMapping, string> = PALETTE_MAPPING_LABELS;
+/** Phase 56 — the Fluid Feedback section's own option words (`visual-fx.ts`). */
+export const FF_DRIVE_LABELS: Record<FluidDrive, string> = { wake: 'Wake', gravity: 'Gravity', fountain: 'Fountain', drain: 'Drain' };
+export const FF_FOCUS_LABELS: Record<FocusSource, string> = {
+  everywhere: 'Everywhere', motion: 'Motion', stillness: 'Stillness', brightness: 'Brightness', depth: 'Depth', hue: 'Hue',
+};
+export const FF_SHAPE_LABELS: Record<FocusShape, string> = { none: 'None', spot: 'Spot', waterline: 'Waterline', ring: 'Ring' };
 export const DECAY_LABELS: Record<TrailDecayBand, string> = {
   crisp: 'Crisp', medium: 'Medium', long: 'Long', veryLong: 'Very long',
 };
@@ -697,6 +744,9 @@ const MOTION_GROUP: FacetGroup = {
         || (r.ov.taperDepthX ?? 0) !== 0 || (r.ov.taperDepthY ?? 0) !== 0 || (r.ov.taperDepthZ ?? 0) !== 0
         || (r.ov.bendDepthX ?? 0) !== 0 || (r.ov.bendDepthY ?? 0) !== 0 || (r.ov.bendDepthZ ?? 0) !== 0
         || (r.ov.invertAmount ?? 0) > 0),
+    bool('motion:followSpeed', 'Effects follow Speed',
+      'Presets whose trail, warps, Fluid Feedback, dye field and echoes run at the figure\'s Speed.',
+      (r) => r.ov.effectsFollowSpeed === true),
     bool('motion:curlNoise', 'Curl Noise',
       'Presets stirred by curl noise. Reads the block\'s `enabled` flag.',
       (r) => r.ov.curlNoise?.enabled === true),
@@ -789,6 +839,38 @@ const TRANSMAP_GROUP: FacetGroup = {
     bool('tm:ifs', 'IFS Transforms',
       'Presets running the Fractal Feedback style, the only consumer of the IFS transform list. Six presets author the list; four run the style.',
       (r) => r.liveStyles.includes(4)),
+    // Phase 56 (`56.C2`) — the Fluid Feedback layer's controls, each a SUB-ENUM of the style chip `tmStyle:6`
+    // (`facetcheck` §D: every live Fluid Feedback preset lands on exactly one value of each).
+    {
+      kind: 'enum', id: 'ffDrive', label: 'Drive',
+      tip: 'What pushes a live Fluid Feedback layer: the figure\'s own Wake, Gravity, a Fountain or a Drain.',
+      values: FLUID_DRIVES.map((d): FacetDef => ({
+        key: `ffDrive:${d}` as FacetKey, label: FF_DRIVE_LABELS[d],
+        tip: `Presets whose Fluid Feedback is driven by ${FF_DRIVE_LABELS[d]}.`,
+        test: (r) => r.ff !== null && r.ff.drive === d,
+      })),
+    },
+    {
+      kind: 'enum', id: 'ffFocus', label: 'Focus',
+      tip: 'Where a live Fluid Feedback layer is strongest: everywhere, or where the figure moves, is still, bright, near, or of one colour.',
+      values: FOCUS_SOURCES.map((f): FacetDef => ({
+        key: `ffFocus:${f}` as FacetKey, label: FF_FOCUS_LABELS[f],
+        tip: `Presets whose Fluid Feedback Focus is ${FF_FOCUS_LABELS[f]}.`,
+        test: (r) => r.ff !== null && r.ff.focus === f,
+      })),
+    },
+    {
+      kind: 'enum', id: 'ffShape', label: 'Shape',
+      tip: 'The shape a live Fluid Feedback layer is limited to, if any.',
+      values: FOCUS_SHAPES.map((s): FacetDef => ({
+        key: `ffShape:${s}` as FacetKey, label: FF_SHAPE_LABELS[s],
+        tip: `Presets whose Fluid Feedback Shape is ${FF_SHAPE_LABELS[s]}.`,
+        test: (r) => r.ff !== null && r.ff.shape === s,
+      })),
+    },
+    bool('tm:ffLevelled', 'Levelled',
+      'Presets whose live Fluid Feedback layer uses Strength Levelled — the same strength on every figure.',
+      (r) => r.ff !== null && r.ff.level === 'auto'),
   ],
 };
 
@@ -869,6 +951,19 @@ const FIGURE_GROUP: FacetGroup = {
       + 'turned in 4-D and projected. Reads the resolved figure type.',
       (r) => r.figureType === 'fourd'),
     // v8 Phase 41 (`41.S7`) — the growing curves: every plant demo and the two non-plant growth demos.
+    bool('figure:copies', 'Copies',
+      'Wave figures arranged as copies of one figure (Arrange copies in the Composer) — detected from the waves themselves, as the Composer does.',
+      (r) => r.copies),
+    bool('figure:sharpness', 'Sharpness',
+      'Wave figures with a faceted basis — Sharpness above 0 on any level, or a sharpness that breathes.',
+      (r) => {
+        if (r.figureType !== 'lissajous') return false;
+        const b = r.ov.sharpness ?? 0, s = r.ov.sharpnessStructure ?? b, d = r.ov.sharpnessDetail ?? b;
+        return b > 0 || s > 0 || d > 0 || ((r.ov.sharpnessDepth ?? 0) !== 0 && (r.ov.sharpnessRate ?? 0) > 0);
+      }),
+    bool('figure:grow', 'Grow',
+      'Wave figures whose amplitude ramps along the curve (Grow on any axis) — the figure widens or narrows from one end to the other.',
+      (r) => r.figureType === 'lissajous' && ((r.ov.growX ?? 0) !== 0 || (r.ov.growY ?? 0) !== 0 || (r.ov.growZ ?? 0) !== 0)),
     bool('figure:grows', 'Grows',
       'Self-similar curves that GROW on screen — plants growing from the trunk outwards, other curves unfolding level '
       + 'by level. Reads the resolved figure type and the Growth setting of the curve together.',
@@ -964,6 +1059,10 @@ const FIGURE_GROUP: FacetGroup = {
 const COLOUR_GROUP: FacetGroup = {
   id: 'colour', label: 'Colour & Grade', combinator: 'any', defaultOpen: false,
   rows: [
+    bool('colour:travels', 'Colour Travels',
+      'Escape-time presets whose colours move with the particles (Colour Travels) — counted only where the generator runs it: '
+      + 'a live Julia, Mandelbrot or Newton figure on its Cloud, with a field mapping other than Branch.',
+      (r) => r.colourTravels),
     {
       kind: 'enum', id: 'palette', label: 'Colour Palette',
       tip: 'The palette the frame resolves to, from the preset\'s own choice or from its film look — the film look carries the majority.',

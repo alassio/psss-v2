@@ -72,6 +72,9 @@ export class PerfHud {
   private readonly pool: WebGLQuery[] = [];
   private disjoint = false;
   private capture: PerfCapture | null = null;
+  /** Phase 56 (`56.B0`) — the CPU ms per section of the frame body being drawn, and of the last one finished. */
+  private frameCpu: Record<string, number> = {};
+  private lastFrameCpu: Record<string, number> = {};
 
   constructor(private readonly gl: WebGL2RenderingContext, private readonly src: PerfHudSources) {
     this.ext = (gl.getExtension('EXT_disjoint_timer_query_webgl2') as TimerExt | null) ?? null;
@@ -105,6 +108,7 @@ export class PerfHud {
       const ms = performance.now() - s;
       this.cpuMs.set(name, (this.cpuMs.get(name) ?? 0) + ms);
       if (this.capture) this.capture.cpuMs[name] = (this.capture.cpuMs[name] ?? 0) + ms;
+      this.frameCpu[name] = (this.frameCpu[name] ?? 0) + ms;
       this.cpuStart.delete(name);
     }
     if (this.active && this.active.name === name) this.closeQuery();
@@ -134,8 +138,20 @@ export class PerfHud {
   }
 
   /** Called once per main-loop frame with its interval in ms. */
+  /** Phase 56 (`56.B0`) — CPU-only time for this frame body (no GPU query, so an enclosing section's is untouched). */
+  addCpu(name: string, ms: number): void {
+    this.frameCpu[name] = (this.frameCpu[name] ?? 0) + ms;
+  }
+
+  /** Phase 56 (`56.B0`) — the CPU ms per section of the frame body that `frame()` last closed. */
+  lastFrameSections(): Record<string, number> {
+    return this.lastFrameCpu;
+  }
+
   frame(dt: number): void {
     const now = performance.now();
+    this.lastFrameCpu = this.frameCpu;
+    this.frameCpu = {};
     if (Number.isFinite(dt) && dt > 0) {
       this.dts.push(dt); this.recent.push([now, dt]);
       if (this.capture) { this.capture.dts.push(dt); this.capture.frames++; }

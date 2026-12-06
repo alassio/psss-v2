@@ -10,6 +10,7 @@ import type { CategoryLock } from './state.ts';
 import type { KeysWithMutate, MutateLaw } from './overlay-rules.ts';
 import type { PresetStatistics } from './preset-stats.ts';
 import { deepCopy } from './state.ts';
+import { closesAt } from '../ui/synthesis-lab/composer-model.ts';
 import { ATTRACTOR_ENTRY_BLEND, OVERLAY_RULES } from './overlay-rules.ts';
 import { ATTRACTOR_PRESETS } from '../generators/attractors.ts';
 import { STRAND_CAPABLE } from '../generators/attractor-strand.ts';
@@ -286,6 +287,26 @@ function gaussianRandom(): number {
  *
  * ⚠️ **It is also why the `overlay` scalars do NOT come through here** — see `jitterRuled()`.
  */
+/**
+ * Phase 56 (`56.A1`) — **the closing law: a winding that closes stays a whole number.** Measured before it
+ * (the Phase 56 closure census): the plain `jitter` below moved `fm.base` by `σ × (library range)` — a range
+ * that runs to 8000 — so 53 % (Subtle) / 38 % (Medium, Wild) of randomised CLOSED wave presets came out OPEN, every
+ * one by a non-whole winding. Here a closing winding moves by a whole-number step drawn RELATIVE to itself
+ * (`round(|w| · σ · g)`), keeps its sign, never becomes 0 (an axis at 0 is static — a different figure) and stays in
+ * the measured range; a winding at 0 stays 0. ⚠️ `56.D1`: a winding that does NOT close jitters exactly as before —
+ * an open figure stays free. ⚠️ `closesAt` is the Composer's ONE owner of the test — never a copy here.
+ */
+function jitterWinding(value: number, key: string, sigma: number, stats: PresetStatistics): number {
+  if (!closesAt(value)) return jitter(value, key, sigma, stats);
+  const w = Math.round(value);
+  if (w === 0) return 0;
+  let n = w + Math.round(Math.abs(w) * sigma * gaussianRandom());
+  const range = stats.paramRanges.get(key);
+  if (range) n = Math.min(Math.floor(range.max), Math.max(Math.ceil(range.min), n));
+  if (n === 0 || Math.sign(n) !== Math.sign(w)) n = w;
+  return n;
+}
+
 function jitter(value: number, key: string, sigma: number, stats: PresetStatistics): number {
   const range = stats.paramRanges.get(key);
   if (!range) return value;
@@ -541,7 +562,7 @@ function applyGaussianJitter(preset: UnifiedPreset, sigma: number, locks: Set<Ca
       const wave = preset.generators.waves[w]!;
       for (let a = 0; a < 3; a++) {
         const ax = wave.axes[a]!;
-        ax.fm.base = jitter(ax.fm.base, `wave${w}.axis${a}.fm.base`, sigma, stats);
+        ax.fm.base = jitterWinding(ax.fm.base, `wave${w}.axis${a}.fm.base`, sigma, stats);   // Phase 56 (`56.A1`)
         ax.fm.amplitude = jitter(ax.fm.amplitude, `wave${w}.axis${a}.fm.amplitude`, sigma, stats);
         ax.fm.frequency = jitter(ax.fm.frequency, `wave${w}.axis${a}.fm.frequency`, sigma, stats);
         ax.am.base = jitter(ax.am.base, `wave${w}.axis${a}.am.base`, sigma, stats);
@@ -1230,7 +1251,9 @@ function applyFreqDoubling(preset: UnifiedPreset, locks: Set<CategoryLock>): voi
   const a = Math.floor(Math.random() * 3);
   const axis = waves[w]!.axes[a]!;
   axis.fm.frequency *= 2;
-  axis.fm.base *= 0.8;
+  // Phase 56 (`56.A2`) — a winding that closes stays whole (never 0); an open one scales as before (`56.D1`).
+  const b = axis.fm.base;
+  axis.fm.base = closesAt(b) && Math.round(b) !== 0 ? (Math.round(b * 0.8) || Math.sign(b)) : b * 0.8;
 }
 
 /**

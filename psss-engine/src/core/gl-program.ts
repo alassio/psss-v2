@@ -68,12 +68,153 @@ function compileStage(
  *
  * @param label Names the program in any thrown message — e.g. `'TransMap fluid feedback'`.
  */
+/** Phase 56 (`56.B0`) — the CPU ms spent in `compileProgram` since load, and how many programs it COMPILED (perf reel). */
+export const COMPILE_STATS = { ms: 0, count: 0 };
+
+/**
+ * Phase 56 (`56.B1`) — **programs compile once per session.** Measured with the performance test reel (`?reel=2`, Phase 56):
+ * compiling was 85–95 % of a preset switch's CPU time — 4 to 12 programs re-linked on EVERY switch (`Lava Flow` 128 of
+ * its 132 ms), because every owner deleted its programs on `dispose()` and recompiled them on `init()`.
+ *
+ * So `compileProgram` hands out a CACHED program when an identical one (same label and sources) is free, and owners
+ * `releaseProgram` instead of deleting. ⚠️⚠️ **A reused program is returned in a FRESH program's state**: GL keeps
+ * uniform values ON THE PROGRAM, and a newly linked program has every uniform at 0 — an owner that relies on that
+ * default (a flag set only when a feature is on) would draw differently on a program its predecessor had set. Every
+ * active uniform is therefore zeroed on reuse (`resetUniforms`), which is exactly the state a new link gives.
+ * ⚠️ **Exclusive**: a program is handed out only while no other owner holds it (two owners sharing one program would
+ * share its uniforms mid-frame). ⚠️ **Safe against a missed call site**: a cached program some owner still deletes
+ * directly, or one lost with the context, fails `gl.isProgram` and is dropped — a recompile, never a black frame.
+ * ⚠️ **Bounded**: at most `PROGRAM_CACHE_LIMIT` RELEASED programs are kept per context (least recently released
+ * evicted) — the TransMap chain warp is generated per chain, so an endless reel of chains must not grow the cache.
+ */
+export const PROGRAM_CACHE_LIMIT = 96;
+
+interface CacheEntry { readonly key: string; inUse: boolean; tick: number; }
+interface ProgramCache { readonly byKey: Map<string, WebGLProgram[]>; readonly meta: Map<WebGLProgram, CacheEntry>; tick: number; }
+const CACHES = new WeakMap<WebGL2RenderingContext, ProgramCache>();
+
+/** Phase 56 — cache statistics (the perf reel and `glslcheck` read them). */
+export const PROGRAM_CACHE_STATS = { hits: 0, compiles: 0, evictions: 0 };
+
+function cacheOf(gl: WebGL2RenderingContext): ProgramCache {
+  let c = CACHES.get(gl);
+  if (!c) { c = { byKey: new Map(), meta: new Map(), tick: 0 }; CACHES.set(gl, c); }
+  return c;
+}
+
+function forget(c: ProgramCache, p: WebGLProgram): void {
+  const m = c.meta.get(p);
+  if (!m) return;
+  c.meta.delete(p);
+  const list = c.byKey.get(m.key);
+  if (!list) return;
+  const i = list.indexOf(p);
+  if (i >= 0) list.splice(i, 1);
+  if (list.length === 0) c.byKey.delete(m.key);
+}
+
+/** Every active uniform of `p` to 0 — a freshly linked program's state. Restores the bound program. */
+function resetUniforms(gl: WebGL2RenderingContext, p: WebGLProgram): void {
+  const n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS) as number;
+  if (!n) return;
+  const prev = gl.getParameter(gl.CURRENT_PROGRAM) as WebGLProgram | null;
+  gl.useProgram(p);
+  for (let i = 0; i < n; i++) {
+    const info = gl.getActiveUniform(p, i);
+    if (!info) continue;
+    const base = info.name.endsWith('[0]') ? info.name.slice(0, -3) : info.name;
+    for (let e = 0; e < info.size; e++) {
+      const loc = gl.getUniformLocation(p, info.size > 1 ? `${base}[${e}]` : info.name);
+      if (loc) zeroUniform(gl, info.type, loc);
+    }
+  }
+  gl.useProgram(prev);
+}
+
+const Z = new Float32Array(16), ZI = new Int32Array(4), ZU = new Uint32Array(4);
+function zeroUniform(gl: WebGL2RenderingContext, type: number, loc: WebGLUniformLocation): void {
+  switch (type) {
+    case gl.FLOAT: gl.uniform1fv(loc, Z, 0, 1); return;
+    case gl.FLOAT_VEC2: gl.uniform2fv(loc, Z, 0, 2); return;
+    case gl.FLOAT_VEC3: gl.uniform3fv(loc, Z, 0, 3); return;
+    case gl.FLOAT_VEC4: gl.uniform4fv(loc, Z, 0, 4); return;
+    case gl.INT_VEC2: case gl.BOOL_VEC2: gl.uniform2iv(loc, ZI, 0, 2); return;
+    case gl.INT_VEC3: case gl.BOOL_VEC3: gl.uniform3iv(loc, ZI, 0, 3); return;
+    case gl.INT_VEC4: case gl.BOOL_VEC4: gl.uniform4iv(loc, ZI, 0, 4); return;
+    case gl.UNSIGNED_INT: gl.uniform1uiv(loc, ZU, 0, 1); return;
+    case gl.UNSIGNED_INT_VEC2: gl.uniform2uiv(loc, ZU, 0, 2); return;
+    case gl.UNSIGNED_INT_VEC3: gl.uniform3uiv(loc, ZU, 0, 3); return;
+    case gl.UNSIGNED_INT_VEC4: gl.uniform4uiv(loc, ZU, 0, 4); return;
+    case gl.FLOAT_MAT2: gl.uniformMatrix2fv(loc, false, Z, 0, 4); return;
+    case gl.FLOAT_MAT3: gl.uniformMatrix3fv(loc, false, Z, 0, 9); return;
+    case gl.FLOAT_MAT4: gl.uniformMatrix4fv(loc, false, Z, 0, 16); return;
+    case gl.FLOAT_MAT2x3: gl.uniformMatrix2x3fv(loc, false, Z, 0, 6); return;
+    case gl.FLOAT_MAT2x4: gl.uniformMatrix2x4fv(loc, false, Z, 0, 8); return;
+    case gl.FLOAT_MAT3x2: gl.uniformMatrix3x2fv(loc, false, Z, 0, 6); return;
+    case gl.FLOAT_MAT3x4: gl.uniformMatrix3x4fv(loc, false, Z, 0, 12); return;
+    case gl.FLOAT_MAT4x2: gl.uniformMatrix4x2fv(loc, false, Z, 0, 8); return;
+    case gl.FLOAT_MAT4x3: gl.uniformMatrix4x3fv(loc, false, Z, 0, 12); return;
+    // INT, BOOL and every sampler type are set as one int.
+    default: gl.uniform1i(loc, 0);
+  }
+}
+
+/**
+ * Give a program back to the cache — the replacement for `gl.deleteProgram` on any program `compileProgram` made.
+ * A program the cache does not know is deleted outright. Over the limit, the least recently released are deleted.
+ */
+export function releaseProgram(gl: WebGL2RenderingContext, p: WebGLProgram | null): void {
+  if (!p) return;
+  const c = CACHES.get(gl);
+  const m = c?.meta.get(p);
+  if (!c || !m) { gl.deleteProgram(p); return; }
+  if (!gl.isProgram(p)) { forget(c, p); return; }
+  m.inUse = false;
+  m.tick = ++c.tick;
+  const free = [...c.meta.entries()].filter(([, e]) => !e.inUse);
+  if (free.length <= PROGRAM_CACHE_LIMIT) return;
+  free.sort((a, b) => a[1].tick - b[1].tick);
+  for (let i = 0; i < free.length - PROGRAM_CACHE_LIMIT; i++) {
+    const q = free[i]![0];
+    forget(c, q);
+    gl.deleteProgram(q);
+    PROGRAM_CACHE_STATS.evictions++;
+  }
+}
+
 export function compileProgram(
   gl: WebGL2RenderingContext,
   vertSrc: string,
   fragSrc: string,
   label: string,
 ): WebGLProgram {
+  const c = cacheOf(gl);
+  const key = `${label}\u0000${vertSrc}\u0000${fragSrc}`;
+  const list = c.byKey.get(key);
+  if (list) {
+    for (let i = list.length - 1; i >= 0; i--) {
+      const p = list[i]!;
+      const m = c.meta.get(p)!;
+      if (!gl.isProgram(p)) { forget(c, p); continue; }
+      if (m.inUse) continue;
+      m.inUse = true;
+      m.tick = ++c.tick;
+      resetUniforms(gl, p);
+      PROGRAM_CACHE_STATS.hits++;
+      return p;
+    }
+  }
+  const t0 = performance.now();
+  let p: WebGLProgram;
+  try { p = compileProgramBody(gl, vertSrc, fragSrc, label); } finally { COMPILE_STATS.ms += performance.now() - t0; COMPILE_STATS.count++; }
+  PROGRAM_CACHE_STATS.compiles++;
+  c.meta.set(p, { key, inUse: true, tick: ++c.tick });
+  const l = c.byKey.get(key);
+  if (l) l.push(p); else c.byKey.set(key, [p]);
+  return p;
+}
+
+function compileProgramBody(gl: WebGL2RenderingContext, vertSrc: string, fragSrc: string, label: string): WebGLProgram {
   const vert = compileStage(gl, gl.VERTEX_SHADER, vertSrc, label, 'vertex');
   let frag: WebGLShader;
   try {

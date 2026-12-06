@@ -1,5 +1,5 @@
 import type { Renderer, GeneratorState, ComputeBackend, GPUTarget,  RendererConfig, RenderMode } from '../core/interfaces.ts';
-import { compileProgram } from '../core/gl-program.ts';
+import { compileProgram, releaseProgram } from '../core/gl-program.ts';
 import type { WebGL2Backend } from '../core/compute-backend.ts';
 import type {
   MaterialConfig, VolumeRenderConfig, CrystalRenderConfig,
@@ -4704,7 +4704,7 @@ void main() {
   dispose(): void {
     const gl = this.gl;
     if (!gl) return;
-    if (this.program) gl.deleteProgram(this.program);
+    if (this.program) releaseProgram(gl, this.program);
     if (this.vao) gl.deleteVertexArray(this.vao);
     if (this.posBuffer) gl.deleteBuffer(this.posBuffer);
     if (this.colorBuffer) gl.deleteBuffer(this.colorBuffer);
@@ -4738,8 +4738,8 @@ void main() {
     if (this.liquidFBO) gl.deleteFramebuffer(this.liquidFBO);
     if (this.liquidTex) gl.deleteTexture(this.liquidTex);
     if (this.liquidColorTex) gl.deleteTexture(this.liquidColorTex);
-    if (this.liquidAccumProgram) gl.deleteProgram(this.liquidAccumProgram);
-    if (this.liquidSurfaceProgram) gl.deleteProgram(this.liquidSurfaceProgram);
+    if (this.liquidAccumProgram) releaseProgram(gl, this.liquidAccumProgram);
+    if (this.liquidSurfaceProgram) releaseProgram(gl, this.liquidSurfaceProgram);
     if (this.liquidQuadBuffer) gl.deleteBuffer(this.liquidQuadBuffer);
     if (this.liquidSurfaceVao) gl.deleteVertexArray(this.liquidSurfaceVao);
     if (this.liquidRampTex) gl.deleteTexture(this.liquidRampTex);
@@ -4769,8 +4769,8 @@ void main() {
     // Volume resources
     if (this.volumeAccumFBO) gl.deleteFramebuffer(this.volumeAccumFBO);
     if (this.volumeAccumTex) gl.deleteTexture(this.volumeAccumTex);
-    if (this.volumeAccumProgram) gl.deleteProgram(this.volumeAccumProgram);
-    if (this.volumeResolveProgram) gl.deleteProgram(this.volumeResolveProgram);
+    if (this.volumeAccumProgram) releaseProgram(gl, this.volumeAccumProgram);
+    if (this.volumeResolveProgram) releaseProgram(gl, this.volumeResolveProgram);
     if (this.volumeAccumVao) {
       if (this.volumeAccumPosBuffer) gl.deleteBuffer(this.volumeAccumPosBuffer);
       if (this.volumeAccumTempBuffer) gl.deleteBuffer(this.volumeAccumTempBuffer);
@@ -4789,7 +4789,7 @@ void main() {
     this.volumeAccumProgram = null; this.volumeResolveProgram = null;
     this.volumeAccumVao = null; this.volumeResolveVao = null;
     // Splat resources
-    if (this.splatProgram) gl.deleteProgram(this.splatProgram);
+    if (this.splatProgram) releaseProgram(gl, this.splatProgram);
     if (this.splatVao) {
       // ⚠️ ALL NINE of initSplat()'s buffers, and this list must stay complete: dispose()+init() runs on
       // every render mode, film look and TransMap change, so a buffer left behind leaks on each one.

@@ -12,7 +12,7 @@
  * known" and keep the legacy gain (`gainFor`), so the first frames of an auto layer are never multiplied by an infinity.
  * ⚠️ Invariant 1: `dispose()` releases every handle, the fence included.
  */
-import { compileProgram } from '../core/gl-program.ts';
+import { compileProgram, releaseProgram } from '../core/gl-program.ts';
 
 const SRC = 512, DST = 64, BLOCK = SRC / DST;
 const EVERY = 10;
@@ -90,7 +90,7 @@ export class FluidLevel {
   dispose(): void {
     const gl = this.gl;
     if (!gl) return;
-    if (this.prog) gl.deleteProgram(this.prog);
+    if (this.prog) releaseProgram(gl, this.prog);
     if (this.vao) gl.deleteVertexArray(this.vao);
     if (this.vbo) gl.deleteBuffer(this.vbo);
     if (this.tex) gl.deleteTexture(this.tex);

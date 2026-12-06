@@ -284,6 +284,15 @@ then all three axes complete an integer number of cycles over the sweep. A fract
 visible seam where the end of the sweep fails to meet the start. That is a legitimate shape, not an
 error, and nothing rounds it away.
 
+**The Randomiser keeps a closed curve closed.** A winding that is a whole number (within `1e-9`) is moved
+only by whole-number steps, drawn relative to the winding itself: the step is `round(|w| · σ · g)` with `g`
+Gaussian and `σ` the intensity's spread (0.05 Subtle, 0.15 Medium, 0.40 Wild), the sign is kept, the result
+never becomes 0 and stays inside the library's measured range, and a winding of 0 stays 0. Frequency doubling,
+which scales one winding by 0.8, rounds the result the same way. A winding with a fraction is jittered
+continuously over the measured range, as before, so an open figure stays open and free. Evolution's mutation and
+carry go through the same mutator; the Mixer and Evolution's crossover interpolate windings and can pass through
+open in-betweens.
+
 **The three slots.** The three waves are named **Body**, **Structure** and **Detail** by convention
 rather than by mechanism — they are identical in the formula. The convention is large-and-slow to
 small-and-fast: Body carries the silhouette (large `A`, low winding), Structure a fringe along it,
@@ -4509,6 +4518,20 @@ browser), which therefore measures without a click. The test reel is handed to t
 library. When every preset has a row the reel stops and the log is downloaded, printed to the console and kept in
 `localStorage` under `psss-perf-run-last`. The list is fixed so that logs from different machines and versions stay
 comparable; a new preset is added at the end.
+
+**The log also says where a preset switch's time goes.** For each preset it lists the CPU milliseconds of the switch
+into it — the generator, the renderer, the film look and the Translation Map re-initialisation, the total, and how much
+of it was spent compiling shader programs and how many — and, for the slowest frame within the switch window, the CPU
+milliseconds by section of the frame body before it (the switch itself appears there as `apply`). The two readings
+answer different questions: the first what the switch does, the second what the frame after it is waiting for.
+
+**Shader programs are compiled once per session.** Every part of the frame takes its programs from one cache: a
+switch, or any re-initialisation, gets back a program it compiled before instead of compiling it again, so only the
+first use of a program in a session pays for the compile. A program handed back from the cache is in exactly the state
+of a newly compiled one — every uniform is reset to zero, which is the state a fresh link gives — and it is never
+handed to a second user while the first still holds it. At most 96 unused programs are kept; beyond that the least
+recently used are deleted. With the cache a typical preset switch spends a few milliseconds re-initialising instead
+of tens, the rest being the new figure's first frame — which, in a reel, falls inside the transition's 800 ms cover.
 
 **The rendering context asks for the high-performance GPU** (`powerPreference: 'high-performance'`), so a machine
 with two graphics processors runs it on the faster one, and it does **not** preserve its drawing buffer: the

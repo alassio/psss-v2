@@ -1,5 +1,5 @@
 import type { GeneratorState } from '../core/interfaces.ts';
-import { compileProgram } from '../core/gl-program.ts';
+import { compileProgram, releaseProgram } from '../core/gl-program.ts';
 import { getPaletteLUT } from '../presets/palettes.ts';
 import type { PaletteMapping } from './film-looks.ts';
 import { TrajectoryPalette } from './trajectory-palette.ts';
@@ -195,7 +195,7 @@ export class ConnectionRenderer {
   dispose(): void {
     const gl = this.gl;
     if (!gl) return;
-    if (this.program) gl.deleteProgram(this.program);
+    if (this.program) releaseProgram(gl, this.program);
     if (this.vao) gl.deleteVertexArray(this.vao);
     if (this.buffer) gl.deleteBuffer(this.buffer);
     this.program = null;

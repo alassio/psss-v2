@@ -1,5 +1,5 @@
 import type { GeneratorState } from '../core/interfaces.ts';
-import { compileProgram } from '../core/gl-program.ts';
+import { compileProgram, releaseProgram } from '../core/gl-program.ts';
 import type { ForceGateSource } from '../presets/types.ts';
 
 /** Reference frame time the force constants below were tuned at. */
@@ -323,7 +323,7 @@ export class TransMapForceField {
   private releaseDown(): void {
     const gl = this.gl;
     if (gl) {
-      if (this.downProgram) gl.deleteProgram(this.downProgram);
+      if (this.downProgram) releaseProgram(gl, this.downProgram);
       if (this.downVao) gl.deleteVertexArray(this.downVao);
       if (this.downTex) gl.deleteTexture(this.downTex);
       if (this.downFBO) gl.deleteFramebuffer(this.downFBO);

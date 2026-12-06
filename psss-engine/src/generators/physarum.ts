@@ -1,5 +1,5 @@
 import type { PhysarumConfig } from '../presets/types.ts';
-import { compileProgram } from '../core/gl-program.ts';
+import { compileProgram, releaseProgram } from '../core/gl-program.ts';
 
 const TRAIL_SIZE = 512;
 
@@ -373,12 +373,12 @@ export class PhysarumProcessor {
     if (this.packBuffer) gl.deleteBuffer(this.packBuffer);
     if (this.packSync) gl.deleteSync(this.packSync);
     this.packBuffer = null; this.packSync = null;
-    if (this.depositProg) gl.deleteProgram(this.depositProg);
+    if (this.depositProg) releaseProgram(gl, this.depositProg);
     if (this.depositVAO) gl.deleteVertexArray(this.depositVAO);
     if (this.depositVBO) gl.deleteBuffer(this.depositVBO);
-    if (this.diffuseProg) gl.deleteProgram(this.diffuseProg);
+    if (this.diffuseProg) releaseProgram(gl, this.diffuseProg);
     if (this.diffuseVAO) gl.deleteVertexArray(this.diffuseVAO);
-    if (this.overlayProg) gl.deleteProgram(this.overlayProg);
+    if (this.overlayProg) releaseProgram(gl, this.overlayProg);
     if (this.overlayVAO) gl.deleteVertexArray(this.overlayVAO);
     if (this.depositFBO) gl.deleteFramebuffer(this.depositFBO);
     if (this.fboA) gl.deleteFramebuffer(this.fboA);

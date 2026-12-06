@@ -1,8 +1,8 @@
 # PSSS V2 — new generation Particle Systems Screen Saver
 
-<!-- LATEST-RELEASE:BEGIN — generated from release-notes/v1.29.1.md; edit that file, never this block -->
-> **🆕 Latest release: [v1.29.1](https://github.com/alassio/psss-v2/releases/tag/v1.29.1)** — **The moving Julia figures and the 4-D figure run much faster, and every preset looks exactly as before.** The colour of a moving Julia figure is now worked out only where its particles are, its flow takes fewer samples, and flames and the 4-D figure compute their colours and circles with less work. On the test machine **Julia Rabbit Travelling Colours** went from 24 to 86 fps, **Julia Grand Tour** from 85 to 108 fps, and both Hopf demos now hold the full 120 fps.
-> [What's new, and the downloads →](https://github.com/alassio/psss-v2/releases/tag/v1.29.1)
+<!-- LATEST-RELEASE:BEGIN — generated from release-notes/v1.30.0.md; edit that file, never this block -->
+> **🆕 Latest release: [v1.30.0](https://github.com/alassio/psss-v2/releases/tag/v1.30.0)** — **Random figures now close, the filter finds every feature, and switching presets is faster.** Randomise keeps a closed figure closed — a curve that met its own start still does after any number of presses — while still giving you new figures. The **Filter ▾** drawer gains chips for the features that had none: copies, Sharpness, Grow, Effects follow Speed, Colour Travels and Fluid Feedback's Drive, Focus, Shape and Levelled strength. And the picture's shader programs are now compiled once per session instead of at every preset change, so a typical switch takes a few milliseconds instead of tens.
+> [What's new, and the downloads →](https://github.com/alassio/psss-v2/releases/tag/v1.30.0)
 <!-- LATEST-RELEASE:END -->
 
 [![A live frame from the PSSS V2 engine — click to run it in your browser](manual-images/hero.png)](https://alassio.github.io/psss-v2/)

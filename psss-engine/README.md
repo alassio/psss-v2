@@ -373,6 +373,7 @@ plants defects to prove that the matching spec can fail.
 | `15-fluid-baseline.spec.ts` | On demand only: every live Fluid Feedback preset's canvas, hashed and reproduced bit for bit on one machine. |
 | `16-connections.spec.ts` | Connections in a real browser: Enable shows the rows, Line Colour only under Single colour, and the web lights the canvas. |
 | `17-fourd-figures.spec.ts` | The 4-D figure in a real browser: the Composer section, the pattern and motion rows, and Visual FX's 4-D rows. |
+| `18-program-cache.spec.ts` | The shader program cache in a real WebGL2 context: a reused program comes back with every uniform at zero, exclusively, within its bound, and walking presets reuses programs. |
 | `composer-fixture.ts` | Shared selectors, labels and the test-hook types the specs use. |
 | `tsconfig.json` | The specs' compiler settings, for `npm run check:specs`. |
 

@@ -674,6 +674,8 @@ const PARTITIONS = ['material', 'mode', 'ribbon', 'trailDecay', 'liveWaves', 'fl
 const SUB_ENUMS = {
   crystalShape: 'pop:crystals', seedPattern: 'motion:liquidField', dyeColour: 'motion:dye',
   gateBy: 'motion:forceGate', tint: 'surface:liquid', attractorType: 'figure:attractor',
+  // Phase 56 (`56.C2`) — the Fluid Feedback layer's three controls, each partitioning the live style-6 presets.
+  ffDrive: 'tmStyle:6', ffFocus: 'tmStyle:6', ffShape: 'tmStyle:6',
 };
 /** id → parent boolean, asserted with ≥ because one preset contributes several chips. Justify any addition. */
 const MULTI_VALUED = { tmStyle: 'tm:enabled' };
@@ -999,6 +1001,64 @@ console.log('  count would be non-zero and the greyed state would ship untested.
 const single = NAMES.filter((n) => FACETS.get(n).size === sizes[0]);
 console.log(`\n  thinnest preset(s) — ${sizes[0]} facets: ${single.slice(0, 4).join(', ')}`);
 console.log(`  facets per preset: min ${sizes[0]}, median ${sizes[sizes.length >> 1]}, max ${sizes[sizes.length - 1]}`);
+
+// ═══════════════════════════════════════════════════════════════════════════════════════════════════
+console.log('\n=== J. Phase 56 (`56.C3`) — every Visual FX FEATURE has a chip, or a reasoned exemption ===\n');
+// ═══════════════════════════════════════════════════════════════════════════════════════════════════
+/*
+ * §B holds six REGISTRIES complete; nothing held FEATURES complete, and the features added after Phase 22 shipped with
+ * no chip (Phase 56's census: Effects follow Speed, Colour Travels, Sharpness, Grow, Arrange copies, Fluid Feedback's
+ * Drive / Focus / Shape / Levelled). The corpus is every `sectionTitle('…')` in the Visual FX tab — read as TEXT, since a
+ * section title has no registry to import. Each title maps to the chip keys (or enum ids) that answer it, or sits in
+ * `NOT_A_FILTER` with its reason. A NEW section fails here until it gets a chip or a reason. Two gates, two seeds.
+ */
+{
+  const vfx = rd('src/ui/synthesis-lab/tabs/visual-fx.ts');
+  const SECTIONS = [...new Set([...vfx.matchAll(/sectionTitle\('([^']+)'/g)].map((m) => m[1]))];
+  /** section title → the facet keys or enum ids that answer *which presets use this*. */
+  const FEATURE_CHIPS = {
+    'Framing & Timing': ['motion:followSpeed', 'figure:open'],
+    'Curve Basis': ['figure:sharpness', 'figure:grow'],
+    'Ribbon Rendering': ['ribbon'],
+    'Neon Lines': ['particles:neonLines'],
+    'Electric Discharge': ['particles:electricDischarge'],
+    'Connections': ['particles:connections'],
+    'Film Look': ['filmLook'],
+    'Attractor': ['figure:attractor', 'attractorType', 'figure:fractalMotion', 'colour:travels'],
+    'Per-Particle': ['motion:forceGate', 'gateBy'],
+    'Curl Noise': ['motion:curlNoise'],
+    'Render Mode': ['mode'],
+    'Translation Map': ['tm:enabled', 'tmStyle', 'ffDrive', 'ffFocus', 'ffShape', 'tm:ffLevelled'],
+    'Physarum Network': ['motion:physarum'],
+    'Fluid Advection': ['motion:fluidAdvection'],
+    'Volume Render': ['surface:volume'],
+    'Liquid Surface': ['surface:liquid'],
+    'Cohesion': ['motion:cohesion'],
+    'Liquid Field': ['motion:liquidField'],
+    'Dye Field': ['motion:dye'],
+    'Colour Palette': ['palette', 'mapping'],
+  };
+  /** section title → why it has no chip. ⚠️ A reason, never "not done yet". */
+  const NOT_A_FILTER = {
+    'Splat Shear': 'measured 2026-12-06: the non-default Flat nib is carried by 3 presets, none in splat mode (the only mode it shapes) — a chip would match nothing',
+  };
+  const enumIds = new Set(FACET_GROUPS.flatMap((g) => g.rows.filter((r) => r.kind === 'enum').map((r) => r.id)));
+  const keys = new Set(ALL_FACETS.map((f) => f.key));
+  const resolvesTo = (t) => keys.has(t) || enumIds.has(t);
+  const uncovered = (sections, map, exempt) => sections.filter((s) => !(s in map) && !(s in exempt));
+  const dangling = (map) => Object.entries(map).flatMap(([s, ts]) => ts.filter((t) => !resolvesTo(t)).map((t) => `${s} → ${t}`));
+  chk(`§J1 the Visual FX corpus is read (${SECTIONS.length} section titles)`, SECTIONS.length >= 15, SECTIONS.join(' · '));
+  const u = uncovered(SECTIONS, FEATURE_CHIPS, NOT_A_FILTER);
+  chk('§J2 every Visual FX section has a chip or a reasoned exemption', u.length === 0, u.length ? `no chip and no reason: ${JSON.stringify(u)}` : '');
+  const d = dangling(FEATURE_CHIPS);
+  chk('§J3 every mapped chip exists in the catalogue (a renamed or deleted chip is caught)', d.length === 0, d.join(', '));
+  const stale = Object.keys(FEATURE_CHIPS).concat(Object.keys(NOT_A_FILTER)).filter((s) => !SECTIONS.includes(s));
+  chk('§J4 no entry names a section that no longer exists', stale.length === 0, stale.join(', '));
+  seed('§J2 sees a new Visual FX section shipped with no chip', uncovered([...SECTIONS, 'Seeded Section'], FEATURE_CHIPS, NOT_A_FILTER).length,
+    'a new feature section would ship unfilterable');
+  seed('§J3 sees a mapping to a chip that was removed', dangling({ ...FEATURE_CHIPS, 'Curve Basis': ['figure:sharpness', 'figure:seededGone'] }).length,
+    'a renamed chip would leave the feature silently uncovered');
+}
 
 // ---------------------------------------------------------------------------------------------------
 console.log(`\n${fail === 0 ? 'PASS' : 'FAIL'}  facetcheck: ${pass} passed, ${fail} failed\n`);

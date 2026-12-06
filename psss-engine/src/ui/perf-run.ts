@@ -65,6 +65,10 @@ export function perfTestReel(): Reel {
 interface Row {
   name: string; canvas: string; guard: number; fps: number; p50: number; p95: number; worst: number; switchMs: number;
   cpu: Record<string, number>; gpu: Record<string, number> | null; disjoint: boolean;
+  /** Phase 56 (`56.B0`) — the CPU ms of each part of the switch INTO this preset (`applyPresetChange`), `total` included. */
+  switchPhases?: Record<string, number>;
+  /** Phase 56 (`56.B0`) — the slowest frame within the switch window: the preceding frame body's CPU ms by section. */
+  switchWorst?: Record<string, number>;
 }
 
 export interface PerfRunSources {
@@ -92,6 +96,14 @@ export class PerfRun {
   private readonly started = new Date();
   /** Preset switches seen in full screen — the backstop that ends the run after `MAX_ROUNDS` rounds of the reel. */
   private switches = 0;
+  /** Phase 56 (`56.B0`) — the breakdown of the switch into each preset, by name (the LAST switch into it wins). */
+  private readonly switchPhases = new Map<string, Record<string, number>>();
+  /**
+   * Phase 56 (`56.B0`) — the slowest frame after a switch, by section: the CPU ms of the frame body BEFORE the long
+   * interval (its work is what delayed the next frame), plus `interval` — the interval itself.
+   */
+  private prevSections: Record<string, number> = {};
+  private switchWorst: Record<string, number> | null = null;
 
   constructor(private readonly hud: PerfHud, private readonly src: PerfRunSources) {
     this.status = document.createElement('div');
@@ -104,17 +116,26 @@ export class PerfRun {
     document.body.appendChild(this.status);
   }
 
+  /** Phase 56 (`56.B0`) — `applyPresetChange` hands over the CPU ms of each part of a switch it just applied. */
+  noteSwitch(name: string, phases: Record<string, number>): void {
+    if (!this.done) this.switchPhases.set(name, { ...phases });
+  }
+
   /** Once per main-loop frame, with the UNCLAMPED frame interval. */
   frame(now: number, dt: number): void {
     if (this.done) return;
     const name = this.src.presetName();
     if (name !== this.cur) {
       if (this.capturing) { this.hud.stopCapture(); this.capturing = false; }   // a switch mid-capture: discard
-      this.cur = name; this.t0 = now; this.switchMax = 0; this.captured = false;
+      this.cur = name; this.t0 = now; this.switchMax = 0; this.captured = false; this.switchWorst = null;
       if (isFullscreen()) this.switches++;
     }
     const age = now - this.t0;
-    if (age <= SWITCH_WINDOW_MS && Number.isFinite(dt)) this.switchMax = Math.max(this.switchMax, dt);
+    if (age <= SWITCH_WINDOW_MS && Number.isFinite(dt)) {
+      if (dt >= this.switchMax) this.switchWorst = { ...this.prevSections, interval: dt };
+      this.switchMax = Math.max(this.switchMax, dt);
+    }
+    this.prevSections = { ...this.hud.lastFrameSections() };
     const wanted = name !== null && PERF_RUN_PRESETS.includes(name) && !this.rows.has(name);
     const fs = isFullscreen();
     if (wanted && !this.capturing && !this.captured && age >= SETTLE_MS && fs) {
@@ -149,6 +170,8 @@ export class PerfRun {
       name, canvas: `${w}x${h}`, guard: this.src.guardLevel(), fps: total > 0 ? c.frames / (total / 1000) : 0,
       p50: q(s, 0.5), p95: q(s, 0.95), worst: s[s.length - 1] ?? MEASURE_MS, switchMs: this.switchMax,
       cpu: per(c.cpuMs), gpu: c.gpuTiming && !c.disjoint ? per(c.gpuMs) : null, disjoint: c.disjoint,
+      ...(this.switchPhases.has(name) ? { switchPhases: this.switchPhases.get(name)! } : {}),
+      ...(this.switchWorst ? { switchWorst: this.switchWorst } : {}),
     };
   }
 
@@ -173,6 +196,24 @@ export class PerfRun {
       lines.push([r.name.padEnd(24), r.canvas.padEnd(10), f(r.fps).padStart(6), f(r.p50).padStart(6), f(r.p95).padStart(6),
         f(r.worst, 0).padStart(6), f(r.switchMs, 0).padStart(7), String(r.guard).padStart(5),
         ...SECTIONS.map((x) => `${f(r.cpu[x], 2)}/${r.gpu ? f(r.gpu[x], 2) : 'n/a'}`.padStart(16))].join(' '));
+    }
+    // Phase 56 (`56.B0`) — where a switch's time goes: the CPU ms of each part of `applyPresetChange` (the frame's
+    // `switch` column above also holds the GPU and first-draw work that lands after it).
+    const phaseKeys = [...new Set([...this.rows.values()].flatMap((r) => Object.keys(r.switchPhases ?? {})))].filter((k) => k !== 'total');
+    if (phaseKeys.length > 0) {
+      lines.push('', `switch breakdown (CPU ms):  ${'preset'.padEnd(24)} ${'total'.padStart(7)} ${phaseKeys.map((k) => k.padStart(9)).join(' ')}`);
+      for (const name of PERF_RUN_PRESETS) {
+        const sp = this.rows.get(name)?.switchPhases;
+        if (sp) lines.push(`                            ${name.padEnd(24)} ${f(sp.total, 1).padStart(7)} ${phaseKeys.map((k) => f(sp[k], 1).padStart(9)).join(' ')}`);
+      }
+    }
+    const worstKeys = [...new Set([...this.rows.values()].flatMap((r) => Object.keys(r.switchWorst ?? {})))].filter((k) => k !== 'interval');
+    if (worstKeys.length > 0) {
+      lines.push('', `slowest frame after the switch (CPU ms of the body before it):  ${'preset'.padEnd(24)} ${'interval'.padStart(8)} ${worstKeys.map((k) => k.padStart(9)).join(' ')}`);
+      for (const name of PERF_RUN_PRESETS) {
+        const w = this.rows.get(name)?.switchWorst;
+        if (w) lines.push(`${''.padEnd(64)}${name.padEnd(24)} ${f(w.interval, 0).padStart(8)} ${worstKeys.map((k) => f(w[k], 1).padStart(9)).join(' ')}`);
+      }
     }
     lines.push('', 'JSON:', JSON.stringify({ started: this.started.toISOString(), rows: [...this.rows.values()] }));
     return lines.join('\n');

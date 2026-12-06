@@ -1,4 +1,4 @@
-import { compileProgram } from '../core/gl-program.ts';
+import { compileProgram, releaseProgram } from '../core/gl-program.ts';
 import type { GeneratorState } from '../core/interfaces.ts';
 
 /**
@@ -491,7 +491,7 @@ export class DepthFieldPass {
   dispose(): void {
     const gl = this.gl;
     if (!gl) return;
-    if (this.program) gl.deleteProgram(this.program);
+    if (this.program) releaseProgram(gl, this.program);
     if (this.vao) gl.deleteVertexArray(this.vao);
     if (this.posBuffer) gl.deleteBuffer(this.posBuffer);
     if (this.depthBuffer) gl.deleteBuffer(this.depthBuffer);

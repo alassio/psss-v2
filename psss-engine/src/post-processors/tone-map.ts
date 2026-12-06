@@ -1,4 +1,4 @@
-import { compileProgram } from '../core/gl-program.ts';
+import { compileProgram, releaseProgram } from '../core/gl-program.ts';
 
 export interface ToneMapConfig {
   enabled: boolean;
@@ -141,7 +141,7 @@ export class ToneMapProcessor {
   dispose(): void {
     const gl = this.gl;
     if (!gl) return;
-    if (this.program) gl.deleteProgram(this.program);
+    if (this.program) releaseProgram(gl, this.program);
     if (this.quadVao) gl.deleteVertexArray(this.quadVao);
   }
 

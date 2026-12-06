@@ -1,5 +1,5 @@
 import type { FluidAdvectionConfig } from '../presets/types.ts';
-import { compileProgram } from '../core/gl-program.ts';
+import { compileProgram, releaseProgram } from '../core/gl-program.ts';
 
 const FLUID_SIZE = 512;
 
@@ -417,7 +417,7 @@ export class FluidAdvectionProcessor {
     const gl = this.gl;
     if (!gl) return;
     [this.advectProg, this.divergeProg, this.jacobiProg, this.gradProg, this.blurProg, this.splatProg]
-      .forEach(p => { if (p) gl.deleteProgram(p); });
+      .forEach(p => { if (p) releaseProgram(gl, p); });
     if (this.quadVAO) gl.deleteVertexArray(this.quadVAO);
     if (this.splatVAO) gl.deleteVertexArray(this.splatVAO);
     if (this.splatVBO) gl.deleteBuffer(this.splatVBO);

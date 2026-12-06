@@ -441,7 +441,9 @@ held 16 seconds: the readout records the brief freeze as it appears, lets it set
 for 5. After the last one the reel stops, a text file named `psss-perf-…txt` is **downloaded**, and the same log is
 shown on screen with a **Copy** button. It takes about eight minutes; the line in the bottom-left corner says how far
 it has got. The log starts with the machine's graphics card, processor threads, screen size and refresh rate, so a
-log can be read without knowing where it came from.
+log can be read without knowing where it came from. Below the main table it also breaks down **each preset switch** — how long the change
+itself took and what the first frame after it spent its time on — which is the reading to look at if switching presets
+feels slow on a machine.
 
 ---
 
@@ -479,11 +481,12 @@ the direction. This changes only the order you see; it does not change the libra
 
 | Group | Examples of what you can pick |
 |---|---|
-| **Figure** | how many waves are live, flat or 3D, open or closed, the design aspect, the figure type (self-similar curve, limit set, flame) |
+| **Figure** | how many waves are live, flat or 3D, open or closed, the design aspect, the figure type (self-similar curve, limit set, flame, 4-D figure), copies, *Sharpness*, *Grow* |
 | **Particles & Trails** | render mode, ribbon rendering |
-| **Colour & Grade** | film look, colour palette (including *From the flame*), palette mapping |
+| **Colour & Grade** | film look, colour palette (including *From the flame*), palette mapping, *Colour Travels* |
 | **Materials** | which material, or *No material* |
-| **Motion & Fields** | turbulence, flow, buoyancy and the other fields |
+| **Motion & Fields** | turbulence, flow, buoyancy and the other fields, *Effects follow Speed* |
+| **Translation Map** | whether the image is warped, which warp styles, and for Fluid Feedback its *Drive*, *Focus*, *Shape* and *Levelled* strength |
 | **Populations** | sparks, crystals, liquid, dye |
 | **Attractor Type** | which strange-attractor family, if any |
 
@@ -3661,6 +3664,12 @@ history buttons.
 | **Subtle** | small nudges | **No.** The palette, film look, material, particle mode, warp style and attractor are left exactly as they are |
 | **Medium** | substantial change | **Yes** — about one press in four re-skins **one** of them |
 | **Wild** | large, structure-breaking | Yes. Expect most results to be unusable and the occasional one to be worth keeping — that is the intended hit rate |
+
+**A figure that closes stays closed.** A curve whose windings are whole numbers closes into a loop, and a
+random change keeps it that way: its windings move by whole steps — rarely on *Subtle*, more often and further
+on *Medium* and *Wild* — so the result is another closed figure, never a loop that fails to meet its own start.
+A figure that is already open (a winding with a fraction) varies freely as before. Evolution's mutations follow
+the same rule; the Mixer and Evolution's crossover blend between two figures and can pass through open ones.
 
 **Keep untouched.** Seven chips — Figure, Colour, Motion, Transmap, Attractor, Materials, Visual FX. A lit
 chip **excludes** that category from mutation. This is how the tab becomes a precision tool rather than

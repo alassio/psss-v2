@@ -3245,7 +3245,8 @@ console.log('\n=== O. the liquid iso-surface: an ON-CURVE reference, count-indep
     chk('28.1: the dye overlay program is compiled WITH A LABEL and nulled as well as deleted',
       /compileProgram\(gl, QUAD_VS, OVERLAY_FS, 'Dye overlay'\)/.test(dyeFieldTs)
       && /this\.overlayProg = null; this\.overlayVao = null;/.test(dyeFieldTs)
-      && /if \(this\.overlayProg\) gl\.deleteProgram\(this\.overlayProg\);/.test(dyeFieldTs),
+      // Phase 56 (`56.B1`) — released to the program cache (`releaseProgram`), which deletes what it cannot keep.
+      && /if \(this\.overlayProg\) releaseProgram\(gl, this\.overlayProg\);/.test(dyeFieldTs),
       'an unlabelled program cannot be named in a console when it fails to compile, and a failed compile '
       + 'throws nothing, links, binds and no-ops to BLACK. A deleted-but-non-null handle makes every later '
       + 'overlay draw a silent no-op against freed memory, because renderOverlay() tests that very field');

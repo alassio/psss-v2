@@ -310,7 +310,7 @@ route into a permanently black page.
   browser running the same bundle. It is one frame, not a slow period. The WebView2 process sampled burns no measurable CPU across it, so
   the page is not being asked to draw — though GPU-process work is not ruled out, because the sampled process
   and the GPU process share a name. The frame-time clamp in `main.ts` is why it reads
-  as a pause rather than a jump. **Open and not explained.** One candidate has been tried and ruled out
+  as a pause rather than a jump. **Not explained, and accepted as a known limit.** One candidate has been tried and ruled out
   (`--disable-features=CalculateNativeWinOcclusion`; `WebHost.cs`'s header records it). The run record's case M holds
   everything measured.
 - **The page's fatal message says "all four deployment files must sit side by side."** It is the web

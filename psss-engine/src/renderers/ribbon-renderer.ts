@@ -1,5 +1,5 @@
 import type { Renderer, GeneratorState, ComputeBackend, GPUTarget,  RendererConfig } from '../core/interfaces.ts';
-import { compileProgram } from '../core/gl-program.ts';
+import { compileProgram, releaseProgram } from '../core/gl-program.ts';
 import type { WebGL2Backend } from '../core/compute-backend.ts';
 import type { PaletteMapping } from './film-looks.ts';
 import { TrajectoryPalette } from './trajectory-palette.ts';
@@ -233,7 +233,7 @@ export class RibbonRenderer implements Renderer {
   dispose(): void {
     const gl = this.gl;
     if (!gl) return;
-    if (this.program) gl.deleteProgram(this.program);
+    if (this.program) releaseProgram(gl, this.program);
     if (this.vao) gl.deleteVertexArray(this.vao);
     if (this.vertexBuffer) gl.deleteBuffer(this.vertexBuffer);
     if (this.indexBuffer) gl.deleteBuffer(this.indexBuffer);

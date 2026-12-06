@@ -4,7 +4,7 @@
 import type { ConformalConfig, IfsTransform, ParallaxConfig, ProceduralFlowConfig, RefractionConfig, SinMagicParams, TimeWarpSource, TransMapLayer, TransMapStyle } from '../presets/types.ts';
 import { ProceduralFlowGenerator } from './procedural-flow.ts';
 import { defaultIfsParams } from './ifs-presets.ts';
-import { compileProgram, TRAIL_SANITISE_GLSL } from '../core/gl-program.ts';
+import { compileProgram, releaseProgram, TRAIL_SANITISE_GLSL } from '../core/gl-program.ts';
 import { FLUID_FEEDBACK_UNIFORMS, FLUID_FEEDBACK_FUNCTIONS, FLUID_FEEDBACK_LOOKS } from './fluid-feedback-glsl.ts';
 import { LEGACY_UNIFORMS, type FluidFeedbackUniforms } from './fluid-feedback.ts';
 import { retimeBlend } from '../core/effect-step.ts';
@@ -651,7 +651,7 @@ export class TranslationMapProcessor {
       this.uIfsWeightsLoc = gl.getUniformLocation(this.ifsProgram, 'uIfsWeights[0]');
       this.uIfsDiagSentinelLoc = gl.getUniformLocation(this.ifsProgram, 'uDiagSentinel');
     } else if (!this.plan.echoLayer && this.ifsProgram) {
-      gl.deleteProgram(this.ifsProgram);
+      releaseProgram(gl, this.ifsProgram);
       if (this.ifsVao) gl.deleteVertexArray(this.ifsVao);
       this.ifsProgram = null; this.ifsVao = null;
       this.uIfsFrameLoc = null; this.uIfsCountLoc = null; this.uIfsMixLoc = null;
@@ -1567,10 +1567,10 @@ export class TranslationMapProcessor {
     const gl = this.gl;
     if (!gl) return;
     if (this.flowGenerator) { this.flowGenerator.dispose(); this.flowGenerator = null; }
-    if (this.program) gl.deleteProgram(this.program);
+    if (this.program) releaseProgram(gl, this.program);
     if (this.vao) gl.deleteVertexArray(this.vao);
     if (this.displacementTex) gl.deleteTexture(this.displacementTex);
-    if (this.ifsProgram) gl.deleteProgram(this.ifsProgram);
+    if (this.ifsProgram) releaseProgram(gl, this.ifsProgram);
     if (this.ifsVao) gl.deleteVertexArray(this.ifsVao);
     if (this.zeroFieldTex) gl.deleteTexture(this.zeroFieldTex);
     this.releaseScratch(gl);
@@ -1795,7 +1795,7 @@ export class TranslationMapProcessor {
     if (this.texBandA) gl.deleteTexture(this.texBandA);
     if (this.fboBandB) gl.deleteFramebuffer(this.fboBandB);
     if (this.texBandB) gl.deleteTexture(this.texBandB);
-    if (this.bandBlurProgram) gl.deleteProgram(this.bandBlurProgram);
+    if (this.bandBlurProgram) releaseProgram(gl, this.bandBlurProgram);
     if (this.bandBlurVao) gl.deleteVertexArray(this.bandBlurVao);
     this.fboBandA = null; this.texBandA = null;
     this.fboBandB = null; this.texBandB = null;

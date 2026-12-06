@@ -2199,6 +2199,76 @@ console.log('\n=== M. MEASURED: every lock is honoured, every group is REACHABLE
   }
 }
 
+// ═══════════════════════════════════════════════════════════════════════════════════════════════════
+console.log('\n=== P. Phase 56 (`56.A`) — a randomised figure that closed still closes ===\n');
+// ═══════════════════════════════════════════════════════════════════════════════════════════════════
+/*
+ * Measured before the law (the Phase 56 closure census): 53 % (Subtle) / 38 % (Medium, Wild) of randomised
+ * CLOSED wave presets came out OPEN, every one by a non-whole winding. The basis: every library wave figure (type
+ * `lissajous`, no attractor, no Travel) whose every LIVE axis winding closes by the Composer's `closesAt`.
+ * ⚠️ Three halves, each with the defect the others cannot see: (1) no result opens; (2) the windings still MOVE (a law
+ * that froze every winding would pass (1)); (3) an OPEN figure still varies continuously (`56.D1` — snapping it would
+ * pass (1) and (2)). Seeded through a MUTANT module (the old `jitter` on `fm.base`), written to `checks/_tmp_*`.
+ */
+{
+  const { closesAt } = await import('../src/ui/synthesis-lab/composer-model.ts');
+  const liveAxes = (p) => (p.generators.waves ?? []).flatMap((w) => w.axes ?? []).filter((ax) => (ax.am?.base ?? 0) !== 0 || (ax.am?.amplitude ?? 0) !== 0);
+  const isWave = (p) => p.generators.type === 'lissajous' && (p.overlay?.attractorIndex ?? -1) < 0
+    && !(p.overlay?.travelX || p.overlay?.travelY || p.overlay?.travelZ) && liveAxes(p).length > 0;
+  /** Every axis BY POSITION (wave, axis) — a wave swap moves values between slots, so a live-only list misaligns. */
+  const allAxes = (p) => (p.generators.waves ?? []).flatMap((w) => w.axes ?? []);
+  const closesP = (p) => liveAxes(p).every((ax) => closesAt(ax.fm?.base ?? 0));
+  const CLOSED = NAMES.filter((n) => isWave(LIB.get(n)) && closesP(LIB.get(n)));
+  const OPEN = NAMES.filter((n) => isWave(LIB.get(n)) && !closesP(LIB.get(n)));
+  chk('§P basis: closed and open wave figures both present', CLOSED.length > 100 && OPEN.length > 0, `${CLOSED.length} closed, ${OPEN.length} open`);
+  const measure = (R, seedBase) => seeded(seedBase, () => {
+    let opened = 0, moved = 0, runs = 0, openVaried = 0, openRuns = 0;
+    for (const tier of ['subtle', 'medium', 'wild']) {
+      for (const n of CLOSED) for (let k = 0; k < 4; k++) {
+        const base = LIB.get(n), r = R.randomizePreset(base, tier, new Set(), STATS);
+        runs++;
+        if (!closesP(r)) opened++;
+        // a JITTER move: a value that is neither one of the preset's own windings (the wave swap) nor 0.8x its own
+        // (frequency doubling) — the only change the law itself makes, so a frozen law scores ~0 here
+        const own = new Set(allAxes(base).map((ax) => ax.fm?.base ?? 0));
+        if (allAxes(r).some((ax, i) => { const o = allAxes(base)[i]?.fm?.base; return o !== undefined && ax.fm.base !== o && !own.has(ax.fm.base) && ax.fm.base !== Math.round(o * 0.8); })) moved++;
+      }
+      for (const n of OPEN) for (let k = 0; k < 4; k++) {
+        const base = LIB.get(n), r = R.randomizePreset(base, tier, new Set(), STATS);
+        openRuns++;
+        const own = new Set(allAxes(base).map((ax) => ax.fm?.base ?? 0));
+        if (allAxes(r).some((ax, i) => { const o = allAxes(base)[i]?.fm?.base; return o !== undefined && !closesAt(ax.fm.base) && ax.fm.base !== o && !own.has(ax.fm.base) && ax.fm.base !== o * 0.8; })) openVaried++;
+      }
+    }
+    return { opened, moved, runs, openVaried, openRuns };
+  });
+  const R0 = await import('../src/exploration/randomize.ts');
+  const m = measure(R0, 0x56a10001);
+  chk('§P1 no randomised closed wave figure comes out OPEN (3 tiers × 4 presses)', m.opened === 0, `${m.opened} of ${m.runs} open`);
+  chk('§P2 …and the law still MOVES closing windings (whole-number jitter steps, swaps and doubling excluded)', m.moved >= m.runs / 50, `${m.moved} of ${m.runs} presses jitter a winding`);
+  chk('§P3 …and an OPEN figure still varies continuously (56.D1; swaps and doubling excluded)', m.openVaried >= m.openRuns / 20, `${m.openVaried} of ${m.openRuns} presses jitter a non-whole winding`);
+  // the seed: the pre-Phase-56 continuous jitter on `fm.base`
+  const { writeFileSync, unlinkSync, readFileSync } = await import('node:fs');
+  const srcUrl = new URL('../src/exploration/randomize.ts', import.meta.url);
+  const txt = readFileSync(srcUrl, 'utf8');
+  let tmpN = 0;
+  const mutantMeasure = async (find, repl) => {
+    if (txt.split(find).length !== 2) throw new Error(`§P seed anchor not unique: ${find}`);
+    const mut = txt.replace(find, repl).replace(/from '(\.\.?\/[^']+)'/g, (_m, sp) => `from '${new URL(sp, srcUrl).href}'`);
+    const tmp = new URL(`./_tmp_mixer_56a_${process.pid}_${tmpN++}.ts`, import.meta.url);
+    writeFileSync(tmp, mut);
+    try { return measure(await import(tmp.href), 0x56a10001); } finally { unlinkSync(tmp); }
+  };
+  const s1 = await mutantMeasure('ax.fm.base = jitterWinding(ax.fm.base,', 'ax.fm.base = jitter(ax.fm.base,');
+  seed('§P1 sees the pre-Phase-56 continuous winding jitter', s1.opened, 'a law that never ran would read as closed');
+  const s2 = await mutantMeasure('  if (w === 0) return 0;\n  let n = w +', '  if (w >= 0 || w < 0) return w;\n  let n = w +');
+  note(`§P seed frozen: ${s2.moved}/${s2.runs} moved`);
+  seed('§P2 sees a law that freezes every closing winding', s2.moved < s2.runs / 50 ? 1 : 0, 'frozen windings pass §P1');
+  const s3 = await mutantMeasure('  if (!closesAt(value)) return jitter(value, key, sigma, stats);', '  if (!closesAt(value)) return Math.round(value) || 1;');
+  note(`§P seed snapped: ${s3.openVaried}/${s3.openRuns} open varied`);
+  seed('§P3 sees open figures snapped shut', s3.openVaried < s3.openRuns / 20 ? 1 : 0, 'snapping passes §P1 and §P2');
+}
+
 // ---------------------------------------------------------------------------------------------------
 console.log(`\n${fail === 0 ? 'PASS' : 'FAIL'}  mixercheck: ${pass} passed, ${fail} failed\n`);
 process.exit(fail === 0 ? 0 : 1);

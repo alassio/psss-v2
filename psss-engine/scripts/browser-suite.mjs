@@ -20,8 +20,21 @@ const GROUPS = [
   ['13-'],
   // ⚠️ `14-` was in NO group until 2026-11-30, so the full suite never ran the Phase 48/52/53 browser tests. A new spec
   // file is a new entry here — this list is the suite's only enumeration of its files.
-  ['14-', '15-', '16-', '17-'],
+  ['14-', '15-', '16-', '17-', '18-'],
 ];
+/*
+ * ⚠️ Phase 56 — and the SECOND time a spec file was missing here (`18-program-cache` after `14-`): the runner now refuses
+ * to start while any `tests/NN-*.spec.ts` is in no group, so a new file can no longer be skipped silently.
+ */
+{
+  const { readdirSync } = await import('node:fs');
+  const files = readdirSync(new URL('../tests/', import.meta.url)).filter((f) => /^\d\d-.*\.spec\.ts$/.test(f));
+  const orphans = files.filter((f) => !GROUPS.some((g) => g.some((p) => f.startsWith(p))));
+  if (orphans.length > 0) {
+    console.error(`[browser-suite] spec file(s) in no group: ${orphans.join(', ')} — add them to GROUPS`);
+    process.exit(1);
+  }
+}
 const extra = process.argv.slice(2);
 const results = [];
 for (const g of GROUPS) {

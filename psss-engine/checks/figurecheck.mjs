@@ -431,7 +431,10 @@ console.log('\n=== E. v8 36.15 — the facet catalogue covers the registry, in B
   const orphan = chipKeys.filter((k) => k.startsWith('figure:')
     // v8 Phase 41 — `figure:grows` names no figure TYPE: it is a property of the curve type (its Growth), so it is listed here.
     // Phase 47 — `figure:fractalMotion` likewise: a property of an escape-time ATTRACTOR (its motion), not a figure type.
-    && !['figure:attractor', 'figure:open', 'figure:curve', 'figure:grows', 'figure:fractalMotion'].includes(k)
+    // Phase 56 (`56.C2`) — `figure:copies`, `figure:sharpness`, `figure:grow`: properties of a WAVE figure (its copies,
+    // its basis, its amplitude ramp), not figure types.
+    && !['figure:attractor', 'figure:open', 'figure:curve', 'figure:grows', 'figure:fractalMotion',
+      'figure:copies', 'figure:sharpness', 'figure:grow'].includes(k)
     // Phase 48 — a chip named after a registered selectable type is the direct case, derived from the registry.
     && !FIGURE_TYPES.some((e) => e.selectable && k === `figure:${e.key}`));
   chk('...and no `figure:` chip names something the registry does not hold', orphan.length === 0, `[${orphan}]`);

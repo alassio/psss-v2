@@ -1,4 +1,4 @@
-import { compileProgram } from '../core/gl-program.ts';
+import { compileProgram, releaseProgram } from '../core/gl-program.ts';
 import { GLSL_SIMPLEX3D_CURL2D } from '../core/glsl-noise.ts';
 import { STATIC_FIELD_TARGET_FRACTION } from './static-field.ts';
 
@@ -314,8 +314,8 @@ export class ElectricDischarge {
     const gl = this.gl;
     if (!gl) return;
     this.freeTargets();
-    if (this.update) gl.deleteProgram(this.update);
-    if (this.composite) gl.deleteProgram(this.composite);
+    if (this.update) releaseProgram(gl, this.update);
+    if (this.composite) releaseProgram(gl, this.composite);
     if (this.vao) gl.deleteVertexArray(this.vao);
     if (this.quadBuf) gl.deleteBuffer(this.quadBuf);
     // Invariant 1: null every deleted handle; the uniform locations die with their programs.

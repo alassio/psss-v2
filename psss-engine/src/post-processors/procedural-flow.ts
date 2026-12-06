@@ -1,4 +1,4 @@
-import { compileProgram } from '../core/gl-program.ts';
+import { compileProgram, releaseProgram } from '../core/gl-program.ts';
 import { GLSL_SIMPLEX3D_CURL2D } from '../core/glsl-noise.ts';
 import type { ProceduralFlowConfig } from '../presets/types.ts';
 
@@ -134,7 +134,7 @@ export class ProceduralFlowGenerator {
   dispose(): void {
     const gl = this.gl;
     if (!gl) return;
-    if (this.program) gl.deleteProgram(this.program);
+    if (this.program) releaseProgram(gl, this.program);
     if (this.vao) gl.deleteVertexArray(this.vao);
     if (this.fbo) gl.deleteFramebuffer(this.fbo);
     if (this.texture) gl.deleteTexture(this.texture);

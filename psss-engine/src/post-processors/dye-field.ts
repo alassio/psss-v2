@@ -1,6 +1,6 @@
 import type { DyeFieldConfig } from '../presets/types.ts';
 import { retimeRetention } from '../core/effect-step.ts';
-import { compileProgram } from '../core/gl-program.ts';
+import { compileProgram, releaseProgram } from '../core/gl-program.ts';
 // v8 28.1. ⚠️ **`DYE_HUE_GLSL` IS IMPORTED, NEVER RETYPED (28.D10)** — the quotient now has a fourth
 // reader, in this file, and a second spelling across a module boundary is invisible to every compiler
 // and to any grep over one file. `DYE_SATURATION_K` is the same constant the in-surface wake uploads,
@@ -627,9 +627,9 @@ export class DyeFieldProcessor {
     if (this.texB) gl.deleteTexture(this.texB);
     if (this.fboA) gl.deleteFramebuffer(this.fboA);
     if (this.fboB) gl.deleteFramebuffer(this.fboB);
-    if (this.advectProg) gl.deleteProgram(this.advectProg);
-    if (this.splatProg) gl.deleteProgram(this.splatProg);
-    if (this.overlayProg) gl.deleteProgram(this.overlayProg);
+    if (this.advectProg) releaseProgram(gl, this.advectProg);
+    if (this.splatProg) releaseProgram(gl, this.splatProg);
+    if (this.overlayProg) releaseProgram(gl, this.overlayProg);
     if (this.overlayVao) gl.deleteVertexArray(this.overlayVao);
     if (this.quadVao) gl.deleteVertexArray(this.quadVao);
     if (this.splatVao) gl.deleteVertexArray(this.splatVao);

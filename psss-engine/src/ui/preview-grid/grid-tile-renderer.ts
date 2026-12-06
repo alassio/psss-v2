@@ -1,6 +1,6 @@
 import type { UnifiedPreset, FluidFeedbackConfig, LiquidTintSource } from '../../presets/types.ts';
 import { resolveFigureType } from '../../generators/figure-types.ts';
-import { compileProgram } from '../../core/gl-program.ts';
+import { compileProgram, releaseProgram } from '../../core/gl-program.ts';
 import type { MaterialConfig } from '../../presets/types.ts';
 import { LissajousGenerator, juliaSettingsFromOverlay } from '../../generators/lissajous.ts';
 import { resolveLimitSet } from '../../generators/limitset/config.ts';
@@ -2617,7 +2617,7 @@ export class GridTileRenderer {
     this.packStaging = null;
     if (this.readbackFbo) gl.deleteFramebuffer(this.readbackFbo);
     if (this.readbackTex) gl.deleteTexture(this.readbackTex);
-    if (this.particleProgram) gl.deleteProgram(this.particleProgram);
+    if (this.particleProgram) releaseProgram(gl, this.particleProgram);
     if (this.particleVao) gl.deleteVertexArray(this.particleVao);
     if (this.posBuffer) gl.deleteBuffer(this.posBuffer);
     if (this.colorBuffer) gl.deleteBuffer(this.colorBuffer);
@@ -2625,13 +2625,13 @@ export class GridTileRenderer {
     if (this.depthBuffer) gl.deleteBuffer(this.depthBuffer);
     if (this.velBuffer) gl.deleteBuffer(this.velBuffer);
     if (this.fallbackTex) gl.deleteTexture(this.fallbackTex);
-    if (this.fadeProgram) gl.deleteProgram(this.fadeProgram);
+    if (this.fadeProgram) releaseProgram(gl, this.fadeProgram);
     if (this.fadeVao) gl.deleteVertexArray(this.fadeVao);
-    if (this.blitProgram) gl.deleteProgram(this.blitProgram);
+    if (this.blitProgram) releaseProgram(gl, this.blitProgram);
     if (this.blitVao) gl.deleteVertexArray(this.blitVao);
-    if (this.blurBlitProgram) gl.deleteProgram(this.blurBlitProgram);
+    if (this.blurBlitProgram) releaseProgram(gl, this.blurBlitProgram);
     if (this.blurBlitVao) gl.deleteVertexArray(this.blurBlitVao);
-    if (this.tonemapProgram) gl.deleteProgram(this.tonemapProgram);
+    if (this.tonemapProgram) releaseProgram(gl, this.tonemapProgram);
     if (this.tonemapVao) gl.deleteVertexArray(this.tonemapVao);
 
     // v8 Step 15.1 — the shared liquid scratch, deleted AND nulled (invariant 1): `init()` does not
@@ -2640,11 +2640,11 @@ export class GridTileRenderer {
     if (this.liquidFbo) gl.deleteFramebuffer(this.liquidFbo);
     if (this.liquidTex) gl.deleteTexture(this.liquidTex);
     if (this.liquidColorTex) gl.deleteTexture(this.liquidColorTex);
-    if (this.liquidAccProgram) gl.deleteProgram(this.liquidAccProgram);
+    if (this.liquidAccProgram) releaseProgram(gl, this.liquidAccProgram);
     if (this.liquidAccVao) gl.deleteVertexArray(this.liquidAccVao);
     if (this.liquidAccPosBuffer) gl.deleteBuffer(this.liquidAccPosBuffer);
     if (this.liquidAccColorBuffer) gl.deleteBuffer(this.liquidAccColorBuffer);
-    if (this.liquidSurfProgram) gl.deleteProgram(this.liquidSurfProgram);
+    if (this.liquidSurfProgram) releaseProgram(gl, this.liquidSurfProgram);
     if (this.liquidSurfVao) gl.deleteVertexArray(this.liquidSurfVao);
     this.liquidFbo = null;
     this.liquidTex = null;
