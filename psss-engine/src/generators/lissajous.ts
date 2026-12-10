@@ -1,3 +1,6 @@
+import { VIEW_REF } from '../core/view-ref.ts';   // 2D Image Rotation: the view, not the canvas
+import { FieldLinesFigure } from './fieldlines/figure.ts';
+import type { FieldLinesConfig } from './fieldlines/config.ts';
 import type { Generator, GeneratorState, GeneratorConfig, CanvasSize,  AttractorParams, WaveConfig,
   ChannelDriver, FigureType, LSystemConfig, LimitSetConfig, FlameConfig, FourDConfig } from '../core/interfaces.ts';
 import {
@@ -279,12 +282,16 @@ export function juliaSettingsExport(s: JuliaFrameSettings): Partial<OverlayState
 }
 
 /** Phase 47 (`47.6`) — the palette mappings that sample `GeneratorState.fields`, and which channel each reads. */
-export const FIELD_MAPPING_CHANNEL: Partial<Record<PaletteMapping, 'escape' | 'trap' | 'basin' | 'branch' | 'angle' | 'word' | 'scale' | 'flameColour' | 'fibre' | 'wCoord'>> = {
+export const FIELD_MAPPING_CHANNEL: Partial<Record<PaletteMapping, 'escape' | 'trap' | 'basin' | 'branch' | 'angle' | 'word' | 'scale' | 'flameColour' | 'fibre' | 'wCoord' | 'crowding' | 'angular' | 'fieldLine' | 'fieldSource' | 'fieldStrength'>> = {
   escape: 'escape', trapPoint: 'trap', trapAxis: 'trap', basin: 'basin', branch: 'branch', escapeAngle: 'angle',
   // Phase 48 — the iterated-map figures' own channels (`48.5`).
   word: 'word', scale: 'scale', flameColour: 'flameColour',
   // Phase 49 — a 4-D figure's fibre and fourth coordinate.
   fibre: 'fibre', wCoord: 'wCoord',
+  // Phase 58 — computed from this frame's screen positions on every figure (`screenField()`).
+  crowding: 'crowding', angular: 'angular',
+  // Phase 58 (`58.D23`) — the field-line figure's own channels.
+  fieldLine: 'fieldLine', fieldSource: 'fieldSource', fieldStrength: 'fieldStrength',
 };
 
 /** v8 Phase 37 — the strand settings `setAttractorStrand` takes and `getAttractorStrand` reads back. */
@@ -917,7 +924,7 @@ export class LissajousGenerator implements Generator {
     this.angle = initAngle ? [initAngle[0] ?? 0, initAngle[1] ?? 0, initAngle[2] ?? 0] : [0, 0, 0];
     this.waveSpeed = config.waveSpeed ?? 0.05;
     this.rotationSpeed = config.rotation ?? [0, 0, 0];
-    this.perspectiveZ = -(this.canvasWidth + this.canvasHeight) / 2;
+    this.perspectiveZ = -(this.canvasWidth + this.canvasHeight) * VIEW_REF.sumScale / 2;
     /*
      * v8 `34.2` — ⚠️ **the Z extent is FRAME STATE and must die with the data (invariant 3).** Without this
      * reset a re-init would leave the previous figure's depth standing under the new figure's readout, and
@@ -943,6 +950,8 @@ export class LissajousGenerator implements Generator {
     this.limitset = config.limitset ?? null;   // Phase 48 — adopted whether or not live (the dormant block)
     this.flame = config.flame ?? null;
     this.fourd = config.fourd ?? null;
+    this.fieldLinesCfg = config.fieldLines ?? null;   // Phase 58
+    this.fieldLinesRt.reset();
     this.limitSetRt = createLimitSetRuntime();
     this.flameRt = createFlameRuntime();
     this.figClock = 0;
@@ -977,12 +986,13 @@ export class LissajousGenerator implements Generator {
     this.strand = null;   // v8 Phase 37 — rebuilt lazily against the new attractor and population
   }
 
-  resize(newWidth: number, newHeight: number): void {
-    if (this.canvasWidth === newWidth && this.canvasHeight === newHeight) return;
+  resize(newWidth: number, newHeight: number, force = false): void {
+    // `force`: the VIEW changed under an unchanged canvas (2D Image Rotation's square keeps its size when the panel turns)
+    if (!force && this.canvasWidth === newWidth && this.canvasHeight === newHeight) return;
 
     this.canvasWidth = newWidth;
     this.canvasHeight = newHeight;
-    this.perspectiveZ = -(newWidth + newHeight) / 2;
+    this.perspectiveZ = -(newWidth + newHeight) * VIEW_REF.sumScale / 2;   // the VIEW's, like `init` (2D Image Rotation)
 
     // Recomputed from the DESIGN resolution, not chained from the previous canvas size. So resizing is
     // idempotent and lossless — the old code rescaled the stored amplitudes by `new/old` each time,
@@ -1591,8 +1601,9 @@ export class LissajousGenerator implements Generator {
    * or deliberately overfills to frame part of a figure.
    */
   private uniformFit(srcW: number, srcH: number): number {
-    const sw = srcW > 0 ? this.canvasWidth / srcW : 1;
-    const sh = srcH > 0 ? this.canvasHeight / srcH : 1;
+    // 2D Image Rotation: the VIEW's width and height (VIEW_REF; 1 × the canvas normally), so the figure keeps its size.
+    const sw = srcW > 0 ? this.canvasWidth * VIEW_REF.sx / srcW : 1;
+    const sh = srcH > 0 ? this.canvasHeight * VIEW_REF.sy / srcH : 1;
     return Math.min(sw, sh);
   }
 
@@ -1780,6 +1791,17 @@ export class LissajousGenerator implements Generator {
     this.fourd = config;
   }
 
+  /** Phase 58 — the field-line figure block (`null`: none); a no-op while another type is live. */
+  setFieldLines(config: FieldLinesConfig | null): void {
+    this.fieldLinesCfg = config;
+  }
+  private fieldLinesCfg: FieldLinesConfig | null = null;
+  private readonly fieldLinesRt = new FieldLinesFigure();
+  private figFieldLinesLive = false;
+  private figLine: Float32Array = new Float32Array(0);
+  private figSource: Float32Array = new Float32Array(0);
+  private figStrength: Float32Array = new Float32Array(0);
+
   /** Phase 48 — the live limit set's word count at its current depth (the readout), or 0. */
   getLimitSetWordCount(): number {
     if (this.figureType !== 'limitset' || this.limitset === null) return 0;
@@ -1798,7 +1820,9 @@ export class LissajousGenerator implements Generator {
   }
 
   /** Phase 48 — does the live figure have this channel? The Lab's option filters read this (one predicate). */
-  figureFieldAvailable(ch: 'word' | 'scale' | 'flameColour' | 'fibre' | 'wCoord'): boolean {
+  figureFieldAvailable(ch: 'word' | 'scale' | 'flameColour' | 'fibre' | 'wCoord' | 'fieldLine' | 'fieldSource' | 'fieldStrength'): boolean {
+    // Phase 58 — the field-line figure's channels.
+    if (ch === 'fieldLine' || ch === 'fieldSource' || ch === 'fieldStrength') return this.figureType === 'fieldlines' && this.fieldLinesCfg !== null;
     // Phase 49 — the 4-D figure's channels.
     if (ch === 'fibre' || ch === 'wCoord') return this.figureType === 'fourd' && this.fourd !== null;
     if (ch === 'flameColour') return this.figureType === 'flame' && this.flame !== null;
@@ -2648,6 +2672,8 @@ export class LissajousGenerator implements Generator {
 
   update(dt: number): void {
     const scaledTime = this.pos;
+    // Phase 58 — the screen-space field channels' clock (seconds on the figure's clock; `dt` is in ms).
+    if (Number.isFinite(dt) && dt > 0) { this.fieldClock += dt / 1000; this.fieldDt = Math.min(0.1, dt / 1000); }
 
     // Calculate effective AM, FM, Phase for each wave/axis
     const am: number[][] = [];
@@ -2859,6 +2885,7 @@ export class LissajousGenerator implements Generator {
     this.figLimitSetLive = false;
     this.figFlameLive = false;
     this.figFourDLive = false;
+    this.figFieldLinesLive = false;
     if (lsysPts === null && this.figureType === 'limitset' && this.limitset !== null) {
       const res = stepLimitSet(this.limitSetRt, resolveLimitSet(this.limitset).cfg, this.figClock, Math.max(0, dt) / 1000, this.particleCount);
       lsysPts = res.pos; lsysFit = LSYSTEM_DESIGN_FRACTION * Math.min(this.designW, this.designH);
@@ -2882,8 +2909,20 @@ export class LissajousGenerator implements Generator {
       this.figFibre = res.fibre; this.figW = res.w;
       this.figFourDLive = true;
       this.figClock += Math.min(Math.max(dt, 0), 100) / 1000;
+    } else if (lsysPts === null && this.figureType === 'fieldlines' && this.fieldLinesCfg !== null) {
+      /*
+       * Phase 58 (`58.I`) — the field-line figure: rebuilt every few tenths of a second and GLIDED between poses
+       * (`fieldlines/figure.ts`, `58.D22`), into the curve's slot like the iterated-map figures. On `dt`, i.e. on Speed.
+       */
+      this.fieldLinesRt.configure(this.fieldLinesCfg, this.particleCount);
+      this.fieldLinesRt.frame(Math.min(Math.max(dt, 0), 100) / 1000);
+      const o = this.fieldLinesRt.out;
+      lsysPts = o.pos; lsysFit = LSYSTEM_DESIGN_FRACTION * Math.min(this.designW, this.designH);
+      this.figLine = o.line; this.figSource = o.source; this.figStrength = o.strength;
+      this.figFieldLinesLive = true;
+      this.figClock += Math.min(Math.max(dt, 0), 100) / 1000;
     }
-    if (this.figLimitSetLive || this.figFlameLive || this.figFourDLive) this.taperLive = false;
+    if (this.figLimitSetLive || this.figFlameLive || this.figFourDLive || this.figFieldLinesLive) this.taperLive = false;
 
     // v8 CPU pass (C) — the wave sum for the WHOLE figure at once (`sumWaveAxesBulk`: a rotation recurrence instead of
     // nine `Math.sin` per particle, re-anchored every 32). The Score keeps the exact per-particle `sumWaveAxes`.
@@ -3087,7 +3126,7 @@ export class LissajousGenerator implements Generator {
       const gamma = this.curlConfig.turbulence;
       const scale = this.curlConfig.scale * 0.001; // convert pixel space to noise space
       const t = this.curlTime;
-      const dispScale = (this.canvasWidth + this.canvasHeight) * 0.05 * gamma;
+      const dispScale = (this.canvasWidth + this.canvasHeight) * VIEW_REF.sumScale * 0.05 * gamma;
       // v8 2026-11-12: the analytic-gradient curl (`curlNoise3DInto`) into one reused 3-slot scratch — three noise
       // evaluations per particle instead of twelve, and no array per particle (`deformcheck` §CURL).
       const c = CURL_SCRATCH;
@@ -3891,7 +3930,7 @@ export class LissajousGenerator implements Generator {
     // Compute per-particle velocity normalized to [0,1]
     // Use adaptive reference: EMA of 95th-percentile velocity, with a hard
     // outlier cap (canvas diagonal) to reject perspective teleports.
-    const outlierCap = Math.sqrt(this.canvasWidth * this.canvasWidth + this.canvasHeight * this.canvasHeight) * 0.1;
+    const outlierCap = Math.sqrt(this.canvasWidth * this.canvasWidth + this.canvasHeight * this.canvasHeight) * VIEW_REF.scale * 0.1;
     // MISNAMED: this holds the MAXIMUM, not a 95th percentile (E2). The loop below takes an unconditional
     // running max; there is no ranking or histogram anywhere. Kept as-is rather than renamed because the
     // value feeds `velRefEMA`, which is tuned around the max's behaviour — a true p95 would sit lower and
@@ -4681,6 +4720,75 @@ export class LissajousGenerator implements Generator {
   }
 
   /** Phase 47 — the palette mapping in force (the resolved selection), so the generator fills the field it samples. */
+  /** Phase 58 `58.E` — Angle around the centre: `folds` wedges (1–12), one turn every `turn` seconds (0 = still). */
+  setAngularColour(folds: number, turn: number): void {
+    this.angularFolds = Number.isFinite(folds) ? Math.min(12, Math.max(1, Math.round(folds))) : 5;
+    this.angularTurn = Number.isFinite(turn) ? Math.min(120, Math.max(0, turn)) : 20;
+  }
+  private angularFolds = 5;
+  private angularTurn = 20;
+  /** Seconds on the figure's clock, for the angular colour's turn (advanced in `update()`). */
+  private fieldClock = 0;
+  /** The last frame's duration in seconds (the crowding value's smoothing). */
+  private fieldDt = 1 / 60;
+  private crowdOut = new Float32Array(0);
+  private crowdCells = new Float32Array(0);
+  private crowdSorted = new Float32Array(0);
+  private angularOut = new Float32Array(0);
+  private crowdN = 0;
+
+  /**
+   * Phase 58 `58.D` / `58.E` — the two SCREEN-SPACE field channels, from this frame's projected positions:
+   * - **Crowding**: particles per 12 px grid cell, summed over the cell and its eight neighbours, normalised by the
+   *   occupied cells' p95 and smoothed per particle (time constant 0.3 s — the probe's flicker after smoothing was
+   *   0.004–0.010 per frame); a particle whose index is new starts at its raw value.
+   * - **Angle**: `(atan2 around the screen centre / 2π · folds + t / turn) mod 1`.
+   * Values in 0..1, one per wave particle, like every published field (the tail blocks get 0 in the renderer).
+   */
+  private screenField(ch: 'crowding' | 'angular'): Float32Array {
+    const n = this.particleCount, P = this.positions, W = this.canvasWidth, H = this.canvasHeight;
+    if (ch === 'angular') {
+      if (this.angularOut.length < n) this.angularOut = new Float32Array(n);
+      const o = this.angularOut, cx = W / 2, cy = H / 2, k = this.angularFolds / (2 * Math.PI);
+      const spin = this.angularTurn > 0 ? this.fieldClock / this.angularTurn : 0;
+      for (let i = 0; i < n; i++) {
+        const v = Math.atan2(P[i * AXES + 1]! - cy, P[i * AXES]! - cx) * k + spin;
+        o[i] = Number.isFinite(v) ? v - Math.floor(v) : 0;
+      }
+      return o.subarray(0, n);
+    }
+    const cell = 12, gw = Math.max(1, Math.ceil(W / cell)), gh = Math.max(1, Math.ceil(H / cell)), cells = gw * gh;
+    if (this.crowdCells.length < cells) { this.crowdCells = new Float32Array(cells); this.crowdSorted = new Float32Array(cells); }
+    const C = this.crowdCells;
+    C.fill(0, 0, cells);
+    for (let i = 0; i < n; i++) {
+      const x = P[i * AXES]!, y = P[i * AXES + 1]!;
+      if (x >= 0 && x < W && y >= 0 && y < H) { const c = Math.floor(y / cell) * gw + Math.floor(x / cell); C[c] = C[c]! + 1; }
+    }
+    let m = 0;
+    for (let c = 0; c < cells; c++) if (C[c]! > 0) this.crowdSorted[m++] = C[c]!;
+    const occ = this.crowdSorted.subarray(0, m);
+    occ.sort();
+    const ref = m > 0 ? Math.max(1, 9 * occ[Math.floor(0.95 * (m - 1))]!) : 1;
+    const fresh = this.crowdOut.length < n || this.crowdN !== n;
+    if (this.crowdOut.length < n) this.crowdOut = new Float32Array(n);
+    this.crowdN = n;
+    const o = this.crowdOut, a = 1 - Math.exp(-Math.max(0, this.fieldDt) / 0.3);
+    for (let i = 0; i < n; i++) {
+      const x = P[i * AXES]!, y = P[i * AXES + 1]!;
+      let raw = 0;
+      if (x >= 0 && x < W && y >= 0 && y < H) {
+        const gx = Math.floor(x / cell), gy = Math.floor(y / cell);
+        let s = 0;
+        for (let dy = -1; dy <= 1; dy++) { const yy = gy + dy; if (yy < 0 || yy >= gh) continue;
+          for (let dx = -1; dx <= 1; dx++) { const xx = gx + dx; if (xx >= 0 && xx < gw) s += C[yy * gw + xx]!; } }
+        raw = Math.min(1, s / ref);
+      }
+      o[i] = fresh ? raw : o[i]! + (raw - o[i]!) * a;
+    }
+    return o.subarray(0, n);
+  }
+
   setFieldMapping(m: PaletteMapping): void {
     if (m !== this.fieldMapping) { this.normEsc.init = false; this.normTrap.init = false; this.travelInit = false; }
     this.fieldMapping = m;
@@ -4855,6 +4963,12 @@ export class LissajousGenerator implements Generator {
   private publishedField(): Float32Array | null {
     // Phase 48 — the iterated-map figures' channels come from the FIGURE, not from an attractor.
     const fch = FIELD_MAPPING_CHANNEL[this.fieldMapping];
+    // Phase 58 — Crowding and Angle, on every figure.
+    if (fch === 'crowding' || fch === 'angular') return this.screenField(fch);
+    // Phase 58 — the field-line figure's channels.
+    if (fch === 'fieldLine') return this.figFieldLinesLive ? this.figLine : null;
+    if (fch === 'fieldSource') return this.figFieldLinesLive ? this.figSource : null;
+    if (fch === 'fieldStrength') return this.figFieldLinesLive ? this.figStrength : null;
     if (fch === 'word') return this.figLimitSetLive ? this.figWord : null;
     if (fch === 'scale') return this.figLimitSetLive ? this.figScale : null;
     if (fch === 'flameColour') return this.figFlameLive ? this.figColour : null;

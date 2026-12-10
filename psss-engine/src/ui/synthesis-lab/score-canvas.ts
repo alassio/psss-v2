@@ -39,6 +39,9 @@ import { resolveFlame } from '../../generators/flame/config.ts';
 import { createFlameRuntime, stepFlame } from '../../generators/flame/figure.ts';
 import { resolveFourD } from '../../generators/fourd/config.ts';
 import { createFourDRuntime, stepFourD } from '../../generators/fourd/figure.ts';
+import { normaliseFieldLines, type FieldLinesConfig } from '../../generators/fieldlines/config.ts';
+import { traceLines } from '../../generators/fieldlines/fields.ts';
+import { layLines } from '../../generators/fieldlines/figure.ts';
 // ⚠️⚠️ v8 `36.12` — these three are SAFE here and the reason is the rule this file's header states:
 // `composercheck` imports this module under bare Node, which strips types only. All three import
 // NOTHING at runtime and contain no `enum` and no constructor parameter property, so the chain stays
@@ -556,6 +559,16 @@ export function computeFlameScore(cfg: FlameConfig, plane: ScorePlane): ScoreRes
  * reproducible.
  * `computeScore` takes no `time`, and neither does this.
  */
+/**
+ * Phase 58 (`58.I`) — a field-line figure's Score: its lines at t = 0 (the figure's own shape; the motion is the Lab's),
+ * through the engine's own tracer — reproducible.
+ */
+export function computeFieldLinesScore(cfg: FieldLinesConfig, plane: ScorePlane): ScoreResult {
+  const c = { ...normaliseFieldLines(cfg), motion: 'still' as const };
+  const { pos, n } = iteratedPoints(`fieldlines|${JSON.stringify(c)}`, () => layLines(traceLines(c, 0).lines, ITERATED_SCORE_POINTS, 0).pos.slice());
+  return projectIterated(pos, n, plane, true);
+}
+
 export function computeFourDScore(cfg: FourDConfig, plane: ScorePlane): ScoreResult {
   const c = { ...resolveFourD(cfg), motion: 'off' as const };
   const { pos, n } = iteratedPoints(`fourd|${JSON.stringify(c)}`, () => {

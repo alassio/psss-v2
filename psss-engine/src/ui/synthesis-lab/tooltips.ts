@@ -461,6 +461,66 @@ export const CONTROL_TIPS: Record<string, string> = {
   // from what the handle reads, which is invariant 25's shape — a control that describes a pass something
   // upstream has already changed. Naming them here is what stops "Trail Decay does nothing" being reported
   // against an additive material or a style-6 chain.
+  // ---- 2D Image Rotation ----
+  imageRotation: '2D Image Rotation: turns the whole finished picture in the plane of the screen, in full turns per minute '
+    + '(left of centre clockwise). Only useful for the looks that fill the view and so stop showing the figure’s own turning '
+    + '— Long Exposure, Paper & Ink, Cymatics — where it brings the motion back. The picture is rendered larger than the '
+    + 'view while it is on, so no corner is ever empty and the figure keeps its size; that costs about twice the drawing '
+    + 'work, and the fluid, physarum and dye simulations look a little coarser. Preview tiles do not rotate. Saved with '
+    + 'the preset.',
+  // ---- Phase 58: Paper & Ink ----
+  paperInkOn: 'Shows the picture as ink on paper: where the figure glows the ink is dense, where it is dark the paper '
+    + 'shows — pen drawings, washes and brushwork, at their best with Long Exposure. ⚠️ The screen becomes bright, which '
+    + 'suits daylight and screenshots more than a screensaver at night. Saved with the preset.',
+  paperInkPaper: 'The colour of the paper.',
+  paperInkInk: 'The colour of the ink: blue-black, sepia, or the figure’s own colours.',
+  paperInkDensity: 'How dark the ink gets where the figure is brightest — higher makes faint strokes visible too.',
+  // ---- Phase 58: the Mandala layer ----
+  mandalaStrength: 'Draws a mandala behind the figure: several waves crossing at equal angles, which never quite repeat. '
+    + 'Its brightness, 0 = off. It goes into the trail like the figure, so the warps and the long exposure act on it too. '
+    + 'Keep it low — it fills the whole screen. Coloured by the preset’s palette. Saved with the preset.',
+  mandalaFolds: 'How many waves cross: 5, 7, 9 or 11 — the number of petals in each rosette.',
+  mandalaScale: 'The size of the rosettes, as a share of the screen’s shorter side.',
+  mandalaDrift: 'How fast the pattern changes, in cycles per second (0 = still). It follows Speed.',
+  mandalaPalette: 'The mandala\u2019s colours: the figure\u2019s own palette, or any palette from the list, so the background can '
+    + 'carry colours of its own.',
+  mandalaColourBy: 'What picks each point\u2019s colour. Pattern: the bright crests and the dark troughs get different colours. '
+    + 'Angle: the colours run around the centre, so each petal sits in its own colour. Radius: rings of colour spread '
+    + 'from the centre.',
+  mandalaColourDrift: 'Makes the colours flow through the palette, in passes per minute (Off = still; left of centre runs '
+    + 'the other way). With Angle the colours turn around the centre, with Radius the rings travel outwards or inwards. '
+    + 'It follows Speed.',
+  // ---- Phase 58: Particle Light, the Angle mapping ----
+  particleLightMode: 'Makes each particle’s brightness move by itself. Waves: every particle is a little oscillator that '
+    + 'falls into step with its neighbours, so phase waves form and drift through the figure. Strand arcs: the same along '
+    + 'each strand. Scan: a band of light sweeps through the figure in 3-D. Ripple: rings spread from a moving point. '
+    + 'Interference: two such sources — bright where their waves agree, dark where they cancel. Works in the Pixel, '
+    + 'Blend, Star, Splat and Volume modes, not on Neon Lines or Ribbons. Saved with the preset.',
+  particleLightContrast: 'How deep the light swings: 0 changes nothing, 1 swings each particle from dark to full.',
+  particleLightSpeed: 'How fast the light moves, in cycles per second — the oscillators’ rate, or how fast the scan '
+    + 'sweeps and the ripples run. It follows Speed, so a slower figure has a slower light.',
+  particleLightScale: 'The size of the pattern on screen, in pixels: how far a particle’s neighbours reach (Waves), how '
+    + 'wide the band is (Scan) or the distance between rings (Ripple, Interference).',
+  particleLightCoupling: 'How strongly the oscillators pull each other into step (Waves, Strand arcs). Low: twinkling at '
+    + 'random. High: wide patches moving together. The waves never lock the whole figure into one pulse.',
+  angleFolds: 'How many times the palette goes round the centre of the screen (the Angle mapping): 1 is one sweep of '
+    + 'colour, 8 is eight wedges.',
+  angleTurn: 'Seconds for the colour wedges to turn once round the centre (the Angle mapping). 0 holds them still. It '
+    + 'follows Speed.',
+  // ---- Phase 58: Long Exposure ----
+  exposureOn: 'Paints the figure’s history: instead of fading within a fraction of a second, the light it leaves lasts '
+    + 'for seconds, and a log-density tone map keeps the pile-up from turning white — moving figures paint veils, brush '
+    + 'strokes and lace. Only a figure that MOVES paints anything new: a still one looks as it did. Preview tiles show '
+    + 'the ordinary trail. Saved with the preset.',
+  exposureHalfLife: 'How long the exposure remembers, in seconds: after this long a stroke keeps half its light. A few '
+    + 'seconds shows the figure’s recent path; 20 s fills in everything it has covered. With Effects follow Speed on it '
+    + 'is measured on the figure’s clock, so a slower Speed paints the same picture more slowly. Saved with the preset.',
+  exposureTrailOnTop: 'How strongly the preset’s ordinary look — its figure and trail, its warp included — is drawn over '
+    + 'the exposure. 0 shows the painted history alone; about 0.5 keeps the familiar figure floating over its own veils of '
+    + 'history; 1 lets the original look dominate, with the exposure as a soft halo. Saved with the preset.',
+  exposureDensityColour: 'Colours the exposure by how much light has piled up, through the preset’s own palette: sparse '
+    + 'strokes take one end of the palette, the dense cores the other. 0 keeps the particles’ own colours, 1 is pure '
+    + 'density colour. Needs a palette (Visual FX → Colour). Saved with the preset.',
   decayFactor: 'How much of the previous frame survives, so this is trail length: 0 draws each frame clean, '
     + '0.9 keeps a ten-frame smear, 0.99 nearly never forgets. Two things override it — an additive material '
     + 'caps it (its emission would otherwise accumulate to a flat white on any revisited pixel), and TransMap’s '
@@ -932,6 +992,14 @@ export const HEADER_TIPS: Record<string, string> = {
     + 'displacement and are summed into one warp pass; Enable gates all of them at once.',
   'Physarum Network': 'A slime-mould simulation whose agents follow and reinforce their own trail until it '
     + 'condenses into a branching vein network, blended over the figure.',
+  // Phase 58 — the three new section headers.
+  'Particle Light': 'Makes each particle’s brightness move by itself: little oscillators that fall into step with their '
+    + 'neighbours, or a band, ripples or interference sweeping through the figure in 3-D. The figure stays where it is — '
+    + 'only its light moves.',
+  'Paper & Ink': 'Shows the whole picture as ink on paper instead of light on black — a second look for every figure, '
+    + 'strongest with Long Exposure. The screen becomes bright.',
+  'Mandala': 'A pattern of crossing waves drawn behind the figure — never-repeating rosettes in the preset’s palette. It '
+    + 'joins the trail like the figure, so the warps and the long exposure act on it too.',
   'Fluid Advection': 'Carries the particles along a fluid velocity field, so the figure is dragged and '
     + 'sheared as if suspended in a current.',
   'Volume Render': 'Settings for the Volume render mode’s ray-marched fog. Shown only while that mode is '
@@ -1274,6 +1342,9 @@ export const TAB_TIPS: Record<string, string> = {
    * sentence is now about WHICH LAW each setting answers to rather than about everything being numeric.
    * **Authorable, read and interpolated are three independent properties**; this copy promises only the third.
    */
+  'mixer.compare': 'Show Deck A and Deck B side by side in full screen — A on the left, B on the right, both in their '
+    + 'original form (not the blend), started together and running frame by frame in step, so even a small difference '
+    + 'between them is visible while they move. Space pauses both, R restarts both, Esc or a click returns here.',
   'mixer.crossfader': 'The master blend. Continuous values move smoothly between the decks; categorical ones '
     + '— render mode, curl noise, symmetry fold, material, TransMap style — cannot be half-way, so they SNAP '
     + 'to Deck B past the midpoint. At 0 you get Deck A exactly, at 100 Deck B exactly.',
@@ -2144,6 +2215,20 @@ export const TAB_TIPS: Record<string, string> = {
     + 'refused with a message rather than half-read.',
   // ---- Phase 48 (`48.6`) — the iterated-map figures ----
   // ---- Phase 49 — the 4-D figure ----
+  // Phase 58 (`58.I`) — the field-line figure.
+  'composer.fieldLines': 'The field lines of a few sources drawn as the figure: magnetic poles (loops from pole to pole), '
+    + 'electric charges (fans from the positive to the negative ones), a corona of small poles on a sphere (arching '
+    + 'loops), or a formula field. As the sources move, every line moves with them.',
+  'composer.flnKind': 'Which field: magnetic poles, electric charges, a corona of small poles on a sphere, or a named formula.',
+  'composer.flnFormula': 'The formula field: a saddle (lines stretched one way, squeezed the other), a vortex pair (two '
+    + 'whirls turning opposite ways), or a limit cycle (lines spiralling onto a ring).',
+  'composer.flnCount': 'How many sources: poles, charges (they alternate positive and negative), or the small poles of the corona.',
+  'composer.flnLines': 'How many lines leave each source — more lines draw a denser figure from the same particles.',
+  'composer.flnLength': 'How far a line may run before it ends, as a multiple of the figure’s radius.',
+  'composer.flnFlow': 'How fast the particles stream along their lines, in line lengths per second (0 = still).',
+  'composer.flnMotion': 'How the sources move: Precess turns each pole’s axis, Orbit moves the sources round each other, '
+    + 'Breathe changes their spacing and strength. It follows Speed.',
+  'composer.flnMotionRate': 'Cycles per second of the motion.',
   'composer.fourd': 'A figure in four dimensions, turned in 4-D and projected into the view: a Hopf fibration — circles filling the sphere of four dimensions, every two of them linked once. 4D Spin in Visual FX sets its orientation.',
   'composer.fdProjection': 'How the fourth dimension is brought into the view. Stereographic keeps circles circles; Perspective shrinks what is far along the fourth direction.',
   'composer.fdPattern': 'Which circles are drawn: one torus of circles, several nested tori, a spiral of circles, or a few single rings.',

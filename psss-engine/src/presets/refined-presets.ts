@@ -2988,6 +2988,7 @@ export const REFINED_PRESETS: Record<string, UnifiedPreset> = {
   /**
    * **Blue Planes** — settled 2026-08-27; hand-tuned Lab export replaces the original in place.
    */
+  // Owner-finetuned 2026-12-08 (`Blue Planes Band Split` export, body verbatim, original metadata kept): the Band Split modifier.
   'Blue Planes': {
     metadata: {
       name: 'Blue Planes',
@@ -3006,18 +3007,42 @@ export const REFINED_PRESETS: Record<string, UnifiedPreset> = {
           axes: [
             {
               phase: 90,
-              am: { base: 30, amplitude: 30, frequency: 2 },
-              fm: { base: 0, amplitude: 8, frequency: 1 },
+              am: {
+                base: 30,
+                amplitude: 30,
+                frequency: 2,
+              },
+              fm: {
+                base: 0,
+                amplitude: 8,
+                frequency: 1,
+              },
             },
             {
               phase: 0,
-              am: { base: 30, amplitude: 30, frequency: 3 },
-              fm: { base: 0, amplitude: 8, frequency: 1 },
+              am: {
+                base: 30,
+                amplitude: 30,
+                frequency: 3,
+              },
+              fm: {
+                base: 0,
+                amplitude: 8,
+                frequency: 1,
+              },
             },
             {
               phase: 0,
-              am: { base: 0, amplitude: 0, frequency: 0 },
-              fm: { base: 0, amplitude: 0, frequency: 0 },
+              am: {
+                base: 0,
+                amplitude: 0,
+                frequency: 0,
+              },
+              fm: {
+                base: 0,
+                amplitude: 0,
+                frequency: 0,
+              },
             },
           ],
         },
@@ -3026,18 +3051,42 @@ export const REFINED_PRESETS: Record<string, UnifiedPreset> = {
           axes: [
             {
               phase: 0,
-              am: { base: 15, amplitude: 0, frequency: 0 },
-              fm: { base: 0, amplitude: 16, frequency: 1 },
+              am: {
+                base: 15,
+                amplitude: 0,
+                frequency: 0,
+              },
+              fm: {
+                base: 0,
+                amplitude: 16,
+                frequency: 1,
+              },
             },
             {
               phase: 0,
-              am: { base: 15, amplitude: 0, frequency: 0 },
-              fm: { base: 0, amplitude: 16, frequency: 1 },
+              am: {
+                base: 15,
+                amplitude: 0,
+                frequency: 0,
+              },
+              fm: {
+                base: 0,
+                amplitude: 16,
+                frequency: 1,
+              },
             },
             {
               phase: 0,
-              am: { base: 0, amplitude: 0, frequency: 0 },
-              fm: { base: 0, amplitude: 0, frequency: 0 },
+              am: {
+                base: 0,
+                amplitude: 0,
+                frequency: 0,
+              },
+              fm: {
+                base: 0,
+                amplitude: 0,
+                frequency: 0,
+              },
             },
           ],
         },
@@ -3046,18 +3095,42 @@ export const REFINED_PRESETS: Record<string, UnifiedPreset> = {
           axes: [
             {
               phase: 0,
-              am: { base: 0, amplitude: 0, frequency: 0 },
-              fm: { base: 0, amplitude: 0, frequency: 0 },
+              am: {
+                base: 0,
+                amplitude: 0,
+                frequency: 0,
+              },
+              fm: {
+                base: 0,
+                amplitude: 0,
+                frequency: 0,
+              },
             },
             {
               phase: 0,
-              am: { base: 0, amplitude: 0, frequency: 0 },
-              fm: { base: 0, amplitude: 0, frequency: 0 },
+              am: {
+                base: 0,
+                amplitude: 0,
+                frequency: 0,
+              },
+              fm: {
+                base: 0,
+                amplitude: 0,
+                frequency: 0,
+              },
             },
             {
               phase: 0,
-              am: { base: 0, amplitude: 0, frequency: 0 },
-              fm: { base: 0, amplitude: 0, frequency: 0 },
+              am: {
+                base: 0,
+                amplitude: 0,
+                frequency: 0,
+              },
+              fm: {
+                base: 0,
+                amplitude: 0,
+                frequency: 0,
+              },
             },
           ],
         },
@@ -3067,7 +3140,14 @@ export const REFINED_PRESETS: Record<string, UnifiedPreset> = {
       colorFreq: [0.1, 0.1, 0.3],
       colorShift: [0.1, 0.1001, 0.03],
     },
-    renderer: { mode: 'star', glow: 2, decayFactor: 0.9876543209876544, blurRadius: 4, depthSize: 0, streaks: 0 },
+    renderer: {
+      mode: 'star',
+      glow: 2,
+      decayFactor: 0.9876543209876544,
+      blurRadius: 4,
+      depthSize: 0,
+      streaks: 0,
+    },
     postProcessors: {
       transMap: {
         enabled: true,
@@ -3085,9 +3165,17 @@ export const REFINED_PRESETS: Record<string, UnifiedPreset> = {
           [0, 0, 0, 0],
           [0, 0, 0, 0],
         ],
-        zoomCenter: { x: 66, y: 66 },
+        zoomCenter: {
+          x: 66,
+          y: 66,
+        },
       },
-      bloom: { enabled: false, threshold: 0.8, intensity: 0.3, radius: 5 },
+      bloom: {
+        enabled: false,
+        threshold: 0.8,
+        intensity: 0.3,
+        radius: 5,
+      },
       toneMap: {
         curve: 'none',
         exposure: 1,
@@ -3098,6 +3186,7 @@ export const REFINED_PRESETS: Record<string, UnifiedPreset> = {
     },
     overlay: {
       ribbonMode: 'adaptive',
+      splatShear: 'tangent',
       ribbonWidth: 1,
       linesEnabled: false,
       lineWidth: 0.5,
@@ -3107,7 +3196,28 @@ export const REFINED_PRESETS: Record<string, UnifiedPreset> = {
       renderMode: 'star',
       transMapEnabled: true,
       transMapStyle: 2,
-      curlNoise: { enabled: false, turbulence: 0, scale: 1, evolutionSpeed: 0.5 },
+      transMapChain: [
+        {
+          style: 2,
+          enabled: true,
+          weight: 1,
+        },
+        {
+          style: 9,
+          enabled: true,
+          weight: 1,
+          bandSplit: {
+            amount: 0.95,
+            radius: 8,
+          },
+        },
+      ],
+      curlNoise: {
+        enabled: false,
+        turbulence: 0,
+        scale: 1,
+        evolutionSpeed: 0.5,
+      },
       speedFactor: 1,
       figureScale: 1,
       physarum: {
@@ -3120,7 +3230,10 @@ export const REFINED_PRESETS: Record<string, UnifiedPreset> = {
         showTrail: true,
         trailOpacity: 0.8,
       },
-      fluidAdvection: { blend: 0, returnForce: 0.5 },
+      fluidAdvection: {
+        blend: 0,
+        returnForce: 0.5,
+      },
       customFilmLookParams: {
         glow: 5,
         depthSize: 0,
@@ -17554,6 +17667,7 @@ export const REFINED_PRESETS: Record<string, UnifiedPreset> = {
    * `renderer.decayFactor` left at the legacy 0.4938271604938272, the second shortest trail of the twelve
    * (`Moebius Paranoia`'s 0.3703703703703704 is shorter).
    */
+  // Owner-finetuned 2026-12-08 (`Modern Art Time Warp` export, body verbatim, original metadata kept): the Time Warp modifier.
   'Modern Art': {
     metadata: {
       name: 'Modern Art',
@@ -17566,26 +17680,50 @@ export const REFINED_PRESETS: Record<string, UnifiedPreset> = {
       type: 'lissajous',
       particleCount: 20000,
       waveSpeed: 0.05,
-      rotation: [0, 0, 0],
-      angle: [0, 0, 30],
+      rotation: [1, 1, 1],
+      angle: [0, 0, 0],
       waves: [
         {
           speed: 0.05,
           axes: [
             {
               phase: 90,
-              am: { base: 50, amplitude: 0, frequency: 0 },
-              fm: { base: 0, amplitude: 32, frequency: 1 },
+              am: {
+                base: 37.5,
+                amplitude: 0,
+                frequency: 0,
+              },
+              fm: {
+                base: 0,
+                amplitude: 25,
+                frequency: 1,
+              },
             },
             {
               phase: 0,
-              am: { base: 30, amplitude: 0, frequency: 0 },
-              fm: { base: 0, amplitude: 32, frequency: 1.1 },
+              am: {
+                base: 30,
+                amplitude: 0,
+                frequency: 0,
+              },
+              fm: {
+                base: 0,
+                amplitude: 26,
+                frequency: 1,
+              },
             },
             {
               phase: 0,
-              am: { base: 40, amplitude: 0, frequency: 0 },
-              fm: { base: 0, amplitude: 32, frequency: 1.2 },
+              am: {
+                base: 33.75,
+                amplitude: 0,
+                frequency: 0,
+              },
+              fm: {
+                base: 0,
+                amplitude: 27,
+                frequency: 1,
+              },
             },
           ],
         },
@@ -17594,18 +17732,42 @@ export const REFINED_PRESETS: Record<string, UnifiedPreset> = {
           axes: [
             {
               phase: 0,
-              am: { base: 10, amplitude: 0, frequency: 0 },
-              fm: { base: 24, amplitude: 6, frequency: 1 },
+              am: {
+                base: 0,
+                amplitude: 0,
+                frequency: 0,
+              },
+              fm: {
+                base: 0,
+                amplitude: 0,
+                frequency: 0,
+              },
             },
             {
               phase: 0,
-              am: { base: 10, amplitude: 0, frequency: 0 },
-              fm: { base: 24, amplitude: 7, frequency: 1 },
+              am: {
+                base: 0,
+                amplitude: 0,
+                frequency: 0,
+              },
+              fm: {
+                base: 0,
+                amplitude: 0,
+                frequency: 0,
+              },
             },
             {
               phase: 0,
-              am: { base: 0, amplitude: 0, frequency: 0 },
-              fm: { base: 0, amplitude: 0, frequency: 0 },
+              am: {
+                base: 0,
+                amplitude: 0,
+                frequency: 0,
+              },
+              fm: {
+                base: 0,
+                amplitude: 0,
+                frequency: 0,
+              },
             },
           ],
         },
@@ -17614,53 +17776,134 @@ export const REFINED_PRESETS: Record<string, UnifiedPreset> = {
           axes: [
             {
               phase: 0,
-              am: { base: 0, amplitude: 0, frequency: 0 },
-              fm: { base: 0, amplitude: 0, frequency: 0 },
+              am: {
+                base: 0,
+                amplitude: 0,
+                frequency: 0,
+              },
+              fm: {
+                base: 0,
+                amplitude: 0,
+                frequency: 0,
+              },
             },
             {
               phase: 0,
-              am: { base: 0, amplitude: 0, frequency: 0 },
-              fm: { base: 0, amplitude: 0, frequency: 0 },
+              am: {
+                base: 0,
+                amplitude: 0,
+                frequency: 0,
+              },
+              fm: {
+                base: 0,
+                amplitude: 0,
+                frequency: 0,
+              },
             },
             {
               phase: 0,
-              am: { base: 0, amplitude: 0, frequency: 0 },
-              fm: { base: 0, amplitude: 0, frequency: 0 },
+              am: {
+                base: 0,
+                amplitude: 0,
+                frequency: 0,
+              },
+              fm: {
+                base: 0,
+                amplitude: 0,
+                frequency: 0,
+              },
             },
           ],
         },
       ],
       colorBase: [128, 128, 128],
       colorAmp: [128, 128, 128],
-      colorFreq: [1, 1, 1],
+      colorFreq: [0.1, 0.2, 0.3],
       colorShift: [0.1, 0.2, 0.3],
     },
-    renderer: { mode: 'star', glow: 2, decayFactor: 0.4938271604938272, blurRadius: 4, depthSize: 0, streaks: 0 },
+    renderer: {
+      mode: 'star',
+      glow: 2,
+      decayFactor: 0.898,
+      blurRadius: 4,
+      depthSize: 0,
+      streaks: 0,
+    },
     postProcessors: {
       transMap: {
-        enabled: false,
+        enabled: true,
         style: 0,
         beforeParticles: false,
-        sinMagicParams: [[0, 0, 0, 0], [0, 0, 0, 0], [1, 0, 0, 0], [8, 0, 0, 0]],
-        sinMagicParams2: [[0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0]],
-        zoomCenter: { x: 50, y: 50 },
+        sinMagicParams: [
+          [11, 0, 0, 0],
+          [2, 0, 0, 0],
+          [12, 0, 0, 0],
+          [2, 0, 0, 0],
+        ],
+        sinMagicParams2: [
+          [0, 0, 0, 0],
+          [0, 0, 0, 0],
+          [0, 0, 0, 0],
+          [0, 0, 0, 0],
+        ],
+        zoomCenter: {
+          x: 50,
+          y: 50,
+        },
       },
-      bloom: { enabled: false, threshold: 0.8, intensity: 0.3, radius: 5 },
-      toneMap: { curve: 'none', exposure: 1, lift: [0, 0, 0], gamma: [1, 1, 1], gain: [1, 1, 1] },
+      bloom: {
+        enabled: false,
+        threshold: 0.8,
+        intensity: 0.3,
+        radius: 5,
+      },
+      toneMap: {
+        curve: 'none',
+        exposure: 1,
+        lift: [0, 0, 0],
+        gamma: [1, 1, 1],
+        gain: [1, 1, 1],
+      },
     },
     overlay: {
-      ribbonMode: 'adaptive',
+      ribbonMode: 'off',
+      splatShear: 'tangent',
       ribbonWidth: 3,
       linesEnabled: false,
-      lineWidth: 0.5,
+      lineWidth: 2,
       filmLook: 'Customize',
+      palette: 'Cycle: Neutral',
+      paletteMapping: 'index',
       attractorIndex: -1,
       attractorBlend: 0.6,
-      renderMode: 'star',
-      transMapEnabled: false,
+      renderMode: 'blend',
+      transMapEnabled: true,
       transMapStyle: 0,
-      curlNoise: { enabled: false, turbulence: 0, scale: 1, evolutionSpeed: 0.5 },
-      speedFactor: 0.2,
+      transMapChain: [
+        {
+          style: 0,
+          enabled: true,
+          weight: 1,
+        },
+        {
+          style: 8,
+          enabled: true,
+          weight: 1,
+          timeWarp: {
+            amount: 0.85,
+            source: 'field',
+            axis: 'x',
+            bias: 0,
+          },
+        },
+      ],
+      curlNoise: {
+        enabled: false,
+        turbulence: 0,
+        scale: 1,
+        evolutionSpeed: 0.5,
+      },
+      speedFactor: 0.75,
       figureScale: 1,
       physarum: {
         blend: 0,
@@ -17672,29 +17915,32 @@ export const REFINED_PRESETS: Record<string, UnifiedPreset> = {
         showTrail: true,
         trailOpacity: 0.8,
       },
-      fluidAdvection: { blend: 0, returnForce: 0.5 },
+      fluidAdvection: {
+        blend: 0,
+        returnForce: 0.5,
+      },
       customFilmLookParams: {
-        glow: 2.6,
-        depthSize: 0.6,
-        depthBrightness: 0.5,
-        depthDof: 0.3,
-        depthColorShift: 0.2,
-        lightingMode: 1,
-        lightDir: [0.3, -0.8, 0.4],
-        rimPower: 4,
+        glow: 2,
+        depthSize: 0.7,
+        depthBrightness: 0.4,
+        depthDof: 0,
+        depthColorShift: 0.7,
+        lightingMode: 0,
+        lightDir: [0.5, -0.7, 0.3],
+        rimPower: 3,
         bloomEnabled: true,
-        bloomThreshold: 0.75,
-        bloomIntensity: 0.25,
+        bloomThreshold: 0.7,
+        bloomIntensity: 0.3,
         toneMapEnabled: true,
-        toneMapCurve: 'reinhard',
-        exposure: 2,
-        lift: [0.02, 0.01, 0],
-        gamma: [1.1, 1.05, 0.95],
-        gain: [0.9, 0.88, 0.85],
-        saturation: 0.95,
-        vignette: 0.5,
+        toneMapCurve: 'aces',
+        exposure: 1.4,
+        lift: [0, 0, 0],
+        gamma: [1, 1, 1],
+        gain: [1, 1, 1],
+        saturation: 1,
+        vignette: 0,
         palette: 'none',
-        paletteMapping: 'phase',
+        paletteMapping: 'depth',
       },
     },
   },
@@ -18354,6 +18600,7 @@ export const REFINED_PRESETS: Record<string, UnifiedPreset> = {
    * TransMap **style 3 live** with `zoomCenter` {33, 66} and `sinMagicParams2` authored, over
    * `renderer.decayFactor` at the legacy 0.7407407407407408.
    */
+  // Owner-finetuned 2026-12-08 (`Multi Threads Time Warp` export, body verbatim, original metadata kept): the Time Warp modifier.
   'Multi Threads': {
     metadata: {
       name: 'Multi Threads',
@@ -18374,18 +18621,42 @@ export const REFINED_PRESETS: Record<string, UnifiedPreset> = {
           axes: [
             {
               phase: 90,
-              am: { base: 37.5, amplitude: 0, frequency: 0 },
-              fm: { base: 0, amplitude: 16, frequency: 0.8 },
+              am: {
+                base: 37.5,
+                amplitude: 0,
+                frequency: 0,
+              },
+              fm: {
+                base: 0,
+                amplitude: 16,
+                frequency: 0.8,
+              },
             },
             {
               phase: 0,
-              am: { base: 50, amplitude: 0, frequency: 0 },
-              fm: { base: 0, amplitude: 16, frequency: 1.6 },
+              am: {
+                base: 50,
+                amplitude: 0,
+                frequency: 0,
+              },
+              fm: {
+                base: 0,
+                amplitude: 16,
+                frequency: 1.6,
+              },
             },
             {
               phase: 0,
-              am: { base: 43.75, amplitude: 0, frequency: 0 },
-              fm: { base: 0, amplitude: 8, frequency: 3 },
+              am: {
+                base: 43.75,
+                amplitude: 0,
+                frequency: 0,
+              },
+              fm: {
+                base: 0,
+                amplitude: 8,
+                frequency: 3,
+              },
             },
           ],
         },
@@ -18394,18 +18665,42 @@ export const REFINED_PRESETS: Record<string, UnifiedPreset> = {
           axes: [
             {
               phase: 0,
-              am: { base: 0, amplitude: 0, frequency: 0 },
-              fm: { base: 0, amplitude: 0, frequency: 0 },
+              am: {
+                base: 0,
+                amplitude: 0,
+                frequency: 0,
+              },
+              fm: {
+                base: 0,
+                amplitude: 0,
+                frequency: 0,
+              },
             },
             {
               phase: 0,
-              am: { base: 0, amplitude: 0, frequency: 0 },
-              fm: { base: 0, amplitude: 0, frequency: 0 },
+              am: {
+                base: 0,
+                amplitude: 0,
+                frequency: 0,
+              },
+              fm: {
+                base: 0,
+                amplitude: 0,
+                frequency: 0,
+              },
             },
             {
               phase: 0,
-              am: { base: 0, amplitude: 800, frequency: 1 },
-              fm: { base: 0, amplitude: 4, frequency: 0.1 },
+              am: {
+                base: 0,
+                amplitude: 800,
+                frequency: 1,
+              },
+              fm: {
+                base: 0,
+                amplitude: 4,
+                frequency: 0.1,
+              },
             },
           ],
         },
@@ -18414,18 +18709,42 @@ export const REFINED_PRESETS: Record<string, UnifiedPreset> = {
           axes: [
             {
               phase: 0,
-              am: { base: 0, amplitude: 0, frequency: 0 },
-              fm: { base: 0, amplitude: 0, frequency: 0 },
+              am: {
+                base: 0,
+                amplitude: 0,
+                frequency: 0,
+              },
+              fm: {
+                base: 0,
+                amplitude: 0,
+                frequency: 0,
+              },
             },
             {
               phase: 0,
-              am: { base: 0, amplitude: 0, frequency: 0 },
-              fm: { base: 0, amplitude: 0, frequency: 0 },
+              am: {
+                base: 0,
+                amplitude: 0,
+                frequency: 0,
+              },
+              fm: {
+                base: 0,
+                amplitude: 0,
+                frequency: 0,
+              },
             },
             {
               phase: 0,
-              am: { base: 0, amplitude: 0, frequency: 0 },
-              fm: { base: 0, amplitude: 0, frequency: 0 },
+              am: {
+                base: 0,
+                amplitude: 0,
+                frequency: 0,
+              },
+              fm: {
+                base: 0,
+                amplitude: 0,
+                frequency: 0,
+              },
             },
           ],
         },
@@ -18435,21 +18754,53 @@ export const REFINED_PRESETS: Record<string, UnifiedPreset> = {
       colorFreq: [0.1, 0.2, 0.3],
       colorShift: [0.1, 0.2, 0.3],
     },
-    renderer: { mode: 'star', glow: 2, decayFactor: 0.7407407407407408, blurRadius: 4, depthSize: 0, streaks: 0 },
+    renderer: {
+      mode: 'star',
+      glow: 2,
+      decayFactor: 0.7407407407407408,
+      blurRadius: 4,
+      depthSize: 0,
+      streaks: 0,
+    },
     postProcessors: {
       transMap: {
         enabled: true,
         style: 3,
         beforeParticles: false,
-        sinMagicParams: [[32, 0, 0, 0], [2, 0, 0, 0], [32, 0, 0, 0], [-1, 0, 0, 0]],
-        sinMagicParams2: [[0.1, 0, 0, 0], [-0.5, 0, 0, 0], [0.1, 0, 0, 0], [0.5, 0, 0, 0]],
-        zoomCenter: { x: 33, y: 66 },
+        sinMagicParams: [
+          [32, 0, 0, 0],
+          [2, 0, 0, 0],
+          [32, 0, 0, 0],
+          [-1, 0, 0, 0],
+        ],
+        sinMagicParams2: [
+          [0.1, 0, 0, 0],
+          [-0.5, 0, 0, 0],
+          [0.1, 0, 0, 0],
+          [0.5, 0, 0, 0],
+        ],
+        zoomCenter: {
+          x: 33,
+          y: 66,
+        },
       },
-      bloom: { enabled: false, threshold: 0.8, intensity: 0.3, radius: 5 },
-      toneMap: { curve: 'none', exposure: 1, lift: [0, 0, 0], gamma: [1, 1, 1], gain: [1, 1, 1] },
+      bloom: {
+        enabled: false,
+        threshold: 0.8,
+        intensity: 0.3,
+        radius: 5,
+      },
+      toneMap: {
+        curve: 'none',
+        exposure: 1,
+        lift: [0, 0, 0],
+        gamma: [1, 1, 1],
+        gain: [1, 1, 1],
+      },
     },
     overlay: {
       ribbonMode: 'off',
+      splatShear: 'tangent',
       ribbonWidth: 3,
       linesEnabled: false,
       lineWidth: 2,
@@ -18459,7 +18810,30 @@ export const REFINED_PRESETS: Record<string, UnifiedPreset> = {
       renderMode: 'star',
       transMapEnabled: true,
       transMapStyle: 3,
-      curlNoise: { enabled: false, turbulence: 0, scale: 1, evolutionSpeed: 0.5 },
+      transMapChain: [
+        {
+          style: 3,
+          enabled: true,
+          weight: 1,
+        },
+        {
+          style: 8,
+          enabled: true,
+          weight: 1,
+          timeWarp: {
+            amount: 0.86,
+            source: 'field',
+            axis: 'x',
+            bias: -0.34,
+          },
+        },
+      ],
+      curlNoise: {
+        enabled: false,
+        turbulence: 0,
+        scale: 1,
+        evolutionSpeed: 0.5,
+      },
       speedFactor: 1,
       figureScale: 1,
       physarum: {
@@ -18472,7 +18846,10 @@ export const REFINED_PRESETS: Record<string, UnifiedPreset> = {
         showTrail: true,
         trailOpacity: 0.8,
       },
-      fluidAdvection: { blend: 0, returnForce: 0.5 },
+      fluidAdvection: {
+        blend: 0,
+        returnForce: 0.5,
+      },
       customFilmLookParams: {
         glow: 5.4,
         depthSize: 0.3,
@@ -21560,6 +21937,7 @@ export const REFINED_PRESETS: Record<string, UnifiedPreset> = {
    * (`main.ts`:3759 records *"264 of 399 presets author `true`"* — **its own basis, a library size this file no
    * longer has; do not reuse the pair**).
    */
+  // Owner-finetuned 2026-12-08 (`Projection Depth Parallax` export, body verbatim, original metadata kept): the Depth Parallax modifier.
   'Projection': {
     metadata: {
       name: 'Projection',
@@ -21578,18 +21956,42 @@ export const REFINED_PRESETS: Record<string, UnifiedPreset> = {
           axes: [
             {
               phase: 90,
-              am: { base: 25, amplitude: 0, frequency: 0 },
-              fm: { base: 1, amplitude: 0, frequency: 0 },
+              am: {
+                base: 25,
+                amplitude: 0,
+                frequency: 0,
+              },
+              fm: {
+                base: 1,
+                amplitude: 0,
+                frequency: 0,
+              },
             },
             {
               phase: 0,
-              am: { base: 15, amplitude: 0, frequency: 0 },
-              fm: { base: 1, amplitude: 0, frequency: 0 },
+              am: {
+                base: 15,
+                amplitude: 0,
+                frequency: 0,
+              },
+              fm: {
+                base: 1,
+                amplitude: 0,
+                frequency: 0,
+              },
             },
             {
               phase: 0,
-              am: { base: 0, amplitude: 80, frequency: 10 },
-              fm: { base: 8, amplitude: 0, frequency: 0 },
+              am: {
+                base: 0,
+                amplitude: 80,
+                frequency: 10,
+              },
+              fm: {
+                base: 8,
+                amplitude: 0,
+                frequency: 0,
+              },
             },
           ],
         },
@@ -21598,18 +22000,42 @@ export const REFINED_PRESETS: Record<string, UnifiedPreset> = {
           axes: [
             {
               phase: 7.5,
-              am: { base: 12.8, amplitude: 0, frequency: 0 },
-              fm: { base: 32, amplitude: 6, frequency: 5 },
+              am: {
+                base: 12.8,
+                amplitude: 0,
+                frequency: 0,
+              },
+              fm: {
+                base: 32,
+                amplitude: 6,
+                frequency: 5,
+              },
             },
             {
               phase: 0,
-              am: { base: 7.68, amplitude: 0, frequency: 0 },
-              fm: { base: 32, amplitude: 6, frequency: 6 },
+              am: {
+                base: 7.68,
+                amplitude: 0,
+                frequency: 0,
+              },
+              fm: {
+                base: 32,
+                amplitude: 6,
+                frequency: 6,
+              },
             },
             {
               phase: 0,
-              am: { base: 0, amplitude: 0, frequency: 0 },
-              fm: { base: 0, amplitude: 0, frequency: 0 },
+              am: {
+                base: 0,
+                amplitude: 0,
+                frequency: 0,
+              },
+              fm: {
+                base: 0,
+                amplitude: 0,
+                frequency: 0,
+              },
             },
           ],
         },
@@ -21618,18 +22044,42 @@ export const REFINED_PRESETS: Record<string, UnifiedPreset> = {
           axes: [
             {
               phase: 0,
-              am: { base: 0, amplitude: 0, frequency: 0 },
-              fm: { base: 0, amplitude: 0, frequency: 0 },
+              am: {
+                base: 0,
+                amplitude: 0,
+                frequency: 0,
+              },
+              fm: {
+                base: 0,
+                amplitude: 0,
+                frequency: 0,
+              },
             },
             {
               phase: 0,
-              am: { base: 0, amplitude: 0, frequency: 0 },
-              fm: { base: 0, amplitude: 0, frequency: 0 },
+              am: {
+                base: 0,
+                amplitude: 0,
+                frequency: 0,
+              },
+              fm: {
+                base: 0,
+                amplitude: 0,
+                frequency: 0,
+              },
             },
             {
               phase: 0,
-              am: { base: 0, amplitude: 0, frequency: 0 },
-              fm: { base: 0, amplitude: 0, frequency: 0 },
+              am: {
+                base: 0,
+                amplitude: 0,
+                frequency: 0,
+              },
+              fm: {
+                base: 0,
+                amplitude: 0,
+                frequency: 0,
+              },
             },
           ],
         },
@@ -21639,31 +22089,91 @@ export const REFINED_PRESETS: Record<string, UnifiedPreset> = {
       colorFreq: [0.1, 0.2, 0.3],
       colorShift: [0.1, 0.2, 0.3],
     },
-    renderer: { mode: 'star', glow: 2, decayFactor: 0.9876543209876544, blurRadius: 4, depthSize: 0, streaks: 0 },
+    renderer: {
+      mode: 'star',
+      glow: 2,
+      decayFactor: 0.9876543209876544,
+      blurRadius: 4,
+      depthSize: 0,
+      streaks: 0,
+    },
     postProcessors: {
       transMap: {
         enabled: true,
         style: 2,
         beforeParticles: false,
-        sinMagicParams: [[0.01, 0.05, 0.025, 0.2], [48, 1, 8, 1], [0.01, 0.05, 0.025, 0.1], [48, 2, 8, 1]],
-        sinMagicParams2: [[0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0]],
-        zoomCenter: { x: 0, y: 100 },
+        sinMagicParams: [
+          [0.01, 0.05, 0.025, 0.2],
+          [48, 1, 8, 1],
+          [0.01, 0.05, 0.025, 0.1],
+          [48, 2, 8, 1],
+        ],
+        sinMagicParams2: [
+          [0, 0, 0, 0],
+          [0, 0, 0, 0],
+          [0, 0, 0, 0],
+          [0, 0, 0, 0],
+        ],
+        zoomCenter: {
+          x: 0,
+          y: 100,
+        },
       },
-      bloom: { enabled: false, threshold: 0.8, intensity: 0.3, radius: 5 },
-      toneMap: { curve: 'none', exposure: 1, lift: [0, 0, 0], gamma: [1, 1, 1], gain: [1, 1, 1] },
+      bloom: {
+        enabled: false,
+        threshold: 0.8,
+        intensity: 0.3,
+        radius: 5,
+      },
+      toneMap: {
+        curve: 'none',
+        exposure: 1,
+        lift: [0, 0, 0],
+        gamma: [1, 1, 1],
+        gain: [1, 1, 1],
+      },
     },
     overlay: {
       ribbonMode: 'off',
+      splatShear: 'tangent',
       ribbonWidth: 3,
       linesEnabled: false,
       lineWidth: 2,
       filmLook: 'Legacy Graded',
+      palette: 'Cycle: Neutral',
+      paletteMapping: 'index',
       attractorIndex: -1,
       attractorBlend: 0.6,
       renderMode: 'star',
       transMapEnabled: true,
       transMapStyle: 2,
-      curlNoise: { enabled: false, turbulence: 0, scale: 1, evolutionSpeed: 0.5 },
+      transMapChain: [
+        {
+          style: 2,
+          enabled: true,
+          weight: 1,
+        },
+        {
+          style: 11,
+          enabled: true,
+          weight: 1,
+          parallax: {
+            amount: 1,
+            nearScale: 1.8,
+            farScale: 0.25,
+            curve: 'linear',
+            depthRange: 'figure',
+            rangeFrom: 0,
+            rangeTo: 1,
+          },
+        },
+      ],
+      curlNoise: {
+        enabled: false,
+        turbulence: 0,
+        scale: 1,
+        evolutionSpeed: 0.5,
+      },
       speedFactor: 1,
       figureScale: 1,
       physarum: {
@@ -21676,7 +22186,10 @@ export const REFINED_PRESETS: Record<string, UnifiedPreset> = {
         showTrail: true,
         trailOpacity: 0.8,
       },
-      fluidAdvection: { blend: 0, returnForce: 0.5 },
+      fluidAdvection: {
+        blend: 0,
+        returnForce: 0.5,
+      },
     },
   },
 
@@ -26744,6 +27257,7 @@ export const REFINED_PRESETS: Record<string, UnifiedPreset> = {
    * Measured against the refined body: **17 changed, 27 added, 3 removed** — `metadata.createdWith`,
    * `metadata.tags` and `sliderBaseFilmLook: 'Glacier'`.
    */
+  // Owner-finetuned 2026-12-08 (`The Real Super Man Depth Parallax` export, body verbatim, original metadata kept): the Depth Parallax modifier.
   'The Real Super Man': {
     metadata: {
       name: 'The Real Super Man',
@@ -26762,18 +27276,42 @@ export const REFINED_PRESETS: Record<string, UnifiedPreset> = {
           axes: [
             {
               phase: 0,
-              am: { base: 18.75, amplitude: 18.75, frequency: 2 },
-              fm: { base: 0, amplitude: 16, frequency: 0.5 },
+              am: {
+                base: 18.75,
+                amplitude: 18.75,
+                frequency: 2,
+              },
+              fm: {
+                base: 0,
+                amplitude: 16,
+                frequency: 0.5,
+              },
             },
             {
               phase: 0,
-              am: { base: 18.75, amplitude: 18.75, frequency: 3 },
-              fm: { base: 0, amplitude: 16, frequency: 1 },
+              am: {
+                base: 18.75,
+                amplitude: 18.75,
+                frequency: 3,
+              },
+              fm: {
+                base: 0,
+                amplitude: 16,
+                frequency: 1,
+              },
             },
             {
               phase: 0,
-              am: { base: 150, amplitude: 0, frequency: 0 },
-              fm: { base: 8, amplitude: 4, frequency: 0.5 },
+              am: {
+                base: 150,
+                amplitude: 0,
+                frequency: 0,
+              },
+              fm: {
+                base: 8,
+                amplitude: 4,
+                frequency: 0.5,
+              },
             },
           ],
         },
@@ -26782,18 +27320,42 @@ export const REFINED_PRESETS: Record<string, UnifiedPreset> = {
           axes: [
             {
               phase: 0,
-              am: { base: 0, amplitude: 0, frequency: 0 },
-              fm: { base: 0, amplitude: 0, frequency: 0 },
+              am: {
+                base: 0,
+                amplitude: 0,
+                frequency: 0,
+              },
+              fm: {
+                base: 0,
+                amplitude: 0,
+                frequency: 0,
+              },
             },
             {
               phase: 0,
-              am: { base: 0, amplitude: 0, frequency: 0 },
-              fm: { base: 0, amplitude: 0, frequency: 0 },
+              am: {
+                base: 0,
+                amplitude: 0,
+                frequency: 0,
+              },
+              fm: {
+                base: 0,
+                amplitude: 0,
+                frequency: 0,
+              },
             },
             {
               phase: 0,
-              am: { base: 0, amplitude: 0, frequency: 0 },
-              fm: { base: 0, amplitude: 0, frequency: 0 },
+              am: {
+                base: 0,
+                amplitude: 0,
+                frequency: 0,
+              },
+              fm: {
+                base: 0,
+                amplitude: 0,
+                frequency: 0,
+              },
             },
           ],
         },
@@ -26802,18 +27364,42 @@ export const REFINED_PRESETS: Record<string, UnifiedPreset> = {
           axes: [
             {
               phase: 0,
-              am: { base: 0, amplitude: 0, frequency: 0 },
-              fm: { base: 0, amplitude: 0, frequency: 0 },
+              am: {
+                base: 0,
+                amplitude: 0,
+                frequency: 0,
+              },
+              fm: {
+                base: 0,
+                amplitude: 0,
+                frequency: 0,
+              },
             },
             {
               phase: 0,
-              am: { base: 0, amplitude: 0, frequency: 0 },
-              fm: { base: 0, amplitude: 0, frequency: 0 },
+              am: {
+                base: 0,
+                amplitude: 0,
+                frequency: 0,
+              },
+              fm: {
+                base: 0,
+                amplitude: 0,
+                frequency: 0,
+              },
             },
             {
               phase: 0,
-              am: { base: 0, amplitude: 0, frequency: 0 },
-              fm: { base: 0, amplitude: 0, frequency: 0 },
+              am: {
+                base: 0,
+                amplitude: 0,
+                frequency: 0,
+              },
+              fm: {
+                base: 0,
+                amplitude: 0,
+                frequency: 0,
+              },
             },
           ],
         },
@@ -26823,21 +27409,53 @@ export const REFINED_PRESETS: Record<string, UnifiedPreset> = {
       colorFreq: [0.01, 0.02, 0.03],
       colorShift: [0.5, 0.23, 0.3],
     },
-    renderer: { mode: 'star', glow: 2, decayFactor: 0.9876543209876544, blurRadius: 4, depthSize: 0, streaks: 0 },
+    renderer: {
+      mode: 'star',
+      glow: 2,
+      decayFactor: 0.9876543209876544,
+      blurRadius: 4,
+      depthSize: 0,
+      streaks: 0,
+    },
     postProcessors: {
       transMap: {
         enabled: true,
         style: 0,
         beforeParticles: false,
-        sinMagicParams: [[1, 1, 0, 8], [-4, -16, 0, 1], [2, 4, 1.4, 8], [8, -2, -32, -2]],
-        sinMagicParams2: [[0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0]],
-        zoomCenter: { x: 50, y: 50 },
+        sinMagicParams: [
+          [1, 1, 0, 8],
+          [-4, -16, 0, 1],
+          [2, 4, 1.4, 8],
+          [8, -2, -32, -2],
+        ],
+        sinMagicParams2: [
+          [0, 0, 0, 0],
+          [0, 0, 0, 0],
+          [0, 0, 0, 0],
+          [0, 0, 0, 0],
+        ],
+        zoomCenter: {
+          x: 50,
+          y: 50,
+        },
       },
-      bloom: { enabled: false, threshold: 0.8, intensity: 0.3, radius: 5 },
-      toneMap: { curve: 'none', exposure: 1, lift: [0, 0, 0], gamma: [1, 1, 1], gain: [1, 1, 1] },
+      bloom: {
+        enabled: false,
+        threshold: 0.8,
+        intensity: 0.3,
+        radius: 5,
+      },
+      toneMap: {
+        curve: 'none',
+        exposure: 1,
+        lift: [0, 0, 0],
+        gamma: [1, 1, 1],
+        gain: [1, 1, 1],
+      },
     },
     overlay: {
       ribbonMode: 'off',
+      splatShear: 'tangent',
       ribbonWidth: 3,
       linesEnabled: false,
       lineWidth: 2,
@@ -26849,7 +27467,33 @@ export const REFINED_PRESETS: Record<string, UnifiedPreset> = {
       renderMode: 'star',
       transMapEnabled: true,
       transMapStyle: 0,
-      curlNoise: { enabled: false, turbulence: 0, scale: 1, evolutionSpeed: 0.5 },
+      transMapChain: [
+        {
+          style: 0,
+          enabled: true,
+          weight: 1,
+        },
+        {
+          style: 11,
+          enabled: true,
+          weight: 1,
+          parallax: {
+            amount: 1,
+            nearScale: 1.4,
+            farScale: 0.15,
+            curve: 'squared',
+            depthRange: 'figure',
+            rangeFrom: 0,
+            rangeTo: 1,
+          },
+        },
+      ],
+      curlNoise: {
+        enabled: false,
+        turbulence: 0,
+        scale: 1,
+        evolutionSpeed: 0.5,
+      },
       speedFactor: 1,
       figureScale: 1,
       physarum: {
@@ -26862,7 +27506,10 @@ export const REFINED_PRESETS: Record<string, UnifiedPreset> = {
         showTrail: true,
         trailOpacity: 0.8,
       },
-      fluidAdvection: { blend: 0.44, returnForce: 3 },
+      fluidAdvection: {
+        blend: 0.44,
+        returnForce: 3,
+      },
       customFilmLookParams: {
         glow: 5.5,
         depthSize: 0,
@@ -29342,6 +29989,7 @@ export const REFINED_PRESETS: Record<string, UnifiedPreset> = {
    * ⚠️ **Only the legacy body can be asked that question**: against the refinement the same paste reads as
    * 24 removals, which says what the refinement had ADDED, never what the figure does.
    */
+  // Owner-finetuned 2026-12-08 (`Who Needs A Fractal Band Split` export, body verbatim, original metadata kept): the Band Split modifier.
   'Who Needs A Fractal': {
     metadata: {
       name: 'Who Needs A Fractal',
@@ -29360,18 +30008,42 @@ export const REFINED_PRESETS: Record<string, UnifiedPreset> = {
           axes: [
             {
               phase: 90,
-              am: { base: 32, amplitude: 0, frequency: 0 },
-              fm: { base: 0, amplitude: 8, frequency: 1 },
+              am: {
+                base: 32,
+                amplitude: 0,
+                frequency: 0,
+              },
+              fm: {
+                base: 0,
+                amplitude: 8,
+                frequency: 1,
+              },
             },
             {
               phase: 0,
-              am: { base: 32, amplitude: 0, frequency: 0 },
-              fm: { base: 0, amplitude: 8, frequency: 2 },
+              am: {
+                base: 32,
+                amplitude: 0,
+                frequency: 0,
+              },
+              fm: {
+                base: 0,
+                amplitude: 8,
+                frequency: 2,
+              },
             },
             {
               phase: 0,
-              am: { base: 0, amplitude: 0, frequency: 0 },
-              fm: { base: 0, amplitude: 0, frequency: 0 },
+              am: {
+                base: 0,
+                amplitude: 0,
+                frequency: 0,
+              },
+              fm: {
+                base: 0,
+                amplitude: 0,
+                frequency: 0,
+              },
             },
           ],
         },
@@ -29380,18 +30052,42 @@ export const REFINED_PRESETS: Record<string, UnifiedPreset> = {
           axes: [
             {
               phase: 0,
-              am: { base: 0, amplitude: 0, frequency: 0 },
-              fm: { base: 0, amplitude: 0, frequency: 0 },
+              am: {
+                base: 0,
+                amplitude: 0,
+                frequency: 0,
+              },
+              fm: {
+                base: 0,
+                amplitude: 0,
+                frequency: 0,
+              },
             },
             {
               phase: 0,
-              am: { base: 0, amplitude: 0, frequency: 0 },
-              fm: { base: 0, amplitude: 0, frequency: 0 },
+              am: {
+                base: 0,
+                amplitude: 0,
+                frequency: 0,
+              },
+              fm: {
+                base: 0,
+                amplitude: 0,
+                frequency: 0,
+              },
             },
             {
               phase: 0,
-              am: { base: 0, amplitude: 0, frequency: 0 },
-              fm: { base: 0, amplitude: 0, frequency: 0 },
+              am: {
+                base: 0,
+                amplitude: 0,
+                frequency: 0,
+              },
+              fm: {
+                base: 0,
+                amplitude: 0,
+                frequency: 0,
+              },
             },
           ],
         },
@@ -29400,18 +30096,42 @@ export const REFINED_PRESETS: Record<string, UnifiedPreset> = {
           axes: [
             {
               phase: 0,
-              am: { base: 0, amplitude: 0, frequency: 0 },
-              fm: { base: 0, amplitude: 0, frequency: 0 },
+              am: {
+                base: 0,
+                amplitude: 0,
+                frequency: 0,
+              },
+              fm: {
+                base: 0,
+                amplitude: 0,
+                frequency: 0,
+              },
             },
             {
               phase: 0,
-              am: { base: 0, amplitude: 0, frequency: 0 },
-              fm: { base: 0, amplitude: 0, frequency: 0 },
+              am: {
+                base: 0,
+                amplitude: 0,
+                frequency: 0,
+              },
+              fm: {
+                base: 0,
+                amplitude: 0,
+                frequency: 0,
+              },
             },
             {
               phase: 0,
-              am: { base: 0, amplitude: 0, frequency: 0 },
-              fm: { base: 0, amplitude: 0, frequency: 0 },
+              am: {
+                base: 0,
+                amplitude: 0,
+                frequency: 0,
+              },
+              fm: {
+                base: 0,
+                amplitude: 0,
+                frequency: 0,
+              },
             },
           ],
         },
@@ -29421,7 +30141,14 @@ export const REFINED_PRESETS: Record<string, UnifiedPreset> = {
       colorFreq: [0.1, 0.2, 0.3],
       colorShift: [0.1, 0.2, 0.3],
     },
-    renderer: { mode: 'star', glow: 2, decayFactor: 0.9876543209876544, blurRadius: 4, depthSize: 0, streaks: 0 },
+    renderer: {
+      mode: 'star',
+      glow: 2,
+      decayFactor: 0.9876543209876544,
+      blurRadius: 4,
+      depthSize: 0,
+      streaks: 0,
+    },
     postProcessors: {
       transMap: {
         enabled: true,
@@ -29439,13 +30166,28 @@ export const REFINED_PRESETS: Record<string, UnifiedPreset> = {
           [-0.1, 0, 0, 0],
           [8, 0, 0, 0],
         ],
-        zoomCenter: { x: 0, y: 0 },
+        zoomCenter: {
+          x: 0,
+          y: 0,
+        },
       },
-      bloom: { enabled: false, threshold: 0.8, intensity: 0.3, radius: 5 },
-      toneMap: { curve: 'none', exposure: 1, lift: [0, 0, 0], gamma: [1, 1, 1], gain: [1, 1, 1] },
+      bloom: {
+        enabled: false,
+        threshold: 0.8,
+        intensity: 0.3,
+        radius: 5,
+      },
+      toneMap: {
+        curve: 'none',
+        exposure: 1,
+        lift: [0, 0, 0],
+        gamma: [1, 1, 1],
+        gain: [1, 1, 1],
+      },
     },
     overlay: {
       ribbonMode: 'off',
+      splatShear: 'tangent',
       ribbonWidth: 3,
       linesEnabled: false,
       lineWidth: 2,
@@ -29457,7 +30199,28 @@ export const REFINED_PRESETS: Record<string, UnifiedPreset> = {
       renderMode: 'star',
       transMapEnabled: true,
       transMapStyle: 3,
-      curlNoise: { enabled: false, turbulence: 0, scale: 1, evolutionSpeed: 0.5 },
+      transMapChain: [
+        {
+          style: 3,
+          enabled: true,
+          weight: 1,
+        },
+        {
+          style: 9,
+          enabled: true,
+          weight: 1,
+          bandSplit: {
+            amount: 0.8,
+            radius: 10,
+          },
+        },
+      ],
+      curlNoise: {
+        enabled: false,
+        turbulence: 0,
+        scale: 1,
+        evolutionSpeed: 0.5,
+      },
       speedFactor: 1,
       figureScale: 1,
       physarum: {
@@ -29470,7 +30233,10 @@ export const REFINED_PRESETS: Record<string, UnifiedPreset> = {
         showTrail: true,
         trailOpacity: 0.8,
       },
-      fluidAdvection: { blend: 0, returnForce: 0.5 },
+      fluidAdvection: {
+        blend: 0,
+        returnForce: 0.5,
+      },
     },
   },
 

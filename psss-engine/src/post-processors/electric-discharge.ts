@@ -1,3 +1,4 @@
+import { VIEW_REF } from '../core/view-ref.ts';   // 2D Image Rotation: the view, not the canvas
 import { compileProgram, releaseProgram } from '../core/gl-program.ts';
 import { GLSL_SIMPLEX3D_CURL2D } from '../core/glsl-noise.ts';
 import { STATIC_FIELD_TARGET_FRACTION } from './static-field.ts';
@@ -94,6 +95,7 @@ precision highp float;
 uniform sampler2D uPrev;
 uniform sampler2D uFigure;
 uniform vec2 uResolution;
+uniform float uViewScale;
 uniform float uGain;
 uniform float uReach;
 uniform vec2 uJitter;
@@ -121,7 +123,7 @@ void main() {
   if (m > 0.0) pullPx = (grad / m) * (m / (1.0 + m)) * uGain;
   if (uBranch > 0.0) {
     // ISOTROPIC domain (invariant 26): pixels / min(w,h) on both axes, so the forks are not stretched at 16:9.
-    float minDim = max(min(uResolution.x, uResolution.y), 1.0);
+    float minDim = max(min(uResolution.x, uResolution.y) * uViewScale, 1.0);
     vec2 q = vUv * (uResolution / minDim);
     vec2 curl = curl2D(vec3(q * ${BRANCH_SCALE.toFixed(1)}, uTime * ${BRANCH_RATE.toFixed(2)}));
     float cl = length(curl);
@@ -173,7 +175,7 @@ export class ElectricDischarge {
     this.gl = gl;
     this.update = compileProgram(gl, VERT, UPDATE_FRAG, 'ElectricDischarge.update');
     this.composite = compileProgram(gl, VERT, COMPOSITE_FRAG, 'ElectricDischarge.composite');
-    for (const n of ['uPrev', 'uFigure', 'uResolution', 'uGain', 'uReach', 'uJitter', 'uDecay', 'uDeposit',
+    for (const n of ['uPrev', 'uFigure', 'uResolution', 'uViewScale', 'uGain', 'uReach', 'uJitter', 'uDecay', 'uDeposit',
       'uBranch', 'uTime']) this.u[`u:${n}`] = gl.getUniformLocation(this.update, n);
     this.u['c:uDischarge'] = gl.getUniformLocation(this.composite, 'uDischarge');
     this.vao = gl.createVertexArray();
@@ -283,7 +285,8 @@ export class ElectricDischarge {
     gl.uniform1i(this.u['u:uPrev']!, 0);
     gl.uniform1i(this.u['u:uFigure']!, 1);
     gl.uniform2f(this.u['u:uResolution']!, w, h);
-    gl.uniform1f(this.u['u:uGain']!, s.intensity * STATIC_FIELD_TARGET_FRACTION * Math.min(w, h));
+    gl.uniform1f(this.u['u:uViewScale']!, VIEW_REF.scale);
+    gl.uniform1f(this.u['u:uGain']!, s.intensity * STATIC_FIELD_TARGET_FRACTION * Math.min(w, h) * VIEW_REF.scale);
     gl.uniform1f(this.u['u:uReach']!, Math.max(0.25, s.filament));
     gl.uniform2f(this.u['u:uJitter']!, Math.cos(ang) * jr, Math.sin(ang) * jr);
     const decay = DECAY_CALM + (DECAY_VIOLENT - DECAY_CALM) * crackle;

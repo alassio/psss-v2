@@ -265,7 +265,9 @@ console.log('§J — identity and the copied constants');
   const { PresetManager } = await import('../src/presets/manager.ts');
   const mgr = new PresetManager();
   loadLibrary(mgr, JSON.parse(legacy.slice(legacy.indexOf('{')).replace(/;\s*$/, '')));
-  const DEMOS = ['Hopf Torus Flow', 'Hopf Nested Turn', 'Hopf Spiral Breathing', 'Hopf Linked Rings', 'Hopf Unfolding Tori', 'Hopf Woven Net'];
+  const DEMOS = ['Hopf Torus Flow', 'Hopf Nested Turn', 'Hopf Spiral Breathing', 'Hopf Linked Rings', 'Hopf Unfolding Tori', 'Hopf Woven Net',
+    // Phase 58 (`58.J`) — the Particle Light Waves and Angle demos, built on Hopf Torus Flow
+    'Hopf Torus Flow Waves', 'Hopf Torus Flow Angle'];
   const carriers = mgr.list().filter((n) => mgr.get(n).generators?.type === 'fourd' || mgr.get(n).generators?.fourd !== undefined);
   chk('§J3 only the declared demos carry the 4-D type or block', carriers.every((n) => DEMOS.includes(n)), carriers.filter((n) => !DEMOS.includes(n)).join(', '));
   chk('§J4 every declared demo exists and is a 4-D figure', DEMOS.every((d) => mgr.get(d)?.generators?.type === 'fourd'),

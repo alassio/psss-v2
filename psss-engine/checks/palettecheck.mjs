@@ -599,6 +599,13 @@ const AUTHORED_INDEX_PALETTES = {
   'Morph Wreath': 'Midnight',
   'Cesaro Cube': 'Prismatic',
   'Hilbert Tetra': 'Neon',
+  // Phase 58 (`58.J`) — two Particle Light demos INHERIT their parents' authored palettes under `index` (generated from
+  // the parent's body plus the light block, archive make-demos.mts): not adoption, the parent's own declared case.
+  'Curve Gasket Strand Arcs': 'Cycle: Starfield',
+  'Hopf Torus Flow Waves': 'Prismatic',
+  // `Rose Cymatics` (2026-12-10, from `Rose Cymatics_20261210_145203.json`) — the owner's finetune changed the body's
+  // colour waves (`colorFreq` / `colorShift`) and kept `Cycle: Solar` under `index`: an authored palette, not an adoption.
+  'Rose Cymatics': 'Cycle: Solar',
   /*
    * ─── v8 `35.7`, 2026-10-30 — the ORIENTATION-ANGLE demos ──────────────────────────────────────
    *
@@ -1032,7 +1039,8 @@ chk('...and `PALETTE_MAPPING_OFF` is NEGATIVE, so it can match no shader branch'
  * from all six — a field mapping resolving to 0..5 would silently draw a DIFFERENT mapping's colours.
  */
 // Phase 49 — the 4-D figure's Fibre and Fourth coordinate are field mappings too (int 6).
-const FIELD_MAPPINGS = ['escape', 'trapPoint', 'trapAxis', 'basin', 'branch', 'escapeAngle', 'word', 'scale', 'flameColour', 'fibre', 'wCoord'];
+// Phase 58 — Crowding and Angle around the centre are field mappings too (int 6, computed from the screen positions).
+const FIELD_MAPPINGS = ['escape', 'trapPoint', 'trapAxis', 'basin', 'branch', 'escapeAngle', 'word', 'scale', 'flameColour', 'fibre', 'wCoord', 'crowding', 'angular', 'fieldLine', 'fieldSource', 'fieldStrength'];
 const LUT_MAPPINGS = MAPPINGS.filter((m) => m !== 'index' && !FIELD_MAPPINGS.includes(m));
 chk('...and the other six mappings each keep a DISTINCT non-negative int and pass their palette through',
   LUT_MAPPINGS.length === 6

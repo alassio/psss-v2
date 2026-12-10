@@ -112,7 +112,7 @@ import { sliderMul } from '../../../exploration/slider-mappings.ts';
 import { ROT_STEP, rotationToPos, posToRotation, fmtRotationRpm } from '../../../core/rotation-track.ts';
 import { TAB_TIPS, PRODUCTION_SYMBOL_TIPS } from '../tooltips.ts';
 import { makeCollapsible } from '../collapsible.ts';
-import { computeCurveScore, computeLimitSetScore, computeFlameScore, computeFourDScore } from '../score-canvas.ts';
+import { computeCurveScore, computeLimitSetScore, computeFlameScore, computeFourDScore, computeFieldLinesScore } from '../score-canvas.ts';
 // Phase 48 (`48.6`) — the iterated-map bodies.
 import { MuMap } from '../mu-map.ts';
 import { LIMIT_SET_DEFAULTS, resolveLimitSet, depthRange } from '../../../generators/limitset/config.ts';
@@ -123,6 +123,7 @@ import { MU_ROUTES } from '../../../generators/limitset/routes.ts';
 import { FOURD_DEFAULTS, FOURD_RANGES, resolveFourD } from '../../../generators/fourd/config.ts';
 import { fibreTotal } from '../../../generators/fourd/hopf.ts';
 import { FOURD_ROUTES } from '../../../generators/fourd/routes.ts';
+import { FIELD_LINES_DEFAULTS, COUNT_RANGE, normaliseFieldLines, type FieldLinesConfig } from '../../../generators/fieldlines/config.ts';
 import { defaultFlame, resolveFlame, FLAME_MAX_TRANSFORMS, FLAME_MIN_TRANSFORMS, FLAME_MAX_REFILL } from '../../../generators/flame/config.ts';
 import { PREPARED_GENOMES, DESIGNED_GENOMES, ARTIST_PREPARED, GENOME_BY_KEY, GENOME_ROUTES, type PreparedGenome } from '../../../generators/flame/prepared.ts';
 import { gradientPalette } from '../../../presets/palettes.ts';
@@ -1061,7 +1062,7 @@ export class ComposerTab implements TabModule {
   private bodyStale(): boolean {
     if (this.liveFigureType() !== this.builtType) return true;
     // Phase 48 — an iterated figure's rows depend on its kind / motion / transform count.
-    if (this.builtType === 'limitset' || this.builtType === 'flame' || this.builtType === 'fourd') return this.iteratedBodyKey() !== this.builtRule;
+    if (this.builtType === 'limitset' || this.builtType === 'flame' || this.builtType === 'fourd' || this.builtType === 'fieldlines') return this.iteratedBodyKey() !== this.builtRule;
     return this.builtType === 'lsystem' && curveBodyKey(this.liveLSystem()) !== this.builtRule;
   }
   /** v8 `39.C3` — whether the generator editor shows its Lift column (a view choice, never stored). */
@@ -1140,6 +1141,9 @@ export class ComposerTab implements TabModule {
     } else if (this.liveFigureType() === 'flame') {
       desc.textContent = 'The figure itself — a fractal flame drawn by a few transforms, which everything '
         + 'else in the Lab decorates. Hover any header or control for what it does.';
+    } else if (this.liveFigureType() === 'fieldlines') {
+      desc.textContent = 'The figure itself — the field lines of a few magnetic poles, electric charges or a formula field, '
+        + 'which everything else in the Lab decorates. Hover any header or control for what it does.';
     } else if (this.liveFigureType() === 'fourd') {
       desc.textContent = 'The figure itself — a figure in four dimensions, turned in 4-D and projected into the view, '
         + 'which everything else in the Lab decorates. Hover any header or control for what it does.';
@@ -1281,6 +1285,7 @@ export class ComposerTab implements TabModule {
     else if (this.builtType === 'limitset') el.appendChild(this.buildLimitSetSection());
     else if (this.builtType === 'flame') el.appendChild(this.buildFlameSection());
     else if (this.builtType === 'fourd') el.appendChild(this.buildFourDSection());
+    else if (this.builtType === 'fieldlines') el.appendChild(this.buildFieldLinesSection());
     else for (let w = 0; w < MAX_WAVES; w++) el.appendChild(this.buildSlotSection(w));
 
     // ⚠️ **NO FOOTER: THE `Figure-wide` SECTION WAS DELETED WITH ITS ONE ROW (owner, 2026-09-10).** The slot
@@ -1806,6 +1811,7 @@ export class ComposerTab implements TabModule {
       : this.liveFigureType() === 'limitset' ? [['now', 'the limit set']]
       : this.liveFigureType() === 'flame' ? [['now', 'the flame']]
       : this.liveFigureType() === 'fourd' ? [['now', 'the 4-D figure, projected']]
+      : this.liveFigureType() === 'fieldlines' ? [['now', 'the field lines']]
       : [['now', 'now'], ['size', 'size extreme (Pulse)'], ['winding', 'winding extreme (Wobble)']];
     for (const [cls, text] of keys) {
       const key = document.createElement('span');
@@ -3933,6 +3939,15 @@ export class ComposerTab implements TabModule {
      * left the panes holding the previous preset's drawing.
      */
     // Phase 48 (`48.6`) — the iterated-map types draw their own Score and return before the wave path, the curve's rule.
+    // Phase 58 — and the field-line figure.
+    if (this.liveFigureType() === 'fieldlines') {
+      const fl = this.liveFieldLines();
+      for (const pane of this.panes) {
+        if (pane.slot !== null) continue;
+        drawScore(pane.canvas, computeFieldLinesScore(fl, pane.plane));
+      }
+      return;
+    }
     // Phase 49 — and the 4-D figure, the same way.
     if (this.liveFigureType() === 'fourd') {
       const fd = this.liveFourD();
@@ -4205,6 +4220,7 @@ export class ComposerTab implements TabModule {
         || (live !== 'limitset' && p.generators.limitset !== undefined)
         || (live !== 'flame' && p.generators.flame !== undefined)
         || (live !== 'fourd' && p.generators.fourd !== undefined)
+        || (live !== 'fieldlines' && p.generators.fieldLines !== undefined)
         || (!waveLive && p.generators.waves.some((w) => w.axes.some(
           (a) => a.am.base !== 0 || a.fm.base !== 0))));
       this.dormantNoticeEl.style.display = hasDormant ? '' : 'none';
@@ -4239,6 +4255,11 @@ export class ComposerTab implements TabModule {
     if (next === 'flame' && p.generators.flame === undefined) {
       p.generators.flame = defaultFlame();
       this.controls.setFlame(p.generators.flame);
+    }
+    // Phase 58 — and for the field-line figure.
+    if (next === 'fieldlines' && p.generators.fieldLines === undefined) {
+      p.generators.fieldLines = structuredClone(FIELD_LINES_DEFAULTS);
+      this.controls.setFieldLines(p.generators.fieldLines);
     }
     // Phase 49 — and for the 4-D figure.
     if (next === 'fourd' && p.generators.fourd === undefined) {
@@ -4313,6 +4334,10 @@ export class ComposerTab implements TabModule {
     const t = this.liveFigureType();
     if (t === 'limitset') {
       const c = resolveLimitSet(this.liveLimitSet()).cfg;
+      return `${c.kind}|${c.motion}`;
+    }
+    if (t === 'fieldlines') {
+      const c = normaliseFieldLines(this.liveFieldLines());
       return `${c.kind}|${c.motion}`;
     }
     if (t === 'fourd') {
@@ -4408,6 +4433,75 @@ export class ComposerTab implements TabModule {
   // owner 2026-12-03). ⚠️ Built like the limit-set body: numeric rows are `framingRow()`s (the `sync()` registration), selects
   // carry `sl-dropdown`, and a structural edit (projection, pattern, motion) re-renders through `iteratedBodyKey()`.
   // ════════════════════════════════════════════════════════════════════════════════════════════════════════════
+
+  // ════════════════════════════════════════════════════════════════════════════════════════════════════════════
+  // Phase 58 (`58.I`) — THE FIELD-LINE BODY, built like the 4-D body: numeric rows are `framingRow()`s, selects carry
+  // `sl-dropdown`, and a structural edit (kind, motion) re-renders through `iteratedBodyKey()`.
+  // ════════════════════════════════════════════════════════════════════════════════════════════════════════════
+
+  private liveFieldLines(): FieldLinesConfig {
+    return this.controls.getFieldLines() ?? structuredClone(FIELD_LINES_DEFAULTS);
+  }
+
+  private patchFieldLines(patch: (c: FieldLinesConfig) => void): void {
+    const c = structuredClone(normaliseFieldLines(this.liveFieldLines()));
+    patch(c);
+    const next = normaliseFieldLines(c);
+    const p = this.state?.workingPreset;
+    if (!p) return;
+    p.generators.fieldLines = next;
+    this.controls.setFieldLines(next);
+    this.sync();
+  }
+
+  private buildFieldLinesSection(): HTMLElement {
+    const sec = document.createElement('div');
+    sec.className = 'sl-section';
+    const title = document.createElement('div');
+    title.className = 'sl-section-title';
+    title.textContent = 'Field lines';
+    title.title = TAB_TIPS['composer.fieldLines']!;
+    sec.appendChild(title);
+    const cfg = normaliseFieldLines(this.liveFieldLines());
+    const L = (): FieldLinesConfig => normaliseFieldLines(this.liveFieldLines());
+    sec.appendChild(this.iterSelectRow('Field', TAB_TIPS['composer.flnKind']!,
+      [['dipoles', 'Magnetic poles'], ['charges', 'Electric charges'], ['corona', 'Corona'], ['formula', 'Formula']], cfg.kind,
+      (v) => this.patchFieldLines((x) => { x.kind = v as FieldLinesConfig['kind']; x.count = COUNT_RANGE[x.kind][0] === COUNT_RANGE[x.kind][1] ? 1 : Math.max(COUNT_RANGE[x.kind][0], Math.min(COUNT_RANGE[x.kind][1], x.count)); })).row);
+    if (cfg.kind === 'formula') {
+      sec.appendChild(this.iterSelectRow('Formula', TAB_TIPS['composer.flnFormula']!,
+        [['saddle', 'Saddle'], ['vortexPair', 'Vortex pair'], ['limitCycle', 'Limit cycle']], cfg.formula,
+        (v) => this.patchFieldLines((x) => { x.formula = v as FieldLinesConfig['formula']; })).row);
+    } else {
+      const [lo, hi] = COUNT_RANGE[cfg.kind];
+      sec.appendChild(this.framingRow('Sources', TAB_TIPS['composer.flnCount']!, {
+        min: lo, max: hi, step: 1, get: () => L().count, set: (v) => this.patchFieldLines((x) => { x.count = Math.round(v); }),
+        fmt: (v) => String(Math.round(v)),
+      }));
+    }
+    sec.appendChild(this.framingRow('Lines', TAB_TIPS['composer.flnLines']!, {
+      min: 4, max: 64, step: 1, get: () => L().lines, set: (v) => this.patchFieldLines((x) => { x.lines = Math.round(v); }),
+      fmt: (v) => String(Math.round(v)),
+    }));
+    sec.appendChild(this.framingRow('Length', TAB_TIPS['composer.flnLength']!, {
+      min: 0.5, max: 4, step: 0.0625, get: () => L().length, set: (v) => this.patchFieldLines((x) => { x.length = v; }),
+      fmt: (v) => v.toFixed(2),
+    }));
+    sec.appendChild(this.framingRow('Flow', TAB_TIPS['composer.flnFlow']!, {
+      min: 0, max: 1, step: 0.0078125, get: () => L().flow, set: (v) => this.patchFieldLines((x) => { x.flow = v; }),
+      fmt: (v) => v.toFixed(3),
+    }));
+    sec.appendChild(this.subTitleEl('Motion'));
+    sec.appendChild(this.iterSelectRow('Motion', TAB_TIPS['composer.flnMotion']!,
+      [['still', 'Still'], ['precess', 'Precess'], ['orbit', 'Orbit'], ['breathe', 'Breathe']], cfg.motion,
+      (v) => this.patchFieldLines((x) => { x.motion = v as FieldLinesConfig['motion']; })).row);
+    if (cfg.motion !== 'still') {
+      sec.appendChild(this.framingRow('Motion Rate', TAB_TIPS['composer.flnMotionRate']!, {
+        min: 0.01, max: 0.5, step: 0.00390625, get: () => L().motionRate, set: (v) => this.patchFieldLines((x) => { x.motionRate = v; }),
+        fmt: (v) => `${v.toFixed(3)} /s`,
+      }));
+    }
+    return sec;
+  }
 
   private liveFourD(): FourDConfig {
     return this.controls.getFourD() ?? structuredClone(FOURD_DEFAULTS);

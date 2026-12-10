@@ -66241,6 +66241,6415 @@ VARIANT_PRESETS.push(
 );
 
 /*
+ * Phase 58 (`58.J`) — the demos of parts A–F and H, one or two per part, generated from presets that showed well in the
+ * probes (p106, p107). ⚠️ Appended AHEAD of Phase 55's block: `Earth flowing in Space` stays the library's last preset
+ * (55.D19). Measured when authored (mean / sd / lit %, the build record).
+ */
+VARIANT_PRESETS.push(
+  // Dual Spiral Wind Long Exposure — 58.A — veils of smoke (probe p106). Generated from `Dual Spiral Wind` + the block (archive make-demos.mts); the owner finetunes it.
+  {
+    atEnd: true,
+    after: "Dual Spiral Wind",
+    name: "Dual Spiral Wind Long Exposure",
+    preset: {
+      "metadata": {
+        "name": "Dual Spiral Wind Long Exposure",
+        "version": 2,
+        "designResolution": {
+          "width": 75,
+          "height": 75
+        },
+        "tags": [
+          "demo"
+        ]
+      },
+      "generators": {
+        "type": "lissajous",
+        "particleCount": 20000,
+        "waveSpeed": 0.05,
+        "rotation": [
+          0,
+          0,
+          4.3500000000000005
+        ],
+        "angle": [
+          0,
+          0,
+          0
+        ],
+        "waves": [
+          {
+            "speed": 0.05,
+            "axes": [
+              {
+                "phase": 30,
+                "am": {
+                  "base": 15,
+                  "amplitude": 0,
+                  "frequency": 0
+                },
+                "fm": {
+                  "base": 1,
+                  "amplitude": 0,
+                  "frequency": 0
+                }
+              },
+              {
+                "phase": 0,
+                "am": {
+                  "base": 22.5,
+                  "amplitude": 0,
+                  "frequency": 0
+                },
+                "fm": {
+                  "base": 1,
+                  "amplitude": 0,
+                  "frequency": 0
+                }
+              },
+              {
+                "phase": 0,
+                "am": {
+                  "base": 96,
+                  "amplitude": 48,
+                  "frequency": 12
+                },
+                "fm": {
+                  "base": 2,
+                  "amplitude": 0,
+                  "frequency": 0
+                }
+              }
+            ]
+          },
+          {
+            "speed": 0.05,
+            "axes": [
+              {
+                "phase": 7.5,
+                "am": {
+                  "base": 0,
+                  "amplitude": 3,
+                  "frequency": 10
+                },
+                "fm": {
+                  "base": 32,
+                  "amplitude": 6,
+                  "frequency": 2
+                }
+              },
+              {
+                "phase": 0,
+                "am": {
+                  "base": 0,
+                  "amplitude": 3,
+                  "frequency": 10
+                },
+                "fm": {
+                  "base": 32,
+                  "amplitude": 6,
+                  "frequency": 3
+                }
+              },
+              {
+                "phase": 0,
+                "am": {
+                  "base": 0,
+                  "amplitude": 3,
+                  "frequency": 10
+                },
+                "fm": {
+                  "base": 32,
+                  "amplitude": 6,
+                  "frequency": 4
+                }
+              }
+            ]
+          },
+          {
+            "speed": 0.05,
+            "axes": [
+              {
+                "phase": 0,
+                "am": {
+                  "base": 0,
+                  "amplitude": 1.5,
+                  "frequency": 10
+                },
+                "fm": {
+                  "base": 100,
+                  "amplitude": 1,
+                  "frequency": 1
+                }
+              },
+              {
+                "phase": 0,
+                "am": {
+                  "base": 0,
+                  "amplitude": 1.5,
+                  "frequency": 10
+                },
+                "fm": {
+                  "base": 100,
+                  "amplitude": 2,
+                  "frequency": 1
+                }
+              },
+              {
+                "phase": 0,
+                "am": {
+                  "base": 0,
+                  "amplitude": 1.5,
+                  "frequency": 10
+                },
+                "fm": {
+                  "base": 100,
+                  "amplitude": 3,
+                  "frequency": 1
+                }
+              }
+            ]
+          }
+        ],
+        "colorBase": [
+          128,
+          128,
+          128
+        ],
+        "colorAmp": [
+          128,
+          128,
+          128
+        ],
+        "colorFreq": [
+          0.05,
+          0.05,
+          0.05
+        ],
+        "colorShift": [
+          0.1,
+          0.2,
+          0.3
+        ]
+      },
+      "renderer": {
+        "mode": "star",
+        "glow": 2,
+        "decayFactor": 0.8641975308641976,
+        "blurRadius": 4,
+        "depthSize": 0,
+        "streaks": 0
+      },
+      "postProcessors": {
+        "transMap": {
+          "enabled": true,
+          "style": 0,
+          "beforeParticles": false,
+          "sinMagicParams": [
+            [
+              2,
+              0,
+              0,
+              0
+            ],
+            [
+              1,
+              0,
+              0,
+              0
+            ],
+            [
+              2,
+              0,
+              0,
+              0
+            ],
+            [
+              1,
+              0,
+              0,
+              0
+            ]
+          ],
+          "sinMagicParams2": [
+            [
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0
+            ]
+          ],
+          "zoomCenter": {
+            "x": 50,
+            "y": 50
+          }
+        },
+        "bloom": {
+          "enabled": false,
+          "threshold": 0.8,
+          "intensity": 0.3,
+          "radius": 5
+        },
+        "toneMap": {
+          "curve": "none",
+          "exposure": 1,
+          "lift": [
+            0,
+            0,
+            0
+          ],
+          "gamma": [
+            1,
+            1,
+            1
+          ],
+          "gain": [
+            1,
+            1,
+            1
+          ]
+        }
+      },
+      "overlay": {
+        "ribbonMode": "off",
+        "splatShear": "tangent",
+        "ribbonWidth": 3,
+        "linesEnabled": false,
+        "lineWidth": 2,
+        "filmLook": "Customize",
+        "attractorIndex": -1,
+        "attractorBlend": 0.6,
+        "renderMode": "blend",
+        "transMapEnabled": true,
+        "transMapStyle": 0,
+        "curlNoise": {
+          "enabled": false,
+          "turbulence": 0.03,
+          "scale": 0.4,
+          "evolutionSpeed": 0.5
+        },
+        "speedFactor": 1,
+        "exposure": {
+          "enabled": true,
+          "halfLife": 5,
+          "trailOnTop": 0.625
+        },
+        "imageRotation": -2.62,
+        "figureScale": 1,
+        "physarum": {
+          "blend": 0,
+          "sensorAngle": 30,
+          "sensorDistance": 20,
+          "turnSpeed": 45,
+          "decayRate": 0.2,
+          "depositAmount": 0.05,
+          "showTrail": true,
+          "trailOpacity": 0.8
+        },
+        "fluidAdvection": {
+          "blend": 0,
+          "returnForce": 0.5
+        },
+        "customFilmLookParams": {
+          "glow": 4.5,
+          "depthSize": 0,
+          "depthBrightness": 0,
+          "depthDof": 0,
+          "depthColorShift": 0,
+          "lightingMode": 0,
+          "lightDir": [
+            0.5,
+            -0.7,
+            0.3
+          ],
+          "rimPower": 3,
+          "bloomEnabled": false,
+          "bloomThreshold": 0.75,
+          "bloomIntensity": 0.15,
+          "toneMapEnabled": true,
+          "toneMapCurve": "aces",
+          "exposure": 2.4,
+          "lift": [
+            0,
+            0,
+            0
+          ],
+          "gamma": [
+            1,
+            1,
+            1
+          ],
+          "gain": [
+            1,
+            1,
+            1
+          ],
+          "saturation": 1.05,
+          "vignette": 0,
+          "palette": "Neon",
+          "paletteMapping": "depth"
+        }
+      }
+    },
+  },
+  // Flame Coral Morph Long Exposure — 58.A — feathered brush strokes (probe p106). Generated from `Flame Coral Morph` + the block (archive make-demos.mts); the owner finetunes it.
+  {
+    atEnd: true,
+    after: "Flame Coral Morph",
+    name: "Flame Coral Morph Long Exposure",
+    preset: {
+      "metadata": {
+        "name": "Flame Coral Morph Long Exposure",
+        "version": 2,
+        "designResolution": {
+          "width": 100,
+          "height": 100
+        },
+        "tags": [
+          "demo",
+          "flame",
+          "fractal"
+        ]
+      },
+      "generators": {
+        "waveSpeed": 0.05,
+        "angle": [
+          0,
+          0,
+          0
+        ],
+        "waves": [
+          {
+            "speed": 0.05,
+            "axes": [
+              {
+                "phase": 90,
+                "am": {
+                  "base": 10.986328,
+                  "amplitude": 0,
+                  "frequency": 0
+                },
+                "fm": {
+                  "base": 1,
+                  "amplitude": 0,
+                  "frequency": 0
+                }
+              },
+              {
+                "phase": 0,
+                "am": {
+                  "base": 20.182291,
+                  "amplitude": 0,
+                  "frequency": 0
+                },
+                "fm": {
+                  "base": 1,
+                  "amplitude": 0,
+                  "frequency": 0
+                }
+              },
+              {
+                "phase": 0,
+                "am": {
+                  "base": 9.375,
+                  "amplitude": 0,
+                  "frequency": 0
+                },
+                "fm": {
+                  "base": 98,
+                  "amplitude": 0,
+                  "frequency": 0
+                }
+              }
+            ]
+          },
+          {
+            "speed": 0.05,
+            "axes": [
+              {
+                "phase": 0,
+                "am": {
+                  "base": 0,
+                  "amplitude": 0,
+                  "frequency": 0
+                },
+                "fm": {
+                  "base": 0,
+                  "amplitude": 0,
+                  "frequency": 0
+                }
+              },
+              {
+                "phase": 0,
+                "am": {
+                  "base": 0,
+                  "amplitude": 0,
+                  "frequency": 0
+                },
+                "fm": {
+                  "base": 0,
+                  "amplitude": 0,
+                  "frequency": 0
+                }
+              },
+              {
+                "phase": 0,
+                "am": {
+                  "base": 0,
+                  "amplitude": 0,
+                  "frequency": 0
+                },
+                "fm": {
+                  "base": 0,
+                  "amplitude": 0,
+                  "frequency": 0
+                }
+              }
+            ]
+          },
+          {
+            "speed": 0.05,
+            "axes": [
+              {
+                "phase": 0,
+                "am": {
+                  "base": 0,
+                  "amplitude": 0,
+                  "frequency": 0
+                },
+                "fm": {
+                  "base": 0,
+                  "amplitude": 0,
+                  "frequency": 0
+                }
+              },
+              {
+                "phase": 0,
+                "am": {
+                  "base": 0,
+                  "amplitude": 0,
+                  "frequency": 0
+                },
+                "fm": {
+                  "base": 0,
+                  "amplitude": 0,
+                  "frequency": 0
+                }
+              },
+              {
+                "phase": 0,
+                "am": {
+                  "base": 0,
+                  "amplitude": 0,
+                  "frequency": 0
+                },
+                "fm": {
+                  "base": 0,
+                  "amplitude": 0,
+                  "frequency": 0
+                }
+              }
+            ]
+          }
+        ],
+        "colorBase": [
+          128,
+          128,
+          128
+        ],
+        "colorAmp": [
+          128,
+          128,
+          128
+        ],
+        "colorFreq": [
+          1,
+          1,
+          1
+        ],
+        "colorShift": [
+          0.1,
+          0.2,
+          0.3
+        ],
+        "type": "flame",
+        "particleCount": 120000,
+        "rotation": [
+          0,
+          -0.45,
+          -1.25
+        ],
+        "flame": {
+          "genome": "coralFlame",
+          "transforms": [
+            {
+              "variation": "sinusoidal",
+              "weight": 0.885608,
+              "chance": 0.850966,
+              "colour": 0,
+              "a": 0.502072,
+              "b": 0.518431,
+              "c": -0.171585,
+              "d": -0.571515,
+              "e": 0.63261,
+              "f": -0.120188
+            },
+            {
+              "variation": "horseshoe",
+              "weight": 0.816427,
+              "chance": 1.242251,
+              "colour": 0.5,
+              "a": -0.381885,
+              "b": 0.242706,
+              "c": -0.400382,
+              "d": 0.317133,
+              "e": 0.483024,
+              "f": -0.194168
+            },
+            {
+              "variation": "julia",
+              "weight": 0.771294,
+              "chance": 0.388608,
+              "colour": 1,
+              "a": -0.479314,
+              "b": -0.142292,
+              "c": 0.109958,
+              "d": 0.239252,
+              "e": -0.375197,
+              "f": 0.10528
+            }
+          ],
+          "depthFromColour": 0.4,
+          "motion": "morph",
+          "rotateTransform": 0,
+          "turnTime": 30,
+          "morphTo": "spiralBloom",
+          "morphTime": 60,
+          "route": "flameGarden",
+          "routeTime": 120
+        }
+      },
+      "renderer": {
+        "mode": "star",
+        "glow": 2,
+        "decayFactor": 0.94,
+        "blurRadius": 0,
+        "depthSize": 0,
+        "streaks": 0
+      },
+      "postProcessors": {
+        "transMap": {
+          "enabled": false,
+          "style": 0,
+          "beforeParticles": false,
+          "sinMagicParams": [
+            [
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              1,
+              0,
+              0,
+              0
+            ],
+            [
+              8,
+              0,
+              0,
+              0
+            ]
+          ],
+          "sinMagicParams2": [
+            [
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0
+            ]
+          ],
+          "zoomCenter": {
+            "x": 50,
+            "y": 50
+          }
+        },
+        "bloom": {
+          "enabled": false,
+          "threshold": 0.8,
+          "intensity": 0.3,
+          "radius": 5
+        },
+        "toneMap": {
+          "curve": "none",
+          "exposure": 1,
+          "lift": [
+            0,
+            0,
+            0
+          ],
+          "gamma": [
+            1,
+            1,
+            1
+          ],
+          "gain": [
+            1,
+            1,
+            1
+          ]
+        }
+      },
+      "overlay": {
+        "ribbonMode": "off",
+        "splatShear": "tangent",
+        "ribbonWidth": 3,
+        "linesEnabled": false,
+        "lineWidth": 0.5,
+        "filmLook": "Customize",
+        "attractorIndex": -1,
+        "attractorBlend": 0.6,
+        "renderMode": "splat",
+        "transMapEnabled": true,
+        "transMapStyle": 4,
+        "transMapChain": [
+          {
+            "style": 4,
+            "enabled": true,
+            "weight": 1
+          },
+          {
+            "style": 7,
+            "enabled": true,
+            "weight": 1,
+            "refraction": {
+              "strength": 0.6,
+              "reach": 6.9,
+              "invert": false,
+              "source": "density"
+            }
+          }
+        ],
+        "ifsParams": [
+          {
+            "angle": 45,
+            "scale": 0.75,
+            "tx": 0,
+            "ty": 0,
+            "weight": 1
+          }
+        ],
+        "transMapWarpMix": 0.06,
+        "curlNoise": {
+          "enabled": false,
+          "turbulence": 0,
+          "scale": 1,
+          "evolutionSpeed": 0.5
+        },
+        "speedFactor": 1.4,
+        "exposure": {
+          "enabled": true,
+          "halfLife": 5,
+          "trailOnTop": 0.90625,
+          "densityColour": 1
+        },
+        "imageRotation": 1.71,
+        "figureScale": 0.85,
+        "physarum": {
+          "blend": 0,
+          "sensorAngle": 30,
+          "sensorDistance": 20,
+          "turnSpeed": 45,
+          "decayRate": 0.2,
+          "depositAmount": 0.05,
+          "showTrail": true,
+          "trailOpacity": 0.8
+        },
+        "fluidAdvection": {
+          "blend": 0,
+          "returnForce": 0.5
+        },
+        "material": {
+          "preset": "LiquidLight",
+          "splatRadius": 6.5,
+          "coreBrightness": 2.6,
+          "haloStrength": 0.2,
+          "falloffExponent": 1.6,
+          "thermalLag": 0.3,
+          "emissionIntensity": 0.04,
+          "heatMode": "figure",
+          "heatGain": 2.5,
+          "blendMode": "additive",
+          "colourRamp": "liquid",
+          "velocityStretch": 0.85
+        },
+        "customFilmLookParams": {
+          "glow": 5.5,
+          "depthSize": 0.3,
+          "depthBrightness": 0,
+          "depthDof": 0,
+          "depthColorShift": 0,
+          "lightingMode": 2,
+          "lightDir": [
+            0,
+            0,
+            1
+          ],
+          "rimPower": 2.5,
+          "bloomEnabled": true,
+          "bloomThreshold": 0.55,
+          "bloomIntensity": 0.45,
+          "toneMapEnabled": true,
+          "toneMapCurve": "aces",
+          "exposure": 2.3,
+          "lift": [
+            0,
+            0,
+            0
+          ],
+          "gamma": [
+            1,
+            1,
+            1
+          ],
+          "gain": [
+            1.1,
+            1.1,
+            1.1
+          ],
+          "saturation": 1.4,
+          "vignette": 0.2,
+          "palette": "Ocean",
+          "paletteMapping": "temperature"
+        }
+      }
+    },
+  },
+  // Kaleido Star Density Colour — 58.B — density-shaded petals (probe p106d). Generated from `Kaleido Star` + the block (archive make-demos.mts); the owner finetunes it.
+  {
+    atEnd: true,
+    after: "Kaleido Star",
+    name: "Kaleido Star Density Colour",
+    preset: {
+      "metadata": {
+        "name": "Kaleido Star Density Colour",
+        "version": 2,
+        "designResolution": {
+          "width": 75,
+          "height": 75
+        },
+        "createdWith": "refined-presets generator",
+        "tags": [
+          "refined",
+          "cosmic",
+          "demo"
+        ]
+      },
+      "generators": {
+        "type": "lissajous",
+        "particleCount": 16000,
+        "waveSpeed": 0.05,
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "angle": [
+          0,
+          0,
+          0
+        ],
+        "waves": [
+          {
+            "speed": 0.05,
+            "axes": [
+              {
+                "phase": 90,
+                "am": {
+                  "base": 0,
+                  "amplitude": 50,
+                  "frequency": 1
+                },
+                "fm": {
+                  "base": 1,
+                  "amplitude": 0,
+                  "frequency": 0
+                }
+              },
+              {
+                "phase": 0,
+                "am": {
+                  "base": 0,
+                  "amplitude": 50,
+                  "frequency": 1
+                },
+                "fm": {
+                  "base": 1,
+                  "amplitude": 0,
+                  "frequency": 0
+                }
+              },
+              {
+                "phase": 0,
+                "am": {
+                  "base": 0,
+                  "amplitude": 80,
+                  "frequency": 10
+                },
+                "fm": {
+                  "base": 0,
+                  "amplitude": 64,
+                  "frequency": 1
+                }
+              }
+            ]
+          },
+          {
+            "speed": 0.05,
+            "axes": [
+              {
+                "phase": 0,
+                "am": {
+                  "base": 0,
+                  "amplitude": 0,
+                  "frequency": 0
+                },
+                "fm": {
+                  "base": 0,
+                  "amplitude": 0,
+                  "frequency": 0
+                }
+              },
+              {
+                "phase": 0,
+                "am": {
+                  "base": 0,
+                  "amplitude": 0,
+                  "frequency": 0
+                },
+                "fm": {
+                  "base": 0,
+                  "amplitude": 0,
+                  "frequency": 0
+                }
+              },
+              {
+                "phase": 0,
+                "am": {
+                  "base": 0,
+                  "amplitude": 0,
+                  "frequency": 0
+                },
+                "fm": {
+                  "base": 0,
+                  "amplitude": 0,
+                  "frequency": 0
+                }
+              }
+            ]
+          },
+          {
+            "speed": 0.05,
+            "axes": [
+              {
+                "phase": 0,
+                "am": {
+                  "base": 0,
+                  "amplitude": 0,
+                  "frequency": 0
+                },
+                "fm": {
+                  "base": 0,
+                  "amplitude": 0,
+                  "frequency": 0
+                }
+              },
+              {
+                "phase": 0,
+                "am": {
+                  "base": 0,
+                  "amplitude": 0,
+                  "frequency": 0
+                },
+                "fm": {
+                  "base": 0,
+                  "amplitude": 0,
+                  "frequency": 0
+                }
+              },
+              {
+                "phase": 0,
+                "am": {
+                  "base": 0,
+                  "amplitude": 0,
+                  "frequency": 0
+                },
+                "fm": {
+                  "base": 0,
+                  "amplitude": 0,
+                  "frequency": 0
+                }
+              }
+            ]
+          }
+        ],
+        "colorBase": [
+          128,
+          128,
+          128
+        ],
+        "colorAmp": [
+          128,
+          128,
+          128
+        ],
+        "colorFreq": [
+          0.1,
+          0.1,
+          0.1
+        ],
+        "colorShift": [
+          0.1,
+          0.2,
+          0.3
+        ]
+      },
+      "renderer": {
+        "mode": "star",
+        "glow": 2,
+        "decayFactor": 0.9876543209876544,
+        "blurRadius": 4,
+        "depthSize": 0,
+        "streaks": 0
+      },
+      "postProcessors": {
+        "transMap": {
+          "enabled": true,
+          "style": 2,
+          "beforeParticles": false,
+          "sinMagicParams": [
+            [
+              -0.1,
+              -0.1,
+              0,
+              0
+            ],
+            [
+              -1,
+              -3.5,
+              0,
+              0
+            ],
+            [
+              -0.1,
+              -0.1,
+              0,
+              0
+            ],
+            [
+              1,
+              2.5,
+              0,
+              0
+            ]
+          ],
+          "sinMagicParams2": [
+            [
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0
+            ]
+          ],
+          "zoomCenter": {
+            "x": 50,
+            "y": 50
+          }
+        },
+        "bloom": {
+          "enabled": false,
+          "threshold": 0.8,
+          "intensity": 0.3,
+          "radius": 5
+        },
+        "toneMap": {
+          "curve": "none",
+          "exposure": 1,
+          "lift": [
+            0,
+            0,
+            0
+          ],
+          "gamma": [
+            1,
+            1,
+            1
+          ],
+          "gain": [
+            1,
+            1,
+            1
+          ]
+        }
+      },
+      "overlay": {
+        "ribbonMode": "off",
+        "splatShear": "tangent",
+        "ribbonWidth": 3,
+        "linesEnabled": false,
+        "lineWidth": 2,
+        "filmLook": "Customize",
+        "palette": "Aurora",
+        "attractorIndex": -1,
+        "attractorBlend": 0.6,
+        "renderMode": "star",
+        "transMapEnabled": true,
+        "transMapStyle": 2,
+        "curlNoise": {
+          "enabled": false,
+          "turbulence": 0,
+          "scale": 1,
+          "evolutionSpeed": 0.5
+        },
+        "speedFactor": 1,
+        "exposure": {
+          "enabled": true,
+          "halfLife": 4,
+          "densityColour": 1
+        },
+        "imageRotation": -1.58,
+        "figureScale": 1,
+        "physarum": {
+          "blend": 0,
+          "sensorAngle": 30,
+          "sensorDistance": 20,
+          "turnSpeed": 45,
+          "decayRate": 0.2,
+          "depositAmount": 0.05,
+          "showTrail": true,
+          "trailOpacity": 0.8
+        },
+        "fluidAdvection": {
+          "blend": 0,
+          "returnForce": 0.5
+        },
+        "customFilmLookParams": {
+          "glow": 5,
+          "depthSize": 0.3,
+          "depthBrightness": 0.2,
+          "depthDof": 0.5,
+          "depthColorShift": 1,
+          "lightingMode": 3,
+          "lightDir": [
+            0.4,
+            -0.6,
+            0.7
+          ],
+          "rimPower": 1.8,
+          "bloomEnabled": true,
+          "bloomThreshold": 0.35,
+          "bloomIntensity": 0.35,
+          "toneMapEnabled": true,
+          "toneMapCurve": "aces",
+          "exposure": 0.72,
+          "lift": [
+            0.01,
+            0.01,
+            0.02
+          ],
+          "gamma": [
+            1,
+            1,
+            1.05
+          ],
+          "gain": [
+            1,
+            1.05,
+            1.1
+          ],
+          "saturation": 1.5,
+          "vignette": 0.1,
+          "palette": "Aurora",
+          "paletteMapping": "phase"
+        }
+      }
+    },
+  },
+  // Hopf Torus Flow Waves — 58.C — phase waves (probe p107b). Generated from `Hopf Torus Flow` + the block (archive make-demos.mts); the owner finetunes it.
+  {
+    atEnd: true,
+    after: "Hopf Torus Flow",
+    name: "Hopf Torus Flow Waves",
+    preset: {
+      "metadata": {
+        "name": "Hopf Torus Flow Waves",
+        "version": 2,
+        "designResolution": {
+          "width": 75,
+          "height": 100
+        },
+        "createdWith": "refined-presets generator",
+        "tags": [
+          "refined",
+          "geo",
+          "demo",
+          "4-d figure"
+        ]
+      },
+      "generators": {
+        "type": "fourd",
+        "particleCount": 16800,
+        "waveSpeed": 0.05,
+        "rotation": [
+          0,
+          6.42,
+          0
+        ],
+        "angle": [
+          0,
+          1,
+          0
+        ],
+        "waves": [
+          {
+            "speed": 0.05,
+            "axes": [
+              {
+                "phase": 90,
+                "am": {
+                  "base": 10.986328,
+                  "amplitude": 0,
+                  "frequency": 0
+                },
+                "fm": {
+                  "base": 1,
+                  "amplitude": 0,
+                  "frequency": 0
+                }
+              },
+              {
+                "phase": 0,
+                "am": {
+                  "base": 20.182291,
+                  "amplitude": 0,
+                  "frequency": 0
+                },
+                "fm": {
+                  "base": 1,
+                  "amplitude": 0,
+                  "frequency": 0
+                }
+              },
+              {
+                "phase": 0,
+                "am": {
+                  "base": 9.375,
+                  "amplitude": 0,
+                  "frequency": 0
+                },
+                "fm": {
+                  "base": 98,
+                  "amplitude": 0,
+                  "frequency": 0
+                }
+              }
+            ]
+          },
+          {
+            "speed": 0.05,
+            "axes": [
+              {
+                "phase": 0,
+                "am": {
+                  "base": 0,
+                  "amplitude": 0,
+                  "frequency": 0
+                },
+                "fm": {
+                  "base": 0,
+                  "amplitude": 0,
+                  "frequency": 0
+                }
+              },
+              {
+                "phase": 0,
+                "am": {
+                  "base": 0,
+                  "amplitude": 0,
+                  "frequency": 0
+                },
+                "fm": {
+                  "base": 0,
+                  "amplitude": 0,
+                  "frequency": 0
+                }
+              },
+              {
+                "phase": 0,
+                "am": {
+                  "base": 0,
+                  "amplitude": 0,
+                  "frequency": 0
+                },
+                "fm": {
+                  "base": 0,
+                  "amplitude": 0,
+                  "frequency": 0
+                }
+              }
+            ]
+          },
+          {
+            "speed": 0.05,
+            "axes": [
+              {
+                "phase": 0,
+                "am": {
+                  "base": 0,
+                  "amplitude": 0,
+                  "frequency": 0
+                },
+                "fm": {
+                  "base": 0,
+                  "amplitude": 0,
+                  "frequency": 0
+                }
+              },
+              {
+                "phase": 0,
+                "am": {
+                  "base": 0,
+                  "amplitude": 0,
+                  "frequency": 0
+                },
+                "fm": {
+                  "base": 0,
+                  "amplitude": 0,
+                  "frequency": 0
+                }
+              },
+              {
+                "phase": 0,
+                "am": {
+                  "base": 0,
+                  "amplitude": 0,
+                  "frequency": 0
+                },
+                "fm": {
+                  "base": 0,
+                  "amplitude": 0,
+                  "frequency": 0
+                }
+              }
+            ]
+          }
+        ],
+        "colorBase": [
+          128,
+          128,
+          128
+        ],
+        "colorAmp": [
+          128,
+          128,
+          128
+        ],
+        "colorFreq": [
+          1,
+          1,
+          1
+        ],
+        "colorShift": [
+          0.197,
+          0.429,
+          0.3
+        ],
+        "fourd": {
+          "projection": "stereographic",
+          "hopf": {
+            "pattern": "torus",
+            "fibres": 24,
+            "latitude": 0.8,
+            "spread": 0.4,
+            "tori": 3,
+            "turns": 1
+          },
+          "motion": "flow",
+          "flowTime": 20,
+          "breatheDepth": 0.4,
+          "breatheTime": 30,
+          "turnTime": 60,
+          "turnPlane": "xw",
+          "route": "unfoldingTori",
+          "routeTime": 90
+        }
+      },
+      "renderer": {
+        "mode": "star",
+        "glow": 2,
+        "decayFactor": 0.99,
+        "blurRadius": 0,
+        "depthSize": 0,
+        "streaks": 0
+      },
+      "postProcessors": {
+        "transMap": {
+          "enabled": false,
+          "style": 0,
+          "beforeParticles": false,
+          "sinMagicParams": [
+            [
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              1,
+              0,
+              0,
+              0
+            ],
+            [
+              8,
+              0,
+              0,
+              0
+            ]
+          ],
+          "sinMagicParams2": [
+            [
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0
+            ]
+          ],
+          "zoomCenter": {
+            "x": 50,
+            "y": 50
+          }
+        },
+        "bloom": {
+          "enabled": false,
+          "threshold": 0.8,
+          "intensity": 0.3,
+          "radius": 5
+        },
+        "toneMap": {
+          "curve": "none",
+          "exposure": 1,
+          "lift": [
+            0,
+            0,
+            0
+          ],
+          "gamma": [
+            1,
+            1,
+            1
+          ],
+          "gain": [
+            1,
+            1,
+            1
+          ]
+        }
+      },
+      "overlay": {
+        "ribbonMode": "off",
+        "splatShear": "tangent",
+        "ribbonWidth": 2.5,
+        "linesEnabled": false,
+        "lineWidth": 0.5,
+        "filmLook": "Customize",
+        "palette": "Prismatic",
+        "paletteMapping": "index",
+        "attractorIndex": -1,
+        "attractorBlend": 0.6,
+        "renderMode": "star",
+        "transMapEnabled": true,
+        "transMapStyle": 12,
+        "transMapChain": [
+          {
+            "style": 12,
+            "enabled": true,
+            "weight": 0.41,
+            "conformal": {
+              "map": "power",
+              "power": 3,
+              "mobius": {
+                "aRe": 1,
+                "aIm": 0,
+                "bRe": 0,
+                "bIm": 0,
+                "cRe": 0.4,
+                "cIm": 0
+              },
+              "centre": {
+                "x": 0.5,
+                "y": 0.5
+              }
+            }
+          }
+        ],
+        "transMapWarpMix": 0.01,
+        "curlNoise": {
+          "enabled": false,
+          "turbulence": 0,
+          "scale": 1,
+          "evolutionSpeed": 0.5
+        },
+        "speedFactor": 2,
+        "figureScale": 1.336025049064065,
+        "physarum": {
+          "blend": 0,
+          "sensorAngle": 30,
+          "sensorDistance": 20,
+          "turnSpeed": 45,
+          "decayRate": 0.2,
+          "depositAmount": 0.05,
+          "showTrail": true,
+          "trailOpacity": 0.8
+        },
+        "fluidAdvection": {
+          "blend": 0,
+          "returnForce": 0.5
+        },
+        "customFilmLookParams": {
+          "glow": 5.4,
+          "depthSize": 0.3,
+          "depthBrightness": 0,
+          "depthDof": 0,
+          "depthColorShift": 0,
+          "lightingMode": 2,
+          "lightDir": [
+            0,
+            0,
+            1
+          ],
+          "rimPower": 2.5,
+          "bloomEnabled": true,
+          "bloomThreshold": 0.1,
+          "bloomIntensity": 0.55,
+          "toneMapEnabled": true,
+          "toneMapCurve": "aces",
+          "exposure": 1.13,
+          "lift": [
+            0,
+            0,
+            0
+          ],
+          "gamma": [
+            1,
+            1,
+            1
+          ],
+          "gain": [
+            1.1,
+            1.1,
+            1.1
+          ],
+          "saturation": 1.4,
+          "vignette": 0.2,
+          "palette": "Neon",
+          "paletteMapping": "phase"
+        },
+        "particleLight": {
+          "mode": "waves",
+          "contrast": 0.85,
+          "speed": 0.5,
+          "scale": 60,
+          "coupling": 3
+        }
+      }
+    },
+  },
+  // Curve Gasket Strand Arcs — 58.C — arcs along the strand (probe p107b). Generated from `Curve Gasket` + the block (archive make-demos.mts); the owner finetunes it.
+  {
+    atEnd: true,
+    after: "Curve Gasket",
+    name: "Curve Gasket Strand Arcs",
+    preset: {
+      "metadata": {
+        "name": "Curve Gasket Strand Arcs",
+        "version": 2,
+        "designResolution": {
+          "width": 100,
+          "height": 100
+        },
+        "tags": [
+          "demo",
+          "lsystem",
+          "review"
+        ]
+      },
+      "generators": {
+        "type": "lsystem",
+        "particleCount": 30000,
+        "waveSpeed": 0.05,
+        "rotation": [
+          0.56,
+          6.93,
+          -2.59
+        ],
+        "angle": [
+          0,
+          0,
+          0
+        ],
+        "waves": [
+          {
+            "speed": 0.05,
+            "axes": [
+              {
+                "phase": 90,
+                "am": {
+                  "base": 20,
+                  "amplitude": 0,
+                  "frequency": 0
+                },
+                "fm": {
+                  "base": 1,
+                  "amplitude": 0,
+                  "frequency": 0
+                }
+              },
+              {
+                "phase": 0,
+                "am": {
+                  "base": 20,
+                  "amplitude": 0,
+                  "frequency": 0
+                },
+                "fm": {
+                  "base": 1,
+                  "amplitude": 0,
+                  "frequency": 0
+                }
+              },
+              {
+                "phase": 0,
+                "am": {
+                  "base": 10,
+                  "amplitude": 0,
+                  "frequency": 0
+                },
+                "fm": {
+                  "base": 7,
+                  "amplitude": 0,
+                  "frequency": 0
+                }
+              }
+            ]
+          },
+          {
+            "speed": 0.05,
+            "axes": [
+              {
+                "phase": 0,
+                "am": {
+                  "base": 0,
+                  "amplitude": 0,
+                  "frequency": 0
+                },
+                "fm": {
+                  "base": 0,
+                  "amplitude": 0,
+                  "frequency": 0
+                }
+              },
+              {
+                "phase": 0,
+                "am": {
+                  "base": 0,
+                  "amplitude": 0,
+                  "frequency": 0
+                },
+                "fm": {
+                  "base": 0,
+                  "amplitude": 0,
+                  "frequency": 0
+                }
+              },
+              {
+                "phase": 0,
+                "am": {
+                  "base": 0,
+                  "amplitude": 0,
+                  "frequency": 0
+                },
+                "fm": {
+                  "base": 0,
+                  "amplitude": 0,
+                  "frequency": 0
+                }
+              }
+            ]
+          },
+          {
+            "speed": 0.05,
+            "axes": [
+              {
+                "phase": 0,
+                "am": {
+                  "base": 0,
+                  "amplitude": 0,
+                  "frequency": 0
+                },
+                "fm": {
+                  "base": 0,
+                  "amplitude": 0,
+                  "frequency": 0
+                }
+              },
+              {
+                "phase": 0,
+                "am": {
+                  "base": 0,
+                  "amplitude": 0,
+                  "frequency": 0
+                },
+                "fm": {
+                  "base": 0,
+                  "amplitude": 0,
+                  "frequency": 0
+                }
+              },
+              {
+                "phase": 0,
+                "am": {
+                  "base": 0,
+                  "amplitude": 0,
+                  "frequency": 0
+                },
+                "fm": {
+                  "base": 0,
+                  "amplitude": 0,
+                  "frequency": 0
+                }
+              }
+            ]
+          }
+        ],
+        "lsystem": {
+          "rule": "arrowhead",
+          "recursion": {
+            "base": 7,
+            "amplitude": 0,
+            "frequency": 0
+          },
+          "yaw": {
+            "base": 66,
+            "amplitude": 12,
+            "frequency": 1.6875
+          },
+          "pitch": {
+            "base": 60,
+            "amplitude": 0,
+            "frequency": 0
+          },
+          "roll": {
+            "base": 60,
+            "amplitude": 0,
+            "frequency": 0
+          },
+          "descend": {
+            "base": 1,
+            "amplitude": 0,
+            "frequency": 0
+          },
+          "smoothness": 0,
+          "centre": [
+            0,
+            0,
+            0
+          ]
+        },
+        "colorBase": [
+          128,
+          128,
+          128
+        ],
+        "colorAmp": [
+          128,
+          128,
+          128
+        ],
+        "colorFreq": [
+          12.74,
+          0.8084,
+          1
+        ],
+        "colorShift": [
+          0.594,
+          0.461,
+          0.3
+        ]
+      },
+      "renderer": {
+        "mode": "star",
+        "glow": 2,
+        "decayFactor": 0.62,
+        "blurRadius": 2,
+        "depthSize": 0,
+        "streaks": 0
+      },
+      "postProcessors": {
+        "transMap": {
+          "enabled": false,
+          "style": 0,
+          "beforeParticles": false,
+          "sinMagicParams": [
+            [
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0
+            ]
+          ],
+          "sinMagicParams2": [
+            [
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0
+            ]
+          ],
+          "zoomCenter": {
+            "x": 50,
+            "y": 50
+          }
+        },
+        "bloom": {
+          "enabled": false,
+          "threshold": 0.8,
+          "intensity": 0.3,
+          "radius": 5
+        },
+        "toneMap": {
+          "curve": "none",
+          "exposure": 1,
+          "lift": [
+            0,
+            0,
+            0
+          ],
+          "gamma": [
+            1,
+            1,
+            1
+          ],
+          "gain": [
+            1,
+            1,
+            1
+          ]
+        }
+      },
+      "overlay": {
+        "ribbonMode": "off",
+        "splatShear": "tangent",
+        "ribbonWidth": 3,
+        "linesEnabled": false,
+        "lineWidth": 2,
+        "filmLook": "Customize",
+        "palette": "Cycle: Starfield",
+        "paletteMapping": "index",
+        "attractorIndex": -1,
+        "attractorBlend": 0.6,
+        "renderMode": "star",
+        "transMapEnabled": false,
+        "transMapStyle": 0,
+        "curlNoise": {
+          "enabled": false,
+          "turbulence": 0,
+          "scale": 1,
+          "evolutionSpeed": 0.5
+        },
+        "speedFactor": 1,
+        "particleLight": {
+          "mode": "arcs",
+          "contrast": 0.875,
+          "speed": 0.625,
+          "scale": 80,
+          "coupling": 3
+        },
+        "figureScale": 1.2130435711726306,
+        "physarum": {
+          "blend": 0,
+          "sensorAngle": 30,
+          "sensorDistance": 20,
+          "turnSpeed": 45,
+          "decayRate": 0.2,
+          "depositAmount": 0.05,
+          "showTrail": true,
+          "trailOpacity": 0.8
+        },
+        "fluidAdvection": {
+          "blend": 0,
+          "returnForce": 0.5
+        },
+        "customFilmLookParams": {
+          "glow": 6.5,
+          "depthSize": 0,
+          "depthBrightness": 0,
+          "depthDof": 0,
+          "depthColorShift": 0,
+          "lightingMode": 2,
+          "lightDir": [
+            0.5,
+            -0.7,
+            0.3
+          ],
+          "rimPower": 3,
+          "bloomEnabled": true,
+          "bloomThreshold": 0.2,
+          "bloomIntensity": 0.55,
+          "toneMapEnabled": true,
+          "toneMapCurve": "aces",
+          "exposure": 2,
+          "lift": [
+            0,
+            0,
+            0
+          ],
+          "gamma": [
+            1,
+            1,
+            1
+          ],
+          "gain": [
+            1,
+            1,
+            1
+          ],
+          "saturation": 1.2,
+          "vignette": 0,
+          "palette": "none",
+          "paletteMapping": "depth"
+        }
+      }
+    },
+  },
+  // Lorenz Twin Lobes Interference — 58.C — interference on a 3-D cloud (probe p107c). Generated from `Lorenz Twin Lobes` + the block (archive make-demos.mts); the owner finetunes it.
+  {
+    atEnd: true,
+    after: "Lorenz Twin Lobes",
+    name: "Lorenz Twin Lobes Interference",
+    preset: {
+      "metadata": {
+        "name": "Lorenz Twin Lobes Interference",
+        "version": 2,
+        "designResolution": {
+          "width": 75,
+          "height": 75
+        },
+        "tags": [
+          "demo",
+          "attractor",
+          "palette"
+        ]
+      },
+      "generators": {
+        "type": "lissajous",
+        "particleCount": 8000,
+        "waveSpeed": 0.05,
+        "rotation": [
+          1.85,
+          0.1,
+          -14.24
+        ],
+        "angle": [
+          15,
+          0,
+          0
+        ],
+        "waves": [
+          {
+            "speed": 0.05,
+            "axes": [
+              {
+                "phase": 90,
+                "am": {
+                  "base": 16.479492,
+                  "amplitude": 0,
+                  "frequency": 0
+                },
+                "fm": {
+                  "base": 1,
+                  "amplitude": 16,
+                  "frequency": 1
+                }
+              },
+              {
+                "phase": 0,
+                "am": {
+                  "base": 22.705078,
+                  "amplitude": 0,
+                  "frequency": 0
+                },
+                "fm": {
+                  "base": 1,
+                  "amplitude": 16,
+                  "frequency": 1.1
+                }
+              },
+              {
+                "phase": 0,
+                "am": {
+                  "base": 12.053572,
+                  "amplitude": 21.428572,
+                  "frequency": 10
+                },
+                "fm": {
+                  "base": 0,
+                  "amplitude": 64,
+                  "frequency": 1
+                }
+              }
+            ]
+          },
+          {
+            "speed": 0.05,
+            "axes": [
+              {
+                "phase": 0,
+                "am": {
+                  "base": 0,
+                  "amplitude": 0,
+                  "frequency": 0
+                },
+                "fm": {
+                  "base": 0,
+                  "amplitude": 0,
+                  "frequency": 0
+                }
+              },
+              {
+                "phase": 0,
+                "am": {
+                  "base": 0,
+                  "amplitude": 0,
+                  "frequency": 0
+                },
+                "fm": {
+                  "base": 0,
+                  "amplitude": 0,
+                  "frequency": 0
+                }
+              },
+              {
+                "phase": 0,
+                "am": {
+                  "base": 0,
+                  "amplitude": 0,
+                  "frequency": 0
+                },
+                "fm": {
+                  "base": 0,
+                  "amplitude": 0,
+                  "frequency": 0
+                }
+              }
+            ]
+          },
+          {
+            "speed": 0.05,
+            "axes": [
+              {
+                "phase": 0,
+                "am": {
+                  "base": 0,
+                  "amplitude": 0,
+                  "frequency": 0
+                },
+                "fm": {
+                  "base": 0,
+                  "amplitude": 0,
+                  "frequency": 0
+                }
+              },
+              {
+                "phase": 0,
+                "am": {
+                  "base": 0,
+                  "amplitude": 0,
+                  "frequency": 0
+                },
+                "fm": {
+                  "base": 0,
+                  "amplitude": 0,
+                  "frequency": 0
+                }
+              },
+              {
+                "phase": 0,
+                "am": {
+                  "base": 0,
+                  "amplitude": 0,
+                  "frequency": 0
+                },
+                "fm": {
+                  "base": 0,
+                  "amplitude": 0,
+                  "frequency": 0
+                }
+              }
+            ]
+          }
+        ],
+        "colorBase": [
+          128,
+          128,
+          128
+        ],
+        "colorAmp": [
+          32,
+          32,
+          32
+        ],
+        "colorFreq": [
+          0.1,
+          0.1,
+          0.1
+        ],
+        "colorShift": [
+          0.2,
+          0.2,
+          0.2
+        ]
+      },
+      "renderer": {
+        "mode": "star",
+        "glow": 2,
+        "decayFactor": 0.9,
+        "blurRadius": 2,
+        "depthSize": 0.6,
+        "streaks": 0
+      },
+      "postProcessors": {
+        "transMap": {
+          "enabled": false,
+          "style": 0,
+          "beforeParticles": false,
+          "sinMagicParams": [
+            [
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              1,
+              0,
+              0,
+              0
+            ],
+            [
+              8,
+              0,
+              0,
+              0
+            ]
+          ],
+          "sinMagicParams2": [
+            [
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0
+            ]
+          ],
+          "zoomCenter": {
+            "x": 50,
+            "y": 50
+          }
+        },
+        "bloom": {
+          "enabled": false,
+          "threshold": 0.8,
+          "intensity": 0.3,
+          "radius": 5
+        },
+        "toneMap": {
+          "curve": "none",
+          "exposure": 1,
+          "lift": [
+            0,
+            0,
+            0
+          ],
+          "gamma": [
+            1,
+            1,
+            1
+          ],
+          "gain": [
+            1,
+            1,
+            1
+          ]
+        }
+      },
+      "overlay": {
+        "ribbonMode": "off",
+        "splatShear": "tangent",
+        "ribbonWidth": 3,
+        "linesEnabled": false,
+        "lineWidth": 2,
+        "filmLook": "Legacy Graded",
+        "palette": "Material: fire",
+        "paletteMapping": "depth",
+        "attractorIndex": 5,
+        "attractorBlend": 0.95,
+        "renderMode": "star",
+        "transMapEnabled": false,
+        "transMapStyle": 0,
+        "curlNoise": {
+          "enabled": false,
+          "turbulence": 0,
+          "scale": 1,
+          "evolutionSpeed": 0.5
+        },
+        "speedFactor": 0.6,
+        "particleLight": {
+          "mode": "interference",
+          "contrast": 1,
+          "speed": 0.875,
+          "scale": 100
+        },
+        "figureScale": 1.3,
+        "physarum": {
+          "blend": 0,
+          "sensorAngle": 30,
+          "sensorDistance": 20,
+          "turnSpeed": 45,
+          "decayRate": 0.2,
+          "depositAmount": 0.05,
+          "showTrail": true,
+          "trailOpacity": 0.8
+        },
+        "fluidAdvection": {
+          "blend": 0,
+          "returnForce": 0.5
+        }
+      }
+    },
+  },
+  // Penta Spirals Crowding — 58.D — colour by crowding (probe p107h). Generated from `Penta Spirals` + the block (archive make-demos.mts); the owner finetunes it.
+  {
+    atEnd: true,
+    after: "Penta Spirals",
+    name: "Penta Spirals Crowding",
+    preset: {
+      "metadata": {
+        "name": "Penta Spirals Crowding",
+        "version": 2,
+        "designResolution": {
+          "width": 100,
+          "height": 100
+        },
+        "createdWith": "refined-presets generator",
+        "tags": [
+          "refined",
+          "geo",
+          "demo"
+        ]
+      },
+      "generators": {
+        "type": "lissajous",
+        "particleCount": 40000,
+        "waveSpeed": 0.05,
+        "rotation": [
+          0,
+          0,
+          0.2
+        ],
+        "angle": [
+          0,
+          0,
+          0
+        ],
+        "waves": [
+          {
+            "speed": 0.05,
+            "axes": [
+              {
+                "phase": 0,
+                "am": {
+                  "base": 0,
+                  "amplitude": 25,
+                  "frequency": 3
+                },
+                "fm": {
+                  "base": 5,
+                  "amplitude": 0,
+                  "frequency": 0
+                }
+              },
+              {
+                "phase": 18,
+                "am": {
+                  "base": 0,
+                  "amplitude": 25,
+                  "frequency": 3
+                },
+                "fm": {
+                  "base": 5,
+                  "amplitude": 0,
+                  "frequency": 0
+                }
+              },
+              {
+                "phase": 0,
+                "am": {
+                  "base": 0,
+                  "amplitude": 80,
+                  "frequency": 10
+                },
+                "fm": {
+                  "base": 0,
+                  "amplitude": 5,
+                  "frequency": 1
+                }
+              }
+            ]
+          },
+          {
+            "speed": 0.05,
+            "axes": [
+              {
+                "phase": 0,
+                "am": {
+                  "base": 12.5,
+                  "amplitude": 12.5,
+                  "frequency": 10
+                },
+                "fm": {
+                  "base": 25,
+                  "amplitude": 0,
+                  "frequency": 0
+                }
+              },
+              {
+                "phase": 3.6,
+                "am": {
+                  "base": 12.5,
+                  "amplitude": 12.5,
+                  "frequency": 10
+                },
+                "fm": {
+                  "base": 25,
+                  "amplitude": 0,
+                  "frequency": 0
+                }
+              },
+              {
+                "phase": 0,
+                "am": {
+                  "base": 0,
+                  "amplitude": 0,
+                  "frequency": 0
+                },
+                "fm": {
+                  "base": 0,
+                  "amplitude": 0,
+                  "frequency": 0
+                }
+              }
+            ]
+          },
+          {
+            "speed": 0.05,
+            "axes": [
+              {
+                "phase": 0,
+                "am": {
+                  "base": 3.125,
+                  "amplitude": 3.125,
+                  "frequency": 15
+                },
+                "fm": {
+                  "base": 625,
+                  "amplitude": 0,
+                  "frequency": 0
+                }
+              },
+              {
+                "phase": 0.144,
+                "am": {
+                  "base": 3.125,
+                  "amplitude": 3.125,
+                  "frequency": 15
+                },
+                "fm": {
+                  "base": 625,
+                  "amplitude": 0,
+                  "frequency": 0
+                }
+              },
+              {
+                "phase": 0,
+                "am": {
+                  "base": 0,
+                  "amplitude": 0,
+                  "frequency": 0
+                },
+                "fm": {
+                  "base": 0,
+                  "amplitude": 0,
+                  "frequency": 0
+                }
+              }
+            ]
+          }
+        ],
+        "colorBase": [
+          128,
+          128,
+          128
+        ],
+        "colorAmp": [
+          128,
+          128,
+          128
+        ],
+        "colorFreq": [
+          0.1,
+          0.1,
+          0.1
+        ],
+        "colorShift": [
+          0.1,
+          0.2,
+          0.3
+        ]
+      },
+      "renderer": {
+        "mode": "star",
+        "glow": 2,
+        "decayFactor": 0.617283950617284,
+        "blurRadius": 4,
+        "depthSize": 0,
+        "streaks": 0
+      },
+      "postProcessors": {
+        "transMap": {
+          "enabled": false,
+          "style": 0,
+          "beforeParticles": false,
+          "sinMagicParams": [
+            [
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              1,
+              0,
+              0,
+              0
+            ],
+            [
+              8,
+              0,
+              0,
+              0
+            ]
+          ],
+          "sinMagicParams2": [
+            [
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0
+            ]
+          ],
+          "zoomCenter": {
+            "x": 50,
+            "y": 50
+          }
+        },
+        "bloom": {
+          "enabled": false,
+          "threshold": 0.8,
+          "intensity": 0.3,
+          "radius": 5
+        },
+        "toneMap": {
+          "curve": "none",
+          "exposure": 1,
+          "lift": [
+            0,
+            0,
+            0
+          ],
+          "gamma": [
+            1,
+            1,
+            1
+          ],
+          "gain": [
+            1,
+            1,
+            1
+          ]
+        }
+      },
+      "overlay": {
+        "filmLook": "Customize",
+        "customFilmLookParams": {
+          "glow": 5.4,
+          "depthSize": 0.3,
+          "depthBrightness": 0,
+          "depthDof": 0,
+          "depthColorShift": 0,
+          "lightingMode": 2,
+          "lightDir": [
+            0,
+            0,
+            1
+          ],
+          "rimPower": 2.5,
+          "bloomEnabled": true,
+          "bloomThreshold": 0.3,
+          "bloomIntensity": 0.55,
+          "toneMapEnabled": true,
+          "toneMapCurve": "aces",
+          "exposure": 0.66,
+          "lift": [
+            0,
+            0,
+            0
+          ],
+          "gamma": [
+            1,
+            1,
+            1
+          ],
+          "gain": [
+            1.1,
+            1.1,
+            1.1
+          ],
+          "saturation": 1.4,
+          "vignette": 0.2,
+          "palette": "Neon",
+          "paletteMapping": "phase"
+        },
+        "sliderBaseFilmLook": "Neon",
+        "paletteMapping": "crowding",
+        "palette": "Ocean"
+      }
+    },
+  },
+  // Hopf Torus Flow Angle — 58.E — angular colour (probe p107f F). Generated from `Hopf Torus Flow` + the block (archive make-demos.mts); the owner finetunes it.
+  {
+    atEnd: true,
+    after: "Hopf Torus Flow",
+    name: "Hopf Torus Flow Angle",
+    preset: {
+      "metadata": {
+        "name": "Hopf Torus Flow Angle",
+        "version": 2,
+        "designResolution": {
+          "width": 75,
+          "height": 100
+        },
+        "createdWith": "refined-presets generator",
+        "tags": [
+          "refined",
+          "geo",
+          "demo",
+          "4-d figure"
+        ]
+      },
+      "generators": {
+        "type": "fourd",
+        "particleCount": 16800,
+        "waveSpeed": 0.05,
+        "rotation": [
+          0,
+          6.42,
+          0
+        ],
+        "angle": [
+          0,
+          1,
+          0
+        ],
+        "waves": [
+          {
+            "speed": 0.05,
+            "axes": [
+              {
+                "phase": 90,
+                "am": {
+                  "base": 10.986328,
+                  "amplitude": 0,
+                  "frequency": 0
+                },
+                "fm": {
+                  "base": 1,
+                  "amplitude": 0,
+                  "frequency": 0
+                }
+              },
+              {
+                "phase": 0,
+                "am": {
+                  "base": 20.182291,
+                  "amplitude": 0,
+                  "frequency": 0
+                },
+                "fm": {
+                  "base": 1,
+                  "amplitude": 0,
+                  "frequency": 0
+                }
+              },
+              {
+                "phase": 0,
+                "am": {
+                  "base": 9.375,
+                  "amplitude": 0,
+                  "frequency": 0
+                },
+                "fm": {
+                  "base": 98,
+                  "amplitude": 0,
+                  "frequency": 0
+                }
+              }
+            ]
+          },
+          {
+            "speed": 0.05,
+            "axes": [
+              {
+                "phase": 0,
+                "am": {
+                  "base": 0,
+                  "amplitude": 0,
+                  "frequency": 0
+                },
+                "fm": {
+                  "base": 0,
+                  "amplitude": 0,
+                  "frequency": 0
+                }
+              },
+              {
+                "phase": 0,
+                "am": {
+                  "base": 0,
+                  "amplitude": 0,
+                  "frequency": 0
+                },
+                "fm": {
+                  "base": 0,
+                  "amplitude": 0,
+                  "frequency": 0
+                }
+              },
+              {
+                "phase": 0,
+                "am": {
+                  "base": 0,
+                  "amplitude": 0,
+                  "frequency": 0
+                },
+                "fm": {
+                  "base": 0,
+                  "amplitude": 0,
+                  "frequency": 0
+                }
+              }
+            ]
+          },
+          {
+            "speed": 0.05,
+            "axes": [
+              {
+                "phase": 0,
+                "am": {
+                  "base": 0,
+                  "amplitude": 0,
+                  "frequency": 0
+                },
+                "fm": {
+                  "base": 0,
+                  "amplitude": 0,
+                  "frequency": 0
+                }
+              },
+              {
+                "phase": 0,
+                "am": {
+                  "base": 0,
+                  "amplitude": 0,
+                  "frequency": 0
+                },
+                "fm": {
+                  "base": 0,
+                  "amplitude": 0,
+                  "frequency": 0
+                }
+              },
+              {
+                "phase": 0,
+                "am": {
+                  "base": 0,
+                  "amplitude": 0,
+                  "frequency": 0
+                },
+                "fm": {
+                  "base": 0,
+                  "amplitude": 0,
+                  "frequency": 0
+                }
+              }
+            ]
+          }
+        ],
+        "colorBase": [
+          128,
+          128,
+          128
+        ],
+        "colorAmp": [
+          128,
+          128,
+          128
+        ],
+        "colorFreq": [
+          1,
+          1,
+          1
+        ],
+        "colorShift": [
+          0.197,
+          0.429,
+          0.3
+        ],
+        "fourd": {
+          "projection": "stereographic",
+          "hopf": {
+            "pattern": "torus",
+            "fibres": 24,
+            "latitude": 0.8,
+            "spread": 0.4,
+            "tori": 3,
+            "turns": 1
+          },
+          "motion": "flow",
+          "flowTime": 20,
+          "breatheDepth": 0.4,
+          "breatheTime": 30,
+          "turnTime": 60,
+          "turnPlane": "xw",
+          "route": "unfoldingTori",
+          "routeTime": 90
+        }
+      },
+      "renderer": {
+        "mode": "star",
+        "glow": 2,
+        "decayFactor": 0.99,
+        "blurRadius": 0,
+        "depthSize": 0,
+        "streaks": 0
+      },
+      "postProcessors": {
+        "transMap": {
+          "enabled": false,
+          "style": 0,
+          "beforeParticles": false,
+          "sinMagicParams": [
+            [
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              1,
+              0,
+              0,
+              0
+            ],
+            [
+              8,
+              0,
+              0,
+              0
+            ]
+          ],
+          "sinMagicParams2": [
+            [
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0
+            ]
+          ],
+          "zoomCenter": {
+            "x": 50,
+            "y": 50
+          }
+        },
+        "bloom": {
+          "enabled": false,
+          "threshold": 0.8,
+          "intensity": 0.3,
+          "radius": 5
+        },
+        "toneMap": {
+          "curve": "none",
+          "exposure": 1,
+          "lift": [
+            0,
+            0,
+            0
+          ],
+          "gamma": [
+            1,
+            1,
+            1
+          ],
+          "gain": [
+            1,
+            1,
+            1
+          ]
+        }
+      },
+      "overlay": {
+        "ribbonMode": "off",
+        "splatShear": "tangent",
+        "ribbonWidth": 2.5,
+        "linesEnabled": false,
+        "lineWidth": 0.5,
+        "filmLook": "Customize",
+        "palette": "Prismatic",
+        "paletteMapping": "angular",
+        "attractorIndex": -1,
+        "attractorBlend": 0.6,
+        "renderMode": "star",
+        "transMapEnabled": true,
+        "transMapStyle": 12,
+        "transMapChain": [
+          {
+            "style": 12,
+            "enabled": true,
+            "weight": 0.41,
+            "conformal": {
+              "map": "power",
+              "power": 3,
+              "mobius": {
+                "aRe": 1,
+                "aIm": 0,
+                "bRe": 0,
+                "bIm": 0,
+                "cRe": 0.4,
+                "cIm": 0
+              },
+              "centre": {
+                "x": 0.5,
+                "y": 0.5
+              }
+            }
+          }
+        ],
+        "transMapWarpMix": 0.01,
+        "curlNoise": {
+          "enabled": false,
+          "turbulence": 0,
+          "scale": 1,
+          "evolutionSpeed": 0.5
+        },
+        "speedFactor": 2,
+        "figureScale": 1.336025049064065,
+        "physarum": {
+          "blend": 0,
+          "sensorAngle": 30,
+          "sensorDistance": 20,
+          "turnSpeed": 45,
+          "decayRate": 0.2,
+          "depositAmount": 0.05,
+          "showTrail": true,
+          "trailOpacity": 0.8
+        },
+        "fluidAdvection": {
+          "blend": 0,
+          "returnForce": 0.5
+        },
+        "customFilmLookParams": {
+          "glow": 5.4,
+          "depthSize": 0.3,
+          "depthBrightness": 0,
+          "depthDof": 0,
+          "depthColorShift": 0,
+          "lightingMode": 2,
+          "lightDir": [
+            0,
+            0,
+            1
+          ],
+          "rimPower": 2.5,
+          "bloomEnabled": true,
+          "bloomThreshold": 0.1,
+          "bloomIntensity": 0.55,
+          "toneMapEnabled": true,
+          "toneMapCurve": "aces",
+          "exposure": 1.13,
+          "lift": [
+            0,
+            0,
+            0
+          ],
+          "gamma": [
+            1,
+            1,
+            1
+          ],
+          "gain": [
+            1.1,
+            1.1,
+            1.1
+          ],
+          "saturation": 1.4,
+          "vignette": 0.2,
+          "palette": "Neon",
+          "paletteMapping": "phase"
+        },
+        "angleColour": {
+          "folds": 6,
+          "turn": 12
+        }
+      }
+    },
+  },
+  // Rose Mandala — 58.F — a mandala behind a thin curve (probe p107f C). Generated from `Rose` + the block (archive make-demos.mts); the owner finetunes it.
+  {
+    atEnd: true,
+    after: "Rose",
+    name: "Rose Mandala",
+    preset: {
+      "metadata": {
+        "name": "Rose Mandala",
+        "version": 2,
+        "designResolution": {
+          "width": 75,
+          "height": 100
+        },
+        "tags": [
+          "demo"
+        ]
+      },
+      "generators": {
+        "type": "lissajous",
+        "particleCount": 20000,
+        "waveSpeed": 0.05,
+        "rotation": [
+          0,
+          0,
+          14.41
+        ],
+        "angle": [
+          0,
+          0,
+          0
+        ],
+        "waves": [
+          {
+            "speed": 0.05,
+            "axes": [
+              {
+                "phase": 90,
+                "am": {
+                  "base": 18.75,
+                  "amplitude": 0,
+                  "frequency": 0
+                },
+                "fm": {
+                  "base": 1,
+                  "amplitude": 0,
+                  "frequency": 0
+                }
+              },
+              {
+                "phase": 0,
+                "am": {
+                  "base": 25,
+                  "amplitude": 0,
+                  "frequency": 0
+                },
+                "fm": {
+                  "base": 1,
+                  "amplitude": 0,
+                  "frequency": 0
+                }
+              },
+              {
+                "phase": 0,
+                "am": {
+                  "base": 0,
+                  "amplitude": 175,
+                  "frequency": 1
+                },
+                "fm": {
+                  "base": 8,
+                  "amplitude": 2,
+                  "frequency": 0.01
+                }
+              }
+            ]
+          },
+          {
+            "speed": 0.05,
+            "axes": [
+              {
+                "phase": 30,
+                "am": {
+                  "base": 18.75,
+                  "amplitude": 0,
+                  "frequency": 0
+                },
+                "fm": {
+                  "base": 3,
+                  "amplitude": 0,
+                  "frequency": 0
+                }
+              },
+              {
+                "phase": 0,
+                "am": {
+                  "base": 25,
+                  "amplitude": 0,
+                  "frequency": 0
+                },
+                "fm": {
+                  "base": 3,
+                  "amplitude": 0,
+                  "frequency": 0
+                }
+              },
+              {
+                "phase": 0,
+                "am": {
+                  "base": 0,
+                  "amplitude": 0,
+                  "frequency": 0
+                },
+                "fm": {
+                  "base": 0,
+                  "amplitude": 0,
+                  "frequency": 0
+                }
+              }
+            ]
+          },
+          {
+            "speed": 0.05,
+            "axes": [
+              {
+                "phase": 10,
+                "am": {
+                  "base": 9.375,
+                  "amplitude": 0,
+                  "frequency": 0
+                },
+                "fm": {
+                  "base": 9,
+                  "amplitude": 0,
+                  "frequency": 0
+                }
+              },
+              {
+                "phase": 0,
+                "am": {
+                  "base": 12.5,
+                  "amplitude": 0,
+                  "frequency": 0
+                },
+                "fm": {
+                  "base": 9,
+                  "amplitude": 0,
+                  "frequency": 0
+                }
+              },
+              {
+                "phase": 0,
+                "am": {
+                  "base": 0,
+                  "amplitude": 0,
+                  "frequency": 0
+                },
+                "fm": {
+                  "base": 0,
+                  "amplitude": 0,
+                  "frequency": 0
+                }
+              }
+            ]
+          }
+        ],
+        "colorBase": [
+          128,
+          128,
+          128
+        ],
+        "colorAmp": [
+          128,
+          128,
+          128
+        ],
+        "colorFreq": [
+          0.02,
+          0.03,
+          0.05
+        ],
+        "colorShift": [
+          0.01,
+          0.02,
+          0.03
+        ]
+      },
+      "renderer": {
+        "mode": "star",
+        "glow": 2,
+        "decayFactor": 0.9876543209876544,
+        "blurRadius": 4,
+        "depthSize": 0,
+        "streaks": 0
+      },
+      "postProcessors": {
+        "transMap": {
+          "enabled": false,
+          "style": 0,
+          "beforeParticles": false,
+          "sinMagicParams": [
+            [
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0
+            ]
+          ],
+          "sinMagicParams2": [
+            [
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0
+            ]
+          ],
+          "zoomCenter": {
+            "x": 50,
+            "y": 50
+          }
+        },
+        "bloom": {
+          "enabled": false,
+          "threshold": 0.8,
+          "intensity": 0.3,
+          "radius": 5
+        },
+        "toneMap": {
+          "curve": "none",
+          "exposure": 1,
+          "lift": [
+            0,
+            0,
+            0
+          ],
+          "gamma": [
+            1,
+            1,
+            1
+          ],
+          "gain": [
+            1,
+            1,
+            1
+          ]
+        }
+      },
+      "overlay": {
+        "ribbonMode": "off",
+        "splatShear": "tangent",
+        "ribbonWidth": 3,
+        "linesEnabled": false,
+        "lineWidth": 2,
+        "filmLook": "Legacy Graded",
+        "palette": "Cycle: Neutral",
+        "paletteMapping": "index",
+        "attractorIndex": -1,
+        "attractorBlend": 0.6,
+        "renderMode": "star",
+        "transMapEnabled": false,
+        "transMapStyle": 0,
+        "curlNoise": {
+          "enabled": false,
+          "turbulence": 0,
+          "scale": 1,
+          "evolutionSpeed": 0.5
+        },
+        "speedFactor": 2.02,
+        "mandala": {
+          "strength": 0.25,
+          "folds": 7,
+          "scale": 0.12,
+          "drift": 0.05,
+          "palette": "Cool",
+          "colourBy": "radius",
+          "colourDrift": 9.02
+        },
+        "figureScale": 1,
+        "physarum": {
+          "blend": 0,
+          "sensorAngle": 30,
+          "sensorDistance": 20,
+          "turnSpeed": 45,
+          "decayRate": 0.2,
+          "depositAmount": 0.05,
+          "showTrail": true,
+          "trailOpacity": 0.8
+        },
+        "fluidAdvection": {
+          "blend": 0,
+          "returnForce": 0.5
+        }
+      }
+    },
+  },
+  // Dual Spiral Wind Paper & Ink — 58.H — sepia ink with the exposure (probe p107g). Generated from `Dual Spiral Wind` + the block (archive make-demos.mts); the owner finetunes it.
+  {
+    atEnd: true,
+    after: "Dual Spiral Wind",
+    name: "Dual Spiral Wind Paper & Ink",
+    preset: {
+      "metadata": {
+        "name": "Dual Spiral Wind Paper & Ink",
+        "version": 2,
+        "designResolution": {
+          "width": 75,
+          "height": 75
+        },
+        "tags": [
+          "demo"
+        ]
+      },
+      "generators": {
+        "type": "lissajous",
+        "particleCount": 20000,
+        "waveSpeed": 0.05,
+        "rotation": [
+          0,
+          0,
+          2.13
+        ],
+        "angle": [
+          0,
+          0,
+          0
+        ],
+        "waves": [
+          {
+            "speed": 0.05,
+            "axes": [
+              {
+                "phase": 30,
+                "am": {
+                  "base": 15,
+                  "amplitude": 0,
+                  "frequency": 0
+                },
+                "fm": {
+                  "base": 1,
+                  "amplitude": 0,
+                  "frequency": 0
+                }
+              },
+              {
+                "phase": 0,
+                "am": {
+                  "base": 22.5,
+                  "amplitude": 0,
+                  "frequency": 0
+                },
+                "fm": {
+                  "base": 1,
+                  "amplitude": 0,
+                  "frequency": 0
+                }
+              },
+              {
+                "phase": 0,
+                "am": {
+                  "base": 96,
+                  "amplitude": 48,
+                  "frequency": 12
+                },
+                "fm": {
+                  "base": 2,
+                  "amplitude": 0,
+                  "frequency": 0
+                }
+              }
+            ]
+          },
+          {
+            "speed": 0.05,
+            "axes": [
+              {
+                "phase": 7.5,
+                "am": {
+                  "base": 0,
+                  "amplitude": 3,
+                  "frequency": 10
+                },
+                "fm": {
+                  "base": 32,
+                  "amplitude": 6,
+                  "frequency": 2
+                }
+              },
+              {
+                "phase": 0,
+                "am": {
+                  "base": 0,
+                  "amplitude": 3,
+                  "frequency": 10
+                },
+                "fm": {
+                  "base": 32,
+                  "amplitude": 6,
+                  "frequency": 3
+                }
+              },
+              {
+                "phase": 0,
+                "am": {
+                  "base": 0,
+                  "amplitude": 3,
+                  "frequency": 10
+                },
+                "fm": {
+                  "base": 32,
+                  "amplitude": 6,
+                  "frequency": 4
+                }
+              }
+            ]
+          },
+          {
+            "speed": 0.05,
+            "axes": [
+              {
+                "phase": 0,
+                "am": {
+                  "base": 0,
+                  "amplitude": 1.5,
+                  "frequency": 10
+                },
+                "fm": {
+                  "base": 100,
+                  "amplitude": 1,
+                  "frequency": 1
+                }
+              },
+              {
+                "phase": 0,
+                "am": {
+                  "base": 0,
+                  "amplitude": 1.5,
+                  "frequency": 10
+                },
+                "fm": {
+                  "base": 100,
+                  "amplitude": 2,
+                  "frequency": 1
+                }
+              },
+              {
+                "phase": 0,
+                "am": {
+                  "base": 0,
+                  "amplitude": 1.5,
+                  "frequency": 10
+                },
+                "fm": {
+                  "base": 100,
+                  "amplitude": 3,
+                  "frequency": 1
+                }
+              }
+            ]
+          }
+        ],
+        "colorBase": [
+          128,
+          128,
+          128
+        ],
+        "colorAmp": [
+          128,
+          128,
+          128
+        ],
+        "colorFreq": [
+          0.05,
+          0.05,
+          0.05
+        ],
+        "colorShift": [
+          0.1,
+          0.2,
+          0.3
+        ]
+      },
+      "renderer": {
+        "mode": "star",
+        "glow": 2,
+        "decayFactor": 0.8641975308641976,
+        "blurRadius": 4,
+        "depthSize": 0,
+        "streaks": 0
+      },
+      "postProcessors": {
+        "transMap": {
+          "enabled": true,
+          "style": 0,
+          "beforeParticles": false,
+          "sinMagicParams": [
+            [
+              2,
+              0,
+              0,
+              0
+            ],
+            [
+              1,
+              0,
+              0,
+              0
+            ],
+            [
+              2,
+              0,
+              0,
+              0
+            ],
+            [
+              1,
+              0,
+              0,
+              0
+            ]
+          ],
+          "sinMagicParams2": [
+            [
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0
+            ]
+          ],
+          "zoomCenter": {
+            "x": 50,
+            "y": 50
+          }
+        },
+        "bloom": {
+          "enabled": false,
+          "threshold": 0.8,
+          "intensity": 0.3,
+          "radius": 5
+        },
+        "toneMap": {
+          "curve": "none",
+          "exposure": 1,
+          "lift": [
+            0,
+            0,
+            0
+          ],
+          "gamma": [
+            1,
+            1,
+            1
+          ],
+          "gain": [
+            1,
+            1,
+            1
+          ]
+        }
+      },
+      "overlay": {
+        "ribbonMode": "off",
+        "splatShear": "tangent",
+        "ribbonWidth": 3,
+        "linesEnabled": false,
+        "lineWidth": 2,
+        "filmLook": "Customize",
+        "attractorIndex": -1,
+        "attractorBlend": 0.6,
+        "renderMode": "blend",
+        "transMapEnabled": true,
+        "transMapStyle": 0,
+        "curlNoise": {
+          "enabled": false,
+          "turbulence": 0.03,
+          "scale": 0.4,
+          "evolutionSpeed": 0.5
+        },
+        "speedFactor": 1,
+        "exposure": {
+          "enabled": true,
+          "halfLife": 4
+        },
+        "paperInk": {
+          "paper": "warm",
+          "ink": "palette",
+          "density": 3
+        },
+        "imageRotation": -1.25,
+        "figureScale": 1,
+        "physarum": {
+          "blend": 0,
+          "sensorAngle": 30,
+          "sensorDistance": 20,
+          "turnSpeed": 45,
+          "decayRate": 0.2,
+          "depositAmount": 0.05,
+          "showTrail": true,
+          "trailOpacity": 0.8
+        },
+        "fluidAdvection": {
+          "blend": 0,
+          "returnForce": 0.5
+        },
+        "customFilmLookParams": {
+          "glow": 3,
+          "depthSize": 0,
+          "depthBrightness": 0,
+          "depthDof": 0,
+          "depthColorShift": 0,
+          "lightingMode": 0,
+          "lightDir": [
+            0.5,
+            -0.7,
+            0.3
+          ],
+          "rimPower": 3,
+          "bloomEnabled": false,
+          "bloomThreshold": 0.75,
+          "bloomIntensity": 0.15,
+          "toneMapEnabled": true,
+          "toneMapCurve": "aces",
+          "exposure": 2.4,
+          "lift": [
+            0,
+            0,
+            0
+          ],
+          "gamma": [
+            1,
+            1,
+            1
+          ],
+          "gain": [
+            1,
+            1,
+            1
+          ],
+          "saturation": 1.05,
+          "vignette": 0,
+          "palette": "Neon",
+          "paletteMapping": "depth"
+        }
+      }
+    },
+  },
+  // Field Lines Precessing Dipole — 58.I — one magnetic pole, its axis turning (probe p107d). Generated from `Cylinder` + the block (archive make-demos.mts); the owner finetunes it.
+  {
+    atEnd: true,
+    after: "Cylinder",
+    name: "Field Lines Precessing Dipole",
+    preset: {
+      "metadata": {
+        "name": "Field Lines Precessing Dipole",
+        "version": 2,
+        "designResolution": {
+          "width": 75,
+          "height": 100
+        },
+        "createdWith": "refined-presets generator",
+        "tags": [
+          "refined",
+          "geo",
+          "demo"
+        ]
+      },
+      "generators": {
+        "type": "fieldlines",
+        "particleCount": 10000,
+        "waveSpeed": 0.05,
+        "rotation": [
+          0,
+          3,
+          0
+        ],
+        "angle": [
+          0,
+          1,
+          0
+        ],
+        "waves": [
+          {
+            "speed": 0.05,
+            "axes": [
+              {
+                "phase": 90,
+                "am": {
+                  "base": 10.986328,
+                  "amplitude": 0,
+                  "frequency": 0
+                },
+                "fm": {
+                  "base": 1,
+                  "amplitude": 0,
+                  "frequency": 0
+                }
+              },
+              {
+                "phase": 0,
+                "am": {
+                  "base": 20.182291,
+                  "amplitude": 0,
+                  "frequency": 0
+                },
+                "fm": {
+                  "base": 1,
+                  "amplitude": 0,
+                  "frequency": 0
+                }
+              },
+              {
+                "phase": 0,
+                "am": {
+                  "base": 9.375,
+                  "amplitude": 0,
+                  "frequency": 0
+                },
+                "fm": {
+                  "base": 98,
+                  "amplitude": 0,
+                  "frequency": 0
+                }
+              }
+            ]
+          },
+          {
+            "speed": 0.05,
+            "axes": [
+              {
+                "phase": 0,
+                "am": {
+                  "base": 0,
+                  "amplitude": 0,
+                  "frequency": 0
+                },
+                "fm": {
+                  "base": 0,
+                  "amplitude": 0,
+                  "frequency": 0
+                }
+              },
+              {
+                "phase": 0,
+                "am": {
+                  "base": 0,
+                  "amplitude": 0,
+                  "frequency": 0
+                },
+                "fm": {
+                  "base": 0,
+                  "amplitude": 0,
+                  "frequency": 0
+                }
+              },
+              {
+                "phase": 0,
+                "am": {
+                  "base": 0,
+                  "amplitude": 0,
+                  "frequency": 0
+                },
+                "fm": {
+                  "base": 0,
+                  "amplitude": 0,
+                  "frequency": 0
+                }
+              }
+            ]
+          },
+          {
+            "speed": 0.05,
+            "axes": [
+              {
+                "phase": 0,
+                "am": {
+                  "base": 0,
+                  "amplitude": 0,
+                  "frequency": 0
+                },
+                "fm": {
+                  "base": 0,
+                  "amplitude": 0,
+                  "frequency": 0
+                }
+              },
+              {
+                "phase": 0,
+                "am": {
+                  "base": 0,
+                  "amplitude": 0,
+                  "frequency": 0
+                },
+                "fm": {
+                  "base": 0,
+                  "amplitude": 0,
+                  "frequency": 0
+                }
+              },
+              {
+                "phase": 0,
+                "am": {
+                  "base": 0,
+                  "amplitude": 0,
+                  "frequency": 0
+                },
+                "fm": {
+                  "base": 0,
+                  "amplitude": 0,
+                  "frequency": 0
+                }
+              }
+            ]
+          }
+        ],
+        "colorBase": [
+          128,
+          128,
+          128
+        ],
+        "colorAmp": [
+          128,
+          128,
+          128
+        ],
+        "colorFreq": [
+          1,
+          1,
+          1
+        ],
+        "colorShift": [
+          0.1,
+          0.2,
+          0.3
+        ],
+        "fieldLines": {
+          "kind": "dipoles",
+          "count": 1,
+          "lines": 32,
+          "length": 3,
+          "flow": 0.08,
+          "motion": "precess",
+          "motionRate": 0.05296875,
+          "formula": "vortexPair"
+        }
+      },
+      "renderer": {
+        "mode": "star",
+        "glow": 2,
+        "decayFactor": 0.372,
+        "blurRadius": 0,
+        "depthSize": 0,
+        "streaks": 0
+      },
+      "postProcessors": {
+        "transMap": {
+          "enabled": false,
+          "style": 0,
+          "beforeParticles": false,
+          "sinMagicParams": [
+            [
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              1,
+              0,
+              0,
+              0
+            ],
+            [
+              8,
+              0,
+              0,
+              0
+            ]
+          ],
+          "sinMagicParams2": [
+            [
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0
+            ]
+          ],
+          "zoomCenter": {
+            "x": 50,
+            "y": 50
+          }
+        },
+        "bloom": {
+          "enabled": false,
+          "threshold": 0.8,
+          "intensity": 0.3,
+          "radius": 5
+        },
+        "toneMap": {
+          "curve": "none",
+          "exposure": 1,
+          "lift": [
+            0,
+            0,
+            0
+          ],
+          "gamma": [
+            1,
+            1,
+            1
+          ],
+          "gain": [
+            1,
+            1,
+            1
+          ]
+        }
+      },
+      "overlay": {
+        "ribbonMode": "off",
+        "splatShear": "tangent",
+        "ribbonWidth": 3,
+        "linesEnabled": false,
+        "lineWidth": 2,
+        "filmLook": "Customize",
+        "palette": "Neon",
+        "paletteMapping": "fieldLine",
+        "attractorIndex": -1,
+        "attractorBlend": 0.6,
+        "renderMode": "star",
+        "transMapEnabled": false,
+        "transMapStyle": 0,
+        "curlNoise": {
+          "enabled": false,
+          "turbulence": 0,
+          "scale": 1,
+          "evolutionSpeed": 0.5
+        },
+        "speedFactor": 1,
+        "particleLight": {
+          "mode": "ripple",
+          "contrast": 0.8,
+          "speed": 0.625,
+          "scale": 70
+        },
+        "figureScale": 1.2130435711726306,
+        "physarum": {
+          "blend": 0,
+          "sensorAngle": 30,
+          "sensorDistance": 20,
+          "turnSpeed": 45,
+          "decayRate": 0.2,
+          "depositAmount": 0.05,
+          "showTrail": true,
+          "trailOpacity": 0.8
+        },
+        "fluidAdvection": {
+          "blend": 0,
+          "returnForce": 0.5
+        },
+        "customFilmLookParams": {
+          "glow": 5.4,
+          "depthSize": 0.5,
+          "depthBrightness": 0.3,
+          "depthDof": 0.25,
+          "depthColorShift": 0,
+          "lightingMode": 2,
+          "lightDir": [
+            0,
+            0,
+            1
+          ],
+          "rimPower": 2.5,
+          "bloomEnabled": true,
+          "bloomThreshold": 0.15,
+          "bloomIntensity": 0.6,
+          "toneMapEnabled": true,
+          "toneMapCurve": "aces",
+          "exposure": 1.13,
+          "lift": [
+            0,
+            0,
+            0
+          ],
+          "gamma": [
+            1,
+            1,
+            1
+          ],
+          "gain": [
+            1.1,
+            1.1,
+            1.1
+          ],
+          "saturation": 1.4,
+          "vignette": 0.2,
+          "palette": "Neon",
+          "paletteMapping": "phase"
+        }
+      }
+    },
+  },
+  // Field Lines Orbiting Poles — 58.I — two poles orbiting each other. Generated from `Cylinder` + the block (archive make-demos.mts); the owner finetunes it.
+  {
+    atEnd: true,
+    after: "Cylinder",
+    name: "Field Lines Orbiting Poles",
+    preset: {
+      "metadata": {
+        "name": "Field Lines Orbiting Poles",
+        "version": 2,
+        "designResolution": {
+          "width": 75,
+          "height": 100
+        },
+        "createdWith": "refined-presets generator",
+        "tags": [
+          "refined",
+          "geo",
+          "demo"
+        ]
+      },
+      "generators": {
+        "type": "fieldlines",
+        "particleCount": 10000,
+        "waveSpeed": 0.05,
+        "rotation": [
+          0,
+          3,
+          0
+        ],
+        "angle": [
+          0,
+          1,
+          0
+        ],
+        "waves": [
+          {
+            "speed": 0.05,
+            "axes": [
+              {
+                "phase": 90,
+                "am": {
+                  "base": 10.986328,
+                  "amplitude": 0,
+                  "frequency": 0
+                },
+                "fm": {
+                  "base": 1,
+                  "amplitude": 0,
+                  "frequency": 0
+                }
+              },
+              {
+                "phase": 0,
+                "am": {
+                  "base": 20.182291,
+                  "amplitude": 0,
+                  "frequency": 0
+                },
+                "fm": {
+                  "base": 1,
+                  "amplitude": 0,
+                  "frequency": 0
+                }
+              },
+              {
+                "phase": 0,
+                "am": {
+                  "base": 9.375,
+                  "amplitude": 0,
+                  "frequency": 0
+                },
+                "fm": {
+                  "base": 98,
+                  "amplitude": 0,
+                  "frequency": 0
+                }
+              }
+            ]
+          },
+          {
+            "speed": 0.05,
+            "axes": [
+              {
+                "phase": 0,
+                "am": {
+                  "base": 0,
+                  "amplitude": 0,
+                  "frequency": 0
+                },
+                "fm": {
+                  "base": 0,
+                  "amplitude": 0,
+                  "frequency": 0
+                }
+              },
+              {
+                "phase": 0,
+                "am": {
+                  "base": 0,
+                  "amplitude": 0,
+                  "frequency": 0
+                },
+                "fm": {
+                  "base": 0,
+                  "amplitude": 0,
+                  "frequency": 0
+                }
+              },
+              {
+                "phase": 0,
+                "am": {
+                  "base": 0,
+                  "amplitude": 0,
+                  "frequency": 0
+                },
+                "fm": {
+                  "base": 0,
+                  "amplitude": 0,
+                  "frequency": 0
+                }
+              }
+            ]
+          },
+          {
+            "speed": 0.05,
+            "axes": [
+              {
+                "phase": 0,
+                "am": {
+                  "base": 0,
+                  "amplitude": 0,
+                  "frequency": 0
+                },
+                "fm": {
+                  "base": 0,
+                  "amplitude": 0,
+                  "frequency": 0
+                }
+              },
+              {
+                "phase": 0,
+                "am": {
+                  "base": 0,
+                  "amplitude": 0,
+                  "frequency": 0
+                },
+                "fm": {
+                  "base": 0,
+                  "amplitude": 0,
+                  "frequency": 0
+                }
+              },
+              {
+                "phase": 0,
+                "am": {
+                  "base": 0,
+                  "amplitude": 0,
+                  "frequency": 0
+                },
+                "fm": {
+                  "base": 0,
+                  "amplitude": 0,
+                  "frequency": 0
+                }
+              }
+            ]
+          }
+        ],
+        "colorBase": [
+          128,
+          128,
+          128
+        ],
+        "colorAmp": [
+          128,
+          128,
+          128
+        ],
+        "colorFreq": [
+          1,
+          1,
+          1
+        ],
+        "colorShift": [
+          0.1,
+          0.2,
+          0.3
+        ],
+        "fieldLines": {
+          "kind": "dipoles",
+          "count": 2,
+          "lines": 24,
+          "length": 3,
+          "flow": 0.08,
+          "motion": "orbit",
+          "motionRate": 0.03,
+          "formula": "vortexPair"
+        }
+      },
+      "renderer": {
+        "mode": "star",
+        "glow": 2,
+        "decayFactor": 0,
+        "blurRadius": 0,
+        "depthSize": 0,
+        "streaks": 0
+      },
+      "postProcessors": {
+        "transMap": {
+          "enabled": false,
+          "style": 0,
+          "beforeParticles": false,
+          "sinMagicParams": [
+            [
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              1,
+              0,
+              0,
+              0
+            ],
+            [
+              8,
+              0,
+              0,
+              0
+            ]
+          ],
+          "sinMagicParams2": [
+            [
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0
+            ]
+          ],
+          "zoomCenter": {
+            "x": 50,
+            "y": 50
+          }
+        },
+        "bloom": {
+          "enabled": false,
+          "threshold": 0.8,
+          "intensity": 0.3,
+          "radius": 5
+        },
+        "toneMap": {
+          "curve": "none",
+          "exposure": 1,
+          "lift": [
+            0,
+            0,
+            0
+          ],
+          "gamma": [
+            1,
+            1,
+            1
+          ],
+          "gain": [
+            1,
+            1,
+            1
+          ]
+        }
+      },
+      "overlay": {
+        "ribbonMode": "off",
+        "splatShear": "tangent",
+        "ribbonWidth": 3,
+        "linesEnabled": false,
+        "lineWidth": 2,
+        "filmLook": "Customize",
+        "palette": "Sunset",
+        "paletteMapping": "fieldSource",
+        "attractorIndex": -1,
+        "attractorBlend": 0.6,
+        "renderMode": "blend",
+        "transMapEnabled": false,
+        "transMapStyle": 0,
+        "curlNoise": {
+          "enabled": false,
+          "turbulence": 0,
+          "scale": 1,
+          "evolutionSpeed": 0.5
+        },
+        "speedFactor": 1,
+        "particleLight": {
+          "mode": "scan",
+          "contrast": 0.8,
+          "speed": 0.5,
+          "scale": 60
+        },
+        "figureScale": 1.3146946654753933,
+        "particleSize": 1.46,
+        "growX": 0,
+        "growY": 0,
+        "growZ": 0,
+        "growDepthX": 0.76,
+        "growDepthY": 0.67,
+        "growDepthZ": 0,
+        "growRateX": 12.840582015918754,
+        "growRateY": 7.680612628868549,
+        "growRateZ": 0,
+        "physarum": {
+          "blend": 0,
+          "sensorAngle": 30,
+          "sensorDistance": 20,
+          "turnSpeed": 45,
+          "decayRate": 0.2,
+          "depositAmount": 0.05,
+          "showTrail": true,
+          "trailOpacity": 0.8
+        },
+        "fluidAdvection": {
+          "blend": 0,
+          "returnForce": 0.5
+        },
+        "customFilmLookParams": {
+          "glow": 2,
+          "depthSize": 0.85,
+          "depthBrightness": 0.4,
+          "depthDof": 0.3,
+          "depthColorShift": 0,
+          "lightingMode": 2,
+          "lightDir": [
+            0,
+            0,
+            1
+          ],
+          "rimPower": 2.5,
+          "bloomEnabled": true,
+          "bloomThreshold": 0.4,
+          "bloomIntensity": 0.4,
+          "toneMapEnabled": true,
+          "toneMapCurve": "aces",
+          "exposure": 2.3,
+          "lift": [
+            0,
+            0,
+            0
+          ],
+          "gamma": [
+            1,
+            1,
+            1
+          ],
+          "gain": [
+            1.1,
+            1.1,
+            1.1
+          ],
+          "saturation": 1.4,
+          "vignette": 0.2,
+          "palette": "Neon",
+          "paletteMapping": "phase"
+        }
+      }
+    },
+  },
+  // Field Lines Charges — 58.I — four charges, lines fanning from + to −. Generated from `Cylinder` + the block (archive make-demos.mts); the owner finetunes it.
+  {
+    atEnd: true,
+    after: "Cylinder",
+    name: "Field Lines Charges",
+    preset: {
+      "metadata": {
+        "name": "Field Lines Charges",
+        "version": 2,
+        "designResolution": {
+          "width": 75,
+          "height": 100
+        },
+        "createdWith": "refined-presets generator",
+        "tags": [
+          "refined",
+          "geo",
+          "demo"
+        ]
+      },
+      "generators": {
+        "type": "fieldlines",
+        "particleCount": 10000,
+        "waveSpeed": 0.05,
+        "rotation": [
+          0,
+          3,
+          0
+        ],
+        "angle": [
+          0,
+          1,
+          0
+        ],
+        "waves": [
+          {
+            "speed": 0.05,
+            "axes": [
+              {
+                "phase": 90,
+                "am": {
+                  "base": 10.986328,
+                  "amplitude": 0,
+                  "frequency": 0
+                },
+                "fm": {
+                  "base": 1,
+                  "amplitude": 0,
+                  "frequency": 0
+                }
+              },
+              {
+                "phase": 0,
+                "am": {
+                  "base": 20.182291,
+                  "amplitude": 0,
+                  "frequency": 0
+                },
+                "fm": {
+                  "base": 1,
+                  "amplitude": 0,
+                  "frequency": 0
+                }
+              },
+              {
+                "phase": 0,
+                "am": {
+                  "base": 9.375,
+                  "amplitude": 0,
+                  "frequency": 0
+                },
+                "fm": {
+                  "base": 98,
+                  "amplitude": 0,
+                  "frequency": 0
+                }
+              }
+            ]
+          },
+          {
+            "speed": 0.05,
+            "axes": [
+              {
+                "phase": 0,
+                "am": {
+                  "base": 0,
+                  "amplitude": 0,
+                  "frequency": 0
+                },
+                "fm": {
+                  "base": 0,
+                  "amplitude": 0,
+                  "frequency": 0
+                }
+              },
+              {
+                "phase": 0,
+                "am": {
+                  "base": 0,
+                  "amplitude": 0,
+                  "frequency": 0
+                },
+                "fm": {
+                  "base": 0,
+                  "amplitude": 0,
+                  "frequency": 0
+                }
+              },
+              {
+                "phase": 0,
+                "am": {
+                  "base": 0,
+                  "amplitude": 0,
+                  "frequency": 0
+                },
+                "fm": {
+                  "base": 0,
+                  "amplitude": 0,
+                  "frequency": 0
+                }
+              }
+            ]
+          },
+          {
+            "speed": 0.05,
+            "axes": [
+              {
+                "phase": 0,
+                "am": {
+                  "base": 0,
+                  "amplitude": 0,
+                  "frequency": 0
+                },
+                "fm": {
+                  "base": 0,
+                  "amplitude": 0,
+                  "frequency": 0
+                }
+              },
+              {
+                "phase": 0,
+                "am": {
+                  "base": 0,
+                  "amplitude": 0,
+                  "frequency": 0
+                },
+                "fm": {
+                  "base": 0,
+                  "amplitude": 0,
+                  "frequency": 0
+                }
+              },
+              {
+                "phase": 0,
+                "am": {
+                  "base": 0,
+                  "amplitude": 0,
+                  "frequency": 0
+                },
+                "fm": {
+                  "base": 0,
+                  "amplitude": 0,
+                  "frequency": 0
+                }
+              }
+            ]
+          }
+        ],
+        "colorBase": [
+          128,
+          128,
+          128
+        ],
+        "colorAmp": [
+          128,
+          128,
+          128
+        ],
+        "colorFreq": [
+          1,
+          1,
+          1
+        ],
+        "colorShift": [
+          0.1,
+          0.2,
+          0.3
+        ],
+        "fieldLines": {
+          "kind": "charges",
+          "count": 4,
+          "lines": 28,
+          "length": 3,
+          "flow": 0.06,
+          "motion": "orbit",
+          "motionRate": 0.03,
+          "formula": "vortexPair"
+        }
+      },
+      "renderer": {
+        "mode": "star",
+        "glow": 2,
+        "decayFactor": 0.94,
+        "blurRadius": 0,
+        "depthSize": 0,
+        "streaks": 0
+      },
+      "postProcessors": {
+        "transMap": {
+          "enabled": false,
+          "style": 0,
+          "beforeParticles": false,
+          "sinMagicParams": [
+            [
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              1,
+              0,
+              0,
+              0
+            ],
+            [
+              8,
+              0,
+              0,
+              0
+            ]
+          ],
+          "sinMagicParams2": [
+            [
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0
+            ]
+          ],
+          "zoomCenter": {
+            "x": 50,
+            "y": 50
+          }
+        },
+        "bloom": {
+          "enabled": false,
+          "threshold": 0.8,
+          "intensity": 0.3,
+          "radius": 5
+        },
+        "toneMap": {
+          "curve": "none",
+          "exposure": 1,
+          "lift": [
+            0,
+            0,
+            0
+          ],
+          "gamma": [
+            1,
+            1,
+            1
+          ],
+          "gain": [
+            1,
+            1,
+            1
+          ]
+        }
+      },
+      "overlay": {
+        "ribbonMode": "off",
+        "splatShear": "tangent",
+        "ribbonWidth": 3,
+        "linesEnabled": false,
+        "lineWidth": 2,
+        "filmLook": "Customize",
+        "palette": "Aurora",
+        "paletteMapping": "fieldStrength",
+        "attractorIndex": -1,
+        "attractorBlend": 0.6,
+        "renderMode": "star",
+        "transMapEnabled": false,
+        "transMapStyle": 0,
+        "curlNoise": {
+          "enabled": false,
+          "turbulence": 0,
+          "scale": 1,
+          "evolutionSpeed": 0.5
+        },
+        "speedFactor": 1,
+        "figureScale": 1,
+        "physarum": {
+          "blend": 0,
+          "sensorAngle": 30,
+          "sensorDistance": 20,
+          "turnSpeed": 45,
+          "decayRate": 0.2,
+          "depositAmount": 0.05,
+          "showTrail": true,
+          "trailOpacity": 0.8
+        },
+        "fluidAdvection": {
+          "blend": 0,
+          "returnForce": 0.5
+        },
+        "customFilmLookParams": {
+          "glow": 6,
+          "depthSize": 0.55,
+          "depthBrightness": 0.45,
+          "depthDof": 0.25,
+          "depthColorShift": 0,
+          "lightingMode": 2,
+          "lightDir": [
+            0,
+            0,
+            1
+          ],
+          "rimPower": 2.5,
+          "bloomEnabled": true,
+          "bloomThreshold": 0.2,
+          "bloomIntensity": 0.9,
+          "toneMapEnabled": true,
+          "toneMapCurve": "aces",
+          "exposure": 2.2,
+          "lift": [
+            0,
+            0,
+            0
+          ],
+          "gamma": [
+            1,
+            1,
+            1
+          ],
+          "gain": [
+            1.1,
+            1.1,
+            1.1
+          ],
+          "saturation": 1.4,
+          "vignette": 0.2,
+          "palette": "Neon",
+          "paletteMapping": "phase"
+        }
+      }
+    },
+  },
+  // Field Lines Corona — 58.I — small poles on a sphere, arching loops. Generated from `Cylinder` + the block (archive make-demos.mts); the owner finetunes it.
+  {
+    atEnd: true,
+    after: "Cylinder",
+    name: "Field Lines Corona",
+    preset: {
+      "metadata": {
+        "name": "Field Lines Corona",
+        "version": 2,
+        "designResolution": {
+          "width": 75,
+          "height": 100
+        },
+        "createdWith": "refined-presets generator",
+        "tags": [
+          "refined",
+          "geo",
+          "demo"
+        ]
+      },
+      "generators": {
+        "type": "fieldlines",
+        "particleCount": 10000,
+        "waveSpeed": 0.05,
+        "rotation": [
+          0,
+          3,
+          0
+        ],
+        "angle": [
+          0,
+          1,
+          0
+        ],
+        "waves": [
+          {
+            "speed": 0.05,
+            "axes": [
+              {
+                "phase": 90,
+                "am": {
+                  "base": 10.986328,
+                  "amplitude": 0,
+                  "frequency": 0
+                },
+                "fm": {
+                  "base": 1,
+                  "amplitude": 0,
+                  "frequency": 0
+                }
+              },
+              {
+                "phase": 0,
+                "am": {
+                  "base": 20.182291,
+                  "amplitude": 0,
+                  "frequency": 0
+                },
+                "fm": {
+                  "base": 1,
+                  "amplitude": 0,
+                  "frequency": 0
+                }
+              },
+              {
+                "phase": 0,
+                "am": {
+                  "base": 9.375,
+                  "amplitude": 0,
+                  "frequency": 0
+                },
+                "fm": {
+                  "base": 98,
+                  "amplitude": 0,
+                  "frequency": 0
+                }
+              }
+            ]
+          },
+          {
+            "speed": 0.05,
+            "axes": [
+              {
+                "phase": 0,
+                "am": {
+                  "base": 0,
+                  "amplitude": 0,
+                  "frequency": 0
+                },
+                "fm": {
+                  "base": 0,
+                  "amplitude": 0,
+                  "frequency": 0
+                }
+              },
+              {
+                "phase": 0,
+                "am": {
+                  "base": 0,
+                  "amplitude": 0,
+                  "frequency": 0
+                },
+                "fm": {
+                  "base": 0,
+                  "amplitude": 0,
+                  "frequency": 0
+                }
+              },
+              {
+                "phase": 0,
+                "am": {
+                  "base": 0,
+                  "amplitude": 0,
+                  "frequency": 0
+                },
+                "fm": {
+                  "base": 0,
+                  "amplitude": 0,
+                  "frequency": 0
+                }
+              }
+            ]
+          },
+          {
+            "speed": 0.05,
+            "axes": [
+              {
+                "phase": 0,
+                "am": {
+                  "base": 0,
+                  "amplitude": 0,
+                  "frequency": 0
+                },
+                "fm": {
+                  "base": 0,
+                  "amplitude": 0,
+                  "frequency": 0
+                }
+              },
+              {
+                "phase": 0,
+                "am": {
+                  "base": 0,
+                  "amplitude": 0,
+                  "frequency": 0
+                },
+                "fm": {
+                  "base": 0,
+                  "amplitude": 0,
+                  "frequency": 0
+                }
+              },
+              {
+                "phase": 0,
+                "am": {
+                  "base": 0,
+                  "amplitude": 0,
+                  "frequency": 0
+                },
+                "fm": {
+                  "base": 0,
+                  "amplitude": 0,
+                  "frequency": 0
+                }
+              }
+            ]
+          }
+        ],
+        "colorBase": [
+          128,
+          128,
+          128
+        ],
+        "colorAmp": [
+          128,
+          128,
+          128
+        ],
+        "colorFreq": [
+          1,
+          1,
+          1
+        ],
+        "colorShift": [
+          0.1,
+          0.2,
+          0.3
+        ],
+        "fieldLines": {
+          "kind": "corona",
+          "count": 16,
+          "lines": 16,
+          "length": 2.5,
+          "flow": 0.1,
+          "motion": "precess",
+          "motionRate": 0.02,
+          "formula": "vortexPair"
+        }
+      },
+      "renderer": {
+        "mode": "star",
+        "glow": 2,
+        "decayFactor": 0,
+        "blurRadius": 0,
+        "depthSize": 0,
+        "streaks": 0
+      },
+      "postProcessors": {
+        "transMap": {
+          "enabled": false,
+          "style": 0,
+          "beforeParticles": false,
+          "sinMagicParams": [
+            [
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              1,
+              0,
+              0,
+              0
+            ],
+            [
+              8,
+              0,
+              0,
+              0
+            ]
+          ],
+          "sinMagicParams2": [
+            [
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0
+            ]
+          ],
+          "zoomCenter": {
+            "x": 50,
+            "y": 50
+          }
+        },
+        "bloom": {
+          "enabled": false,
+          "threshold": 0.8,
+          "intensity": 0.3,
+          "radius": 5
+        },
+        "toneMap": {
+          "curve": "none",
+          "exposure": 1,
+          "lift": [
+            0,
+            0,
+            0
+          ],
+          "gamma": [
+            1,
+            1,
+            1
+          ],
+          "gain": [
+            1,
+            1,
+            1
+          ]
+        }
+      },
+      "overlay": {
+        "ribbonMode": "off",
+        "splatShear": "tangent",
+        "ribbonWidth": 3,
+        "linesEnabled": false,
+        "lineWidth": 2,
+        "filmLook": "Customize",
+        "palette": "Fire",
+        "paletteMapping": "fieldStrength",
+        "attractorIndex": -1,
+        "attractorBlend": 0.6,
+        "renderMode": "liquid",
+        "transMapEnabled": false,
+        "transMapStyle": 0,
+        "curlNoise": {
+          "enabled": false,
+          "turbulence": 0,
+          "scale": 1,
+          "evolutionSpeed": 0.5
+        },
+        "speedFactor": 1,
+        "figureScale": 1.2130435711726306,
+        "particleSize": 1.23,
+        "physarum": {
+          "blend": 0,
+          "sensorAngle": 30,
+          "sensorDistance": 20,
+          "turnSpeed": 45,
+          "decayRate": 0.2,
+          "depositAmount": 0.05,
+          "showTrail": true,
+          "trailOpacity": 0.8
+        },
+        "fluidAdvection": {
+          "blend": 0,
+          "returnForce": 0.5
+        },
+        "liquid": {
+          "isoLevel": 1,
+          "kernelWidth": 1,
+          "edgeSoftness": 0.15,
+          "tintSource": "preset",
+          "surfaceRamp": "liquid",
+          "colourMix": 0.85,
+          "mixModel": "light",
+          "refraction": 0.25,
+          "specular": 0.8,
+          "thickness": 0.5,
+          "edgeBrightness": 0.6
+        },
+        "customFilmLookParams": {
+          "glow": 5.4,
+          "depthSize": 0.3,
+          "depthBrightness": 0,
+          "depthDof": 0,
+          "depthColorShift": 0,
+          "lightingMode": 2,
+          "lightDir": [
+            0,
+            0,
+            1
+          ],
+          "rimPower": 2.5,
+          "bloomEnabled": true,
+          "bloomThreshold": 0.3,
+          "bloomIntensity": 0.4,
+          "toneMapEnabled": true,
+          "toneMapCurve": "aces",
+          "exposure": 2.2,
+          "lift": [
+            0,
+            0,
+            0
+          ],
+          "gamma": [
+            1,
+            1,
+            1
+          ],
+          "gain": [
+            1.1,
+            1.1,
+            1.1
+          ],
+          "saturation": 1.4,
+          "vignette": 0.2,
+          "palette": "Neon",
+          "paletteMapping": "phase"
+        }
+      }
+    },
+  },
+  // Field Lines Vortex Pair — 58.I — a formula field: two whirls turning opposite ways (idea 29). Generated from `Cylinder` + the block (archive make-demos.mts); the owner finetunes it.
+  {
+    atEnd: true,
+    after: "Cylinder",
+    name: "Field Lines Vortex Pair",
+    preset: {
+      "metadata": {
+        "name": "Field Lines Vortex Pair",
+        "version": 2,
+        "designResolution": {
+          "width": 75,
+          "height": 100
+        },
+        "createdWith": "refined-presets generator",
+        "tags": [
+          "refined",
+          "geo",
+          "demo"
+        ]
+      },
+      "generators": {
+        "type": "fieldlines",
+        "particleCount": 10000,
+        "waveSpeed": 0.05,
+        "rotation": [
+          0,
+          3,
+          0
+        ],
+        "angle": [
+          0,
+          1,
+          0
+        ],
+        "waves": [
+          {
+            "speed": 0.05,
+            "axes": [
+              {
+                "phase": 90,
+                "am": {
+                  "base": 10.986328,
+                  "amplitude": 0,
+                  "frequency": 0
+                },
+                "fm": {
+                  "base": 1,
+                  "amplitude": 0,
+                  "frequency": 0
+                }
+              },
+              {
+                "phase": 0,
+                "am": {
+                  "base": 20.182291,
+                  "amplitude": 0,
+                  "frequency": 0
+                },
+                "fm": {
+                  "base": 1,
+                  "amplitude": 0,
+                  "frequency": 0
+                }
+              },
+              {
+                "phase": 0,
+                "am": {
+                  "base": 9.375,
+                  "amplitude": 0,
+                  "frequency": 0
+                },
+                "fm": {
+                  "base": 98,
+                  "amplitude": 0,
+                  "frequency": 0
+                }
+              }
+            ]
+          },
+          {
+            "speed": 0.05,
+            "axes": [
+              {
+                "phase": 0,
+                "am": {
+                  "base": 0,
+                  "amplitude": 0,
+                  "frequency": 0
+                },
+                "fm": {
+                  "base": 0,
+                  "amplitude": 0,
+                  "frequency": 0
+                }
+              },
+              {
+                "phase": 0,
+                "am": {
+                  "base": 0,
+                  "amplitude": 0,
+                  "frequency": 0
+                },
+                "fm": {
+                  "base": 0,
+                  "amplitude": 0,
+                  "frequency": 0
+                }
+              },
+              {
+                "phase": 0,
+                "am": {
+                  "base": 0,
+                  "amplitude": 0,
+                  "frequency": 0
+                },
+                "fm": {
+                  "base": 0,
+                  "amplitude": 0,
+                  "frequency": 0
+                }
+              }
+            ]
+          },
+          {
+            "speed": 0.05,
+            "axes": [
+              {
+                "phase": 0,
+                "am": {
+                  "base": 0,
+                  "amplitude": 0,
+                  "frequency": 0
+                },
+                "fm": {
+                  "base": 0,
+                  "amplitude": 0,
+                  "frequency": 0
+                }
+              },
+              {
+                "phase": 0,
+                "am": {
+                  "base": 0,
+                  "amplitude": 0,
+                  "frequency": 0
+                },
+                "fm": {
+                  "base": 0,
+                  "amplitude": 0,
+                  "frequency": 0
+                }
+              },
+              {
+                "phase": 0,
+                "am": {
+                  "base": 0,
+                  "amplitude": 0,
+                  "frequency": 0
+                },
+                "fm": {
+                  "base": 0,
+                  "amplitude": 0,
+                  "frequency": 0
+                }
+              }
+            ]
+          }
+        ],
+        "colorBase": [
+          128,
+          128,
+          128
+        ],
+        "colorAmp": [
+          128,
+          128,
+          128
+        ],
+        "colorFreq": [
+          1,
+          1,
+          1
+        ],
+        "colorShift": [
+          0.1,
+          0.2,
+          0.3
+        ],
+        "fieldLines": {
+          "kind": "formula",
+          "count": 1,
+          "lines": 6,
+          "length": 3,
+          "flow": 0.06,
+          "motion": "breathe",
+          "motionRate": 0.04515625,
+          "formula": "vortexPair"
+        }
+      },
+      "renderer": {
+        "mode": "star",
+        "glow": 2,
+        "decayFactor": 0,
+        "blurRadius": 0,
+        "depthSize": 0,
+        "streaks": 0
+      },
+      "postProcessors": {
+        "transMap": {
+          "enabled": false,
+          "style": 0,
+          "beforeParticles": false,
+          "sinMagicParams": [
+            [
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              1,
+              0,
+              0,
+              0
+            ],
+            [
+              8,
+              0,
+              0,
+              0
+            ]
+          ],
+          "sinMagicParams2": [
+            [
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0
+            ]
+          ],
+          "zoomCenter": {
+            "x": 50,
+            "y": 50
+          }
+        },
+        "bloom": {
+          "enabled": false,
+          "threshold": 0.8,
+          "intensity": 0.3,
+          "radius": 5
+        },
+        "toneMap": {
+          "curve": "none",
+          "exposure": 1,
+          "lift": [
+            0,
+            0,
+            0
+          ],
+          "gamma": [
+            1,
+            1,
+            1
+          ],
+          "gain": [
+            1,
+            1,
+            1
+          ]
+        }
+      },
+      "overlay": {
+        "ribbonMode": "off",
+        "splatShear": "tangent",
+        "ribbonWidth": 3,
+        "linesEnabled": false,
+        "lineWidth": 2,
+        "filmLook": "Customize",
+        "palette": "Ocean",
+        "paletteMapping": "fieldLine",
+        "attractorIndex": -1,
+        "attractorBlend": 0.6,
+        "renderMode": "star",
+        "transMapEnabled": false,
+        "transMapStyle": 0,
+        "curlNoise": {
+          "enabled": false,
+          "turbulence": 0,
+          "scale": 1,
+          "evolutionSpeed": 0.5
+        },
+        "speedFactor": 1,
+        "particleLight": {
+          "mode": "arcs",
+          "contrast": 0.75,
+          "speed": 0.5,
+          "scale": 60,
+          "coupling": 4
+        },
+        "figureScale": 1,
+        "offsetX": 0,
+        "offsetY": -0.18,
+        "offsetZ": 0,
+        "growX": 0,
+        "growY": 0,
+        "growZ": 0,
+        "growDepthX": 0.68,
+        "growDepthY": 0.63,
+        "growDepthZ": 0.6,
+        "growRateX": 3.2895331276141677,
+        "growRateY": 3.2060834481660176,
+        "growRateZ": 3.2895331276141677,
+        "physarum": {
+          "blend": 0,
+          "sensorAngle": 30,
+          "sensorDistance": 20,
+          "turnSpeed": 45,
+          "decayRate": 0.2,
+          "depositAmount": 0.05,
+          "showTrail": true,
+          "trailOpacity": 0.8
+        },
+        "fluidAdvection": {
+          "blend": 0,
+          "returnForce": 0.5
+        },
+        "customFilmLookParams": {
+          "glow": 5.5,
+          "depthSize": 0.55,
+          "depthBrightness": 0.5,
+          "depthDof": 0.4,
+          "depthColorShift": 0,
+          "lightingMode": 2,
+          "lightDir": [
+            0,
+            0,
+            1
+          ],
+          "rimPower": 2.5,
+          "bloomEnabled": true,
+          "bloomThreshold": 0.15,
+          "bloomIntensity": 0.6,
+          "toneMapEnabled": true,
+          "toneMapCurve": "aces",
+          "exposure": 2.1,
+          "lift": [
+            0,
+            0,
+            0
+          ],
+          "gamma": [
+            1,
+            1,
+            1
+          ],
+          "gain": [
+            1.1,
+            1.1,
+            1.1
+          ],
+          "saturation": 1.4,
+          "vignette": 0.2,
+          "palette": "Neon",
+          "paletteMapping": "phase"
+        }
+      }
+    },
+  },
+  // Rose Cymatics — 58.G — the trail gathering on the still lines of a plate (probe p107f D). Generated from `Rose` + the block (archive make-demos.mts); the owner finetunes it.
+  {
+    atEnd: true,
+    after: "Rose",
+    name: "Rose Cymatics",
+    preset: {
+      "metadata": {
+        "name": "Rose Cymatics",
+        "version": 2,
+        "designResolution": {
+          "width": 75,
+          "height": 100
+        },
+        "tags": [
+          "demo"
+        ]
+      },
+      "generators": {
+        "type": "lissajous",
+        "particleCount": 20000,
+        "waveSpeed": 0.05,
+        "rotation": [
+          0,
+          0,
+          14.41
+        ],
+        "angle": [
+          0,
+          0,
+          0
+        ],
+        "waves": [
+          {
+            "speed": 0.05,
+            "axes": [
+              {
+                "phase": 90,
+                "am": {
+                  "base": 18.75,
+                  "amplitude": 0,
+                  "frequency": 0
+                },
+                "fm": {
+                  "base": 1,
+                  "amplitude": 0,
+                  "frequency": 0
+                }
+              },
+              {
+                "phase": 0,
+                "am": {
+                  "base": 25,
+                  "amplitude": 0,
+                  "frequency": 0
+                },
+                "fm": {
+                  "base": 1,
+                  "amplitude": 0,
+                  "frequency": 0
+                }
+              },
+              {
+                "phase": 0,
+                "am": {
+                  "base": 0,
+                  "amplitude": 175,
+                  "frequency": 1
+                },
+                "fm": {
+                  "base": 8,
+                  "amplitude": 2,
+                  "frequency": 0.01
+                }
+              }
+            ]
+          },
+          {
+            "speed": 0.05,
+            "axes": [
+              {
+                "phase": 30,
+                "am": {
+                  "base": 18.75,
+                  "amplitude": 0,
+                  "frequency": 0
+                },
+                "fm": {
+                  "base": 3,
+                  "amplitude": 0,
+                  "frequency": 0
+                }
+              },
+              {
+                "phase": 0,
+                "am": {
+                  "base": 25,
+                  "amplitude": 0,
+                  "frequency": 0
+                },
+                "fm": {
+                  "base": 3,
+                  "amplitude": 0,
+                  "frequency": 0
+                }
+              },
+              {
+                "phase": 0,
+                "am": {
+                  "base": 0,
+                  "amplitude": 0,
+                  "frequency": 0
+                },
+                "fm": {
+                  "base": 0,
+                  "amplitude": 0,
+                  "frequency": 0
+                }
+              }
+            ]
+          },
+          {
+            "speed": 0.05,
+            "axes": [
+              {
+                "phase": 10,
+                "am": {
+                  "base": 9.375,
+                  "amplitude": 0,
+                  "frequency": 0
+                },
+                "fm": {
+                  "base": 9,
+                  "amplitude": 0,
+                  "frequency": 0
+                }
+              },
+              {
+                "phase": 0,
+                "am": {
+                  "base": 12.5,
+                  "amplitude": 0,
+                  "frequency": 0
+                },
+                "fm": {
+                  "base": 9,
+                  "amplitude": 0,
+                  "frequency": 0
+                }
+              },
+              {
+                "phase": 0,
+                "am": {
+                  "base": 0,
+                  "amplitude": 0,
+                  "frequency": 0
+                },
+                "fm": {
+                  "base": 0,
+                  "amplitude": 0,
+                  "frequency": 0
+                }
+              }
+            ]
+          }
+        ],
+        "colorBase": [
+          128,
+          128,
+          128
+        ],
+        "colorAmp": [
+          128,
+          128,
+          128
+        ],
+        "colorFreq": [
+          0.0535,
+          2.719,
+          0.05
+        ],
+        "colorShift": [
+          0.093,
+          0.127,
+          0.224
+        ]
+      },
+      "renderer": {
+        "mode": "star",
+        "glow": 2,
+        "decayFactor": 0.985,
+        "blurRadius": 4,
+        "depthSize": 0,
+        "streaks": 0
+      },
+      "postProcessors": {
+        "transMap": {
+          "enabled": false,
+          "style": 0,
+          "beforeParticles": false,
+          "sinMagicParams": [
+            [
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0
+            ]
+          ],
+          "sinMagicParams2": [
+            [
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0
+            ]
+          ],
+          "zoomCenter": {
+            "x": 50,
+            "y": 50
+          }
+        },
+        "bloom": {
+          "enabled": false,
+          "threshold": 0.8,
+          "intensity": 0.3,
+          "radius": 5
+        },
+        "toneMap": {
+          "curve": "none",
+          "exposure": 1,
+          "lift": [
+            0,
+            0,
+            0
+          ],
+          "gamma": [
+            1,
+            1,
+            1
+          ],
+          "gain": [
+            1,
+            1,
+            1
+          ]
+        }
+      },
+      "overlay": {
+        "ribbonMode": "off",
+        "splatShear": "tangent",
+        "ribbonWidth": 3,
+        "linesEnabled": false,
+        "lineWidth": 2,
+        "filmLook": "Legacy Graded",
+        "palette": "Cycle: Solar",
+        "paletteMapping": "index",
+        "attractorIndex": -1,
+        "attractorBlend": 0.6,
+        "renderMode": "star",
+        "transMapEnabled": true,
+        "transMapStyle": 13,
+        "transMapChain": [
+          {
+            "style": 13,
+            "enabled": true,
+            "weight": 1,
+            "cymatics": {
+              "strength": 0.5,
+              "modes": "mid",
+              "period": 12
+            }
+          }
+        ],
+        "curlNoise": {
+          "enabled": false,
+          "turbulence": 0,
+          "scale": 1,
+          "evolutionSpeed": 0.5
+        },
+        "speedFactor": 2.02,
+        "figureScale": 1,
+        "physarum": {
+          "blend": 0,
+          "sensorAngle": 30,
+          "sensorDistance": 20,
+          "turnSpeed": 45,
+          "decayRate": 0.2,
+          "depositAmount": 0.05,
+          "showTrail": true,
+          "trailOpacity": 0.8
+        },
+        "fluidAdvection": {
+          "blend": 0,
+          "returnForce": 0.5
+        }
+      }
+    },
+  },
+  // Dual Spiral Wind Cymatics — 58.G — large plate cells, the smoke gathering on their lines. Generated from `Dual Spiral Wind` + the block (archive make-demos.mts); the owner finetunes it.
+  {
+    atEnd: true,
+    after: "Dual Spiral Wind",
+    name: "Dual Spiral Wind Cymatics",
+    preset: {
+      "metadata": {
+        "name": "Dual Spiral Wind Cymatics",
+        "version": 2,
+        "designResolution": {
+          "width": 75,
+          "height": 75
+        },
+        "tags": [
+          "demo"
+        ]
+      },
+      "generators": {
+        "type": "lissajous",
+        "particleCount": 20000,
+        "waveSpeed": 0.05,
+        "rotation": [
+          0,
+          0,
+          0.5
+        ],
+        "angle": [
+          0,
+          0,
+          0
+        ],
+        "waves": [
+          {
+            "speed": 0.05,
+            "axes": [
+              {
+                "phase": 30,
+                "am": {
+                  "base": 15,
+                  "amplitude": 0,
+                  "frequency": 0
+                },
+                "fm": {
+                  "base": 1,
+                  "amplitude": 0,
+                  "frequency": 0
+                }
+              },
+              {
+                "phase": 0,
+                "am": {
+                  "base": 22.5,
+                  "amplitude": 0,
+                  "frequency": 0
+                },
+                "fm": {
+                  "base": 1,
+                  "amplitude": 0,
+                  "frequency": 0
+                }
+              },
+              {
+                "phase": 0,
+                "am": {
+                  "base": 96,
+                  "amplitude": 48,
+                  "frequency": 12
+                },
+                "fm": {
+                  "base": 2,
+                  "amplitude": 0,
+                  "frequency": 0
+                }
+              }
+            ]
+          },
+          {
+            "speed": 0.05,
+            "axes": [
+              {
+                "phase": 7.5,
+                "am": {
+                  "base": 0,
+                  "amplitude": 3,
+                  "frequency": 10
+                },
+                "fm": {
+                  "base": 32,
+                  "amplitude": 6,
+                  "frequency": 2
+                }
+              },
+              {
+                "phase": 0,
+                "am": {
+                  "base": 0,
+                  "amplitude": 3,
+                  "frequency": 10
+                },
+                "fm": {
+                  "base": 32,
+                  "amplitude": 6,
+                  "frequency": 3
+                }
+              },
+              {
+                "phase": 0,
+                "am": {
+                  "base": 0,
+                  "amplitude": 3,
+                  "frequency": 10
+                },
+                "fm": {
+                  "base": 32,
+                  "amplitude": 6,
+                  "frequency": 4
+                }
+              }
+            ]
+          },
+          {
+            "speed": 0.05,
+            "axes": [
+              {
+                "phase": 0,
+                "am": {
+                  "base": 0,
+                  "amplitude": 1.5,
+                  "frequency": 10
+                },
+                "fm": {
+                  "base": 100,
+                  "amplitude": 1,
+                  "frequency": 1
+                }
+              },
+              {
+                "phase": 0,
+                "am": {
+                  "base": 0,
+                  "amplitude": 1.5,
+                  "frequency": 10
+                },
+                "fm": {
+                  "base": 100,
+                  "amplitude": 2,
+                  "frequency": 1
+                }
+              },
+              {
+                "phase": 0,
+                "am": {
+                  "base": 0,
+                  "amplitude": 1.5,
+                  "frequency": 10
+                },
+                "fm": {
+                  "base": 100,
+                  "amplitude": 3,
+                  "frequency": 1
+                }
+              }
+            ]
+          }
+        ],
+        "colorBase": [
+          128,
+          128,
+          128
+        ],
+        "colorAmp": [
+          128,
+          128,
+          128
+        ],
+        "colorFreq": [
+          0.05,
+          0.05,
+          0.05
+        ],
+        "colorShift": [
+          0.1,
+          0.2,
+          0.3
+        ]
+      },
+      "renderer": {
+        "mode": "star",
+        "glow": 2,
+        "decayFactor": 0.985,
+        "blurRadius": 4,
+        "depthSize": 0,
+        "streaks": 0
+      },
+      "postProcessors": {
+        "transMap": {
+          "enabled": true,
+          "style": 0,
+          "beforeParticles": false,
+          "sinMagicParams": [
+            [
+              2,
+              0,
+              0,
+              0
+            ],
+            [
+              1,
+              0,
+              0,
+              0
+            ],
+            [
+              2,
+              0,
+              0,
+              0
+            ],
+            [
+              1,
+              0,
+              0,
+              0
+            ]
+          ],
+          "sinMagicParams2": [
+            [
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0
+            ]
+          ],
+          "zoomCenter": {
+            "x": 50,
+            "y": 50
+          }
+        },
+        "bloom": {
+          "enabled": false,
+          "threshold": 0.8,
+          "intensity": 0.3,
+          "radius": 5
+        },
+        "toneMap": {
+          "curve": "none",
+          "exposure": 1,
+          "lift": [
+            0,
+            0,
+            0
+          ],
+          "gamma": [
+            1,
+            1,
+            1
+          ],
+          "gain": [
+            1,
+            1,
+            1
+          ]
+        }
+      },
+      "overlay": {
+        "ribbonMode": "off",
+        "splatShear": "tangent",
+        "ribbonWidth": 3,
+        "linesEnabled": false,
+        "lineWidth": 2,
+        "filmLook": "Customize",
+        "attractorIndex": -1,
+        "attractorBlend": 0.6,
+        "renderMode": "blend",
+        "transMapEnabled": true,
+        "transMapStyle": 13,
+        "transMapChain": [
+          {
+            "style": 13,
+            "enabled": true,
+            "weight": 1,
+            "cymatics": {
+              "strength": 0.4,
+              "modes": "high",
+              "period": 16
+            }
+          }
+        ],
+        "curlNoise": {
+          "enabled": false,
+          "turbulence": 0.03,
+          "scale": 0.4,
+          "evolutionSpeed": 0.5
+        },
+        "speedFactor": 1,
+        "imageRotation": -3.87,
+        "figureScale": 1,
+        "physarum": {
+          "blend": 0,
+          "sensorAngle": 30,
+          "sensorDistance": 20,
+          "turnSpeed": 45,
+          "decayRate": 0.2,
+          "depositAmount": 0.05,
+          "showTrail": true,
+          "trailOpacity": 0.8
+        },
+        "fluidAdvection": {
+          "blend": 0,
+          "returnForce": 0.5
+        },
+        "customFilmLookParams": {
+          "glow": 3,
+          "depthSize": 0,
+          "depthBrightness": 0,
+          "depthDof": 0,
+          "depthColorShift": 0,
+          "lightingMode": 0,
+          "lightDir": [
+            0.5,
+            -0.7,
+            0.3
+          ],
+          "rimPower": 3,
+          "bloomEnabled": false,
+          "bloomThreshold": 0.75,
+          "bloomIntensity": 0.15,
+          "toneMapEnabled": true,
+          "toneMapCurve": "aces",
+          "exposure": 2.4,
+          "lift": [
+            0,
+            0,
+            0
+          ],
+          "gamma": [
+            1,
+            1,
+            1
+          ],
+          "gain": [
+            1,
+            1,
+            1
+          ],
+          "saturation": 1.05,
+          "vignette": 0,
+          "palette": "Neon",
+          "paletteMapping": "depth"
+        }
+      }
+    },
+  },
+);
+
+/*
  * Phase 55 (`55.10`, `55.D19`) — the Effects follow Speed demo: `Earth at Night` at half its Speed with the switch on,
  * appended LAST so it is the final preset of the whole library (owner: "it should be added at the end of all presets").
  * Authored by `phase55/p55d-demo.mjs` from the parent's body; measured through the engine before shipping.

@@ -55,7 +55,11 @@ technical manual.
 |---|---|---|
 | `compute-backend.ts` | The WebGL2 context, with feature detection, and the buffer, texture and program handles the renderers use. | §9.5 |
 | `config.ts` | The engine's default configuration. | |
-| `gl-program.ts` | The one shader compile-and-link path: every program goes through it with a label, so a failed compile reports instead of drawing black. | §9.5 |
+| `gl-program.ts` | The one shader compile-and-link path: every program goes through it with a label, so a failed compile reports instead of drawing black; programs are cached, so each compiles once per session. |
+| `compare-mode.ts` | The Mixer's side-by-side compare: the messages between the page and its two halves, the halves' frame-locked clock and the shared random seed. | §9.5 |
+| `exposure-law.ts` | The long exposure's laws: the half-life in seconds, the statistics the picture is normalised by, the log-density map with its black point, the density colour's mix. Imports nothing. | §6 |
+| `view-ref.ts` | The view reference: what "the size of the screen" means to every subsystem sized from the canvas — the canvas itself normally, the real view while 2D Image Rotation renders a larger, rotated canvas. Imports nothing. | §9 |
+| `particle-light.ts` | Particle Light: each particle's brightness from coupled oscillators (phase waves, strand arcs) or from a light pattern sweeping through the figure (scan, ripple, interference). Imports nothing. | §3 |
 | `glsl-noise.ts` | Shared GLSL: 3-D simplex noise and its 2-D curl, imported by every shader that needs noise. | §7.4 |
 | `interfaces.ts` | The generator, renderer and post-processor interfaces, the shared types, and the list of per-particle channel drivers. | §1.3 |
 | `projection.ts` | The perspective-projection constants and the cull sentinel shared by everything that projects to the screen. | §4.2 |
@@ -139,6 +143,14 @@ technical manual.
 | `config.ts` | A 4-D figure's defaults, ranges and clamps. | |
 | `figure.ts` | The 4-D figure at a given time: its motion, the rotation and the projection. | §1.9 |
 
+### `src/generators/fieldlines/` — field-line figures
+
+| File | What it is | Where documented |
+|---|---|---|
+| `config.ts` | A field-line figure's defaults, ranges and clamps: the field kinds, the formula fields, the motions. | §1 |
+| `fields.ts` | The sources of each field kind at a time, the field they make, and the lines traced through it from seeds around each source. | §1 |
+| `figure.ts` | The field-line figure at a time: the lines laid into the particle budget, the flow along them, and the glide between poses traced in slices. | §1 |
+
 ### `src/crystal/` — frozen crystals
 
 | File | What it does | Read more |
@@ -176,6 +188,9 @@ technical manual.
 | `fluid-feedback.ts` | Fluid Feedback's Drive × Focus, level, timebase and loop looks: the resolver, the neutral branch and the shader's uniforms. | §7.5 |
 | `fluid-feedback-glsl.ts` | The GLSL of Fluid Feedback's Drive × Focus and loop looks, spliced into the TransMap chain shader. | §7.5 |
 | `fluid-level.ts` | The slow level of the fluid current, measured on the GPU and read back asynchronously, for a levelled Fluid Feedback layer. | §7.5 |
+| `long-exposure.ts` | The long exposure on the GPU: the exposure buffer, its statistics read back asynchronously, and the look pass that shows it through the log-density map and the density colour. | §6, §8 |
+| `mandala-layer.ts` | The Mandala layer: a quasi-crystal of crossing waves drawn into the trail behind the figure, in the preset's palette. | §7 |
+| `paper-ink.ts` | Paper and ink: the graded image shown as ink on a light paper, the pass after the grade. | §8 |
 | `dye-field.ts` | The dye field: colour carried by the fluid. | §2.4 |
 | `depth-field.ts` | The depth pass and its percentile band, for depth cues. | §5.7 |
 | `electric-discharge.ts` | Electric Discharge: branching filaments of light around the figure. | §5.6a |
@@ -226,6 +241,7 @@ technical manual.
 | `layout.css` | The page layout: canvas, preview grid and Lab side by side. | |
 | `perf-hud.ts` | The `?perf=1` overlay: frame times and what each part of the frame costs. | *How to use it* §4.3 |
 | `perf-run.ts` | `?reel=2`: the performance test reel and its log. | *How to use it* §4.3 |
+| `compare-view.ts` | The Mixer's **Compare A \| B** view: two halves side by side in full screen, frame-locked, with labels, a divider and the Space / R / Esc keys. | *How to use it* §6.7 |
 
 ### `src/ui/preview-grid/` — the wall of live thumbnails
 
@@ -330,6 +346,11 @@ and are run on their own. Each checker's header states what it guards and why.
 | `speedcheck.mjs` | Effects follow Speed: the re-timing laws, one owner of the step, off as a branch at every site, the registry, the freeze, the demo. |
 | `connectioncheck.mjs` | Connections, measured on real generator figures: the skip rule, the model-space reach, rotation invariance, the cap, the fade, the opacity law, off as a branch, the wiring. |
 | `fourdcheck.mjs` | The 4-D figure, measured: the Hopf linking, circles kept circles, the pole guard, the rotation copy, the routes, identity. |
+| `comparecheck.mjs` | The Mixer's compare view: the halves' frame-locked clock, the mid-frame start instant, the frozen flame pacing and the shared random seed. |
+| `exposurecheck.mjs` | The long exposure's laws: survival measured in seconds, the statistics, the log-density map's black point, the density colour's mix. | |
+| `lightcheck.mjs` | Particle Light: local coupling never locks the whole figure, reproducible light, the view-space patterns, the multiplier, the stored block's normalisation. | |
+| `viewrefcheck.mjs` | 2D Image Rotation's view reference: every figure lands on the same view pixels on the enlarged canvas (booting with the rotation on and switching it on), the identity when off, the refit on a turned view. | |
+| `fieldlinecheck.mjs` | The field-line figure: lines tangent to their field, the dipole field divergence-free, finite everywhere, strand order, the glide, the slicing. | |
 | `democheck.mjs` | *Browser.* Each demo preset shows the feature it exists for. |
 | `uicheck.mjs` | *Browser.* The Lab's tabs mount, group and gate correctly. |
 
@@ -374,6 +395,8 @@ plants defects to prove that the matching spec can fail.
 | `16-connections.spec.ts` | Connections in a real browser: Enable shows the rows, Line Colour only under Single colour, and the web lights the canvas. |
 | `17-fourd-figures.spec.ts` | The 4-D figure in a real browser: the Composer section, the pattern and motion rows, and Visual FX's 4-D rows. |
 | `18-program-cache.spec.ts` | The shader program cache in a real WebGL2 context: a reused program comes back with every uniform at zero, exclusively, within its bound, and walking presets reuses programs. |
+| `19-mixer-compare.spec.ts` | The Mixer's Compare A \| B in a real browser: the button's disabled reason, the two frame-locked halves (identical pictures for one preset, different for two), Space, R, Esc and a click. |
+| `20-light-and-time.spec.ts` | Phase 58 in a real browser: the long exposure (both modes), Particle Light, the new mappings, the mandala, paper and ink, a field-line figure and the Cymatics style, each on its demo, live and measured on screen. |
 | `composer-fixture.ts` | Shared selectors, labels and the test-hook types the specs use. |
 | `tsconfig.json` | The specs' compiler settings, for `npm run check:specs`. |
 

@@ -106,7 +106,12 @@ export type PaletteMapping = 'depth' | 'phase' | 'velocity' | 'temperature' | 'p
   // Phase 48 (`48.5`) — the channels of the iterated-map figures, also mapping 6.
   | 'word' | 'scale' | 'flameColour'
   // Phase 49 (`49.D9`, `49.D25`) — the fibre (Hopf) and the fourth coordinate after rotation of a 4-D figure, also mapping 6.
-  | 'fibre' | 'wCoord';
+  | 'fibre' | 'wCoord'
+  // Phase 58 (`58.D`, `58.E`) — Crowding (how crowded the screen neighbourhood of a particle is) and Angle (the angle around the
+  // screen centre, n-fold and turning): two more channels of mapping 6, available on EVERY figure.
+  | 'crowding' | 'angular'
+  // Phase 58 (`58.D23`) — the field-line figure: which line, which source it left, how strong the field is there.
+  | 'fieldLine' | 'fieldSource' | 'fieldStrength';
 
 /**
  * The int handed to `uPaletteMapping` when no LUT mapping is in effect.
@@ -139,6 +144,8 @@ export function paletteMappingToInt(m: PaletteMapping): number {
     // ⚠️ Without a published `fields` array the renderer degrades 6 to Depth (0) — see `hdr-particle.ts`.
     case 'escape': case 'trapPoint': case 'trapAxis': case 'basin': case 'branch': case 'escapeAngle':
     case 'word': case 'scale': case 'flameColour': case 'fibre': case 'wCoord': return PALETTE_MAPPING_FIELD;
+    case 'crowding': case 'angular': return PALETTE_MAPPING_FIELD;   // Phase 58
+    case 'fieldLine': case 'fieldSource': case 'fieldStrength': return PALETTE_MAPPING_FIELD;   // Phase 58
   }
 }
 

@@ -21,6 +21,7 @@ import { muValid, liftMu } from '../generators/limitset/guard.ts';
 import { sphereRadiusLimit } from '../generators/limitset/groups.ts';
 import { resolveFlame } from '../generators/flame/config.ts';
 import { FOURD_RANGES, resolveFourD } from '../generators/fourd/config.ts';
+import { normaliseFieldLines, type FieldLinesConfig } from '../generators/fieldlines/config.ts';
 import { fromHandles, lerpGenome, toHandles } from '../generators/flame/genome.ts';
 
 const LS_CATEGORICAL = new Set(['kind', 'spheres', 'motion', 'route', 'depth']);
@@ -137,4 +138,38 @@ export function jitterFlame(c: FlameConfig, sigma: number, gauss: () => number):
     }, tr);
     return { ...m, weight: Math.max(0, Math.min(1, tr.weight + gauss() * s)) };
   });
+}
+
+/**
+ * Phase 58 (`58.I`, `58.D21`) — the field-line figure's Mixer law: the categorical keys (kind, motion, formula, the source
+ * count) switch at the midpoint; lines, length, flow and the motion rate blend. Both sides normalised first, so a blend
+ * never writes a value the engine would not run.
+ */
+export function mixFieldLines(a: FieldLinesConfig, b: FieldLinesConfig, t: number): FieldLinesConfig {
+  if (t <= 0) return structuredClone(a);
+  if (t >= 1) return structuredClone(b);
+  const ra = normaliseFieldLines(a), rb = normaliseFieldLines(b);
+  const near = t < 0.5 ? ra : rb;
+  const lerp = (x: number, y: number): number => x + (y - x) * t;
+  return normaliseFieldLines({
+    kind: near.kind, motion: near.motion, formula: near.formula, count: near.count,
+    lines: Math.round(lerp(ra.lines, rb.lines)), length: lerp(ra.length, rb.length),
+    flow: lerp(ra.flow, rb.flow), motionRate: lerp(ra.motionRate, rb.motionRate),
+  });
+}
+
+/**
+ * Phase 58 — the Randomiser's and Evolution's jitter: a VARIANT of the same field (nothing categorical rolls): the line
+ * count, length, flow and motion rate move within their ranges.
+ */
+export function jitterFieldLines(c: FieldLinesConfig, sigma: number, gauss: () => number): void {
+  const r = normaliseFieldLines(c);
+  const next = normaliseFieldLines({
+    ...r,
+    lines: Math.round(r.lines * (1 + 0.5 * sigma * gauss())),
+    length: r.length * (1 + 0.5 * sigma * gauss()),
+    flow: Math.max(0, r.flow + 0.1 * sigma * gauss()),
+    motionRate: r.motionRate * (1 + 0.5 * sigma * gauss()),
+  });
+  Object.assign(c, next);
 }

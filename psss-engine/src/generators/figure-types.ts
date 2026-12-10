@@ -42,7 +42,7 @@ export interface FigureTypeEntry {
   /** One line, shown beside the dropdown so the choice explains itself (`36.11`). */
   readonly description: string;
   /** Which `generators` block holds this type's parameters (`36.2`). */
-  readonly configKey: 'waves' | 'attractor' | 'lsystem' | 'limitset' | 'flame' | 'fourd';
+  readonly configKey: 'waves' | 'attractor' | 'lsystem' | 'limitset' | 'flame' | 'fourd' | 'fieldLines';
   /** Offered in the picker? ⚠️ `'attractor'` is reserved and NOT selectable — see below. */
   readonly selectable: boolean;
   readonly motion: FigureMotion;
@@ -106,6 +106,17 @@ export const FIGURE_TYPES: readonly FigureTypeEntry[] = [
     label: '4-D figure',
     description: 'A figure in four dimensions — a Hopf fibration of linked circles — turned in 4-D and projected.',
     configKey: 'fourd',
+    selectable: true,
+    motion: 'intrinsic',
+    closed: false,
+  },
+  // Phase 58 (`58.I`) — the field lines of a few sources: many open strands (lines end at sources), so `closed` is false.
+  {
+    key: 'fieldlines',
+    label: 'Field lines',
+    description: 'The field lines of a few magnetic poles, electric charges, a corona of small poles or a formula field — '
+      + 'invisible forces drawn as the figure, moving as their sources move.',
+    configKey: 'fieldLines',
     selectable: true,
     motion: 'intrinsic',
     closed: false,

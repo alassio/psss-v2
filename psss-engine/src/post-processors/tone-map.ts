@@ -1,3 +1,4 @@
+import { VIEW_REF } from '../core/view-ref.ts';   // 2D Image Rotation: the view, not the canvas
 import { compileProgram, releaseProgram } from '../core/gl-program.ts';
 
 export interface ToneMapConfig {
@@ -89,6 +90,14 @@ export class ToneMapProcessor {
    * full-screen round trip per frame. Without it the input is read as before. Invariant 4: the glow sampler is
    * assigned unit 1 and bound EVERY call — to the input itself when there is no glow — and unit 0 is restored.
    */
+  /**
+   * Phase 58 `58.A` — the long exposure's look pass has ALREADY mapped the picture to display values (log density with a
+   * black point): the curve and the exposure must not apply a second time. Lift / gamma / gain, saturation and the
+   * vignette still do — they are the preset's grade. Set every frame by `main.ts` (false = the old path exactly).
+   */
+  setLookPrepared(on: boolean): void { this.lookPrepared = on; }
+  private lookPrepared = false;
+
   /** Phase 55 — set before `apply()` each frame by the one owner in `main.ts`. */
   setExposureScale(k: number | null): void { this.exposureScale = k !== null && Number.isFinite(k) ? k : null; }
 
@@ -110,14 +119,15 @@ export class ToneMapProcessor {
     gl.bindTexture(gl.TEXTURE_2D, inputTex);
     gl.uniform1i(this.uInput, 0);
 
-    gl.uniform1i(this.uCurve, this.curve === 'aces' ? 1 : this.curve === 'reinhard' ? 2 : 0);
-    gl.uniform1f(this.uExposure, this.exposureScale === null ? this.exposure : this.exposure * this.exposureScale);
+    gl.uniform1i(this.uCurve, this.lookPrepared ? 0 : this.curve === 'aces' ? 1 : this.curve === 'reinhard' ? 2 : 0);
+    gl.uniform1f(this.uExposure, this.lookPrepared ? 1 : this.exposureScale === null ? this.exposure : this.exposure * this.exposureScale);
     gl.uniform3f(this.uLift, ...this.lift);
     gl.uniform3f(this.uGamma, ...this.gamma);
     gl.uniform3f(this.uGain, ...this.gain);
     gl.uniform1f(this.uSaturation, this.saturation);
     gl.uniform1f(this.uVignette, this.vignette);
     gl.uniform2f(this.uResolution, this.width, this.height);
+    gl.uniform2f(gl.getUniformLocation(this.program!, 'uViewFrac'), VIEW_REF.sx, VIEW_REF.sy);
 
     gl.bindVertexArray(this.quadVao);
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
@@ -182,6 +192,7 @@ uniform vec3 uGain;
 uniform float uSaturation;
 uniform float uVignette;
 uniform vec2 uResolution;
+uniform vec2 uViewFrac;   // the view's share of the canvas (1, 1 normally)
 
 in vec2 vUv;
 out vec4 fragColor;
@@ -324,7 +335,7 @@ void main() {
 
   // Vignette
   if (uVignette > 0.0) {
-    vec2 centered = vUv - 0.5;
+    vec2 centered = (vUv - 0.5) / uViewFrac;
     float dist = length(centered) * 1.414;
     float vig = 1.0 - uVignette * dist * dist;
     mapped *= max(vig, 0.0);

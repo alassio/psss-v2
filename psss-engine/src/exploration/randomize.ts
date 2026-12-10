@@ -1,4 +1,4 @@
-import { jitterFlame, jitterFourD, jitterLimitSet } from './iterated-laws.ts';
+import { jitterFieldLines, jitterFlame, jitterFourD, jitterLimitSet } from './iterated-laws.ts';
 import { fluidFeedbackOf, mutableSliders, FLUID_FEEDBACK_SLIDERS } from '../post-processors/fluid-feedback.ts';
 import { connectionsOf, CONNECTIONS_RANGES } from '../renderers/connections.ts';
 import type { MaterialConfig, MaterialPresetName, UnifiedPreset } from '../presets/types.ts';
@@ -556,6 +556,8 @@ function applyGaussianJitter(preset: UnifiedPreset, sigma: number, locks: Set<Ca
     if (preset.generators.limitset !== undefined) jitterLimitSet(preset.generators.limitset, sigma, gaussianRandom);
     // Phase 49 — the 4-D figure block, the same way (`jitterFourD`).
     if (preset.generators.fourd !== undefined) jitterFourD(preset.generators.fourd, sigma, gaussianRandom);
+    // Phase 58 — the field-line figure block (`jitterFieldLines`).
+    if (preset.generators.fieldLines !== undefined) jitterFieldLines(preset.generators.fieldLines, sigma, gaussianRandom);
     if (preset.generators.flame !== undefined) jitterFlame(preset.generators.flame, sigma, gaussianRandom);
     preset.generators.particleCount = Math.max(10, Math.round(jitter(preset.generators.particleCount, 'generators.particleCount', sigma, stats)));
     for (let w = 0; w < preset.generators.waves.length; w++) {

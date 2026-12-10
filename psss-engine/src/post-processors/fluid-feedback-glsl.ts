@@ -95,7 +95,7 @@ export const FLUID_FEEDBACK_FUNCTIONS = `
         }
         if (uFbFocusP.x > 0.5) f = 1.0 - f;
         if (uFbShape != 0) {
-          vec2 asp = uResolution / max(min(uResolution.x, uResolution.y), 1.0);
+          vec2 asp = uResolution / max(min(uResolution.x, uResolution.y) * uViewScale, 1.0);
           vec2 p = vec2(vUv.x, fbScreenY(vUv));
           float s = 1.0;
           if (uFbShape == 1) {
@@ -127,7 +127,7 @@ export const FLUID_FEEDBACK_FUNCTIONS = `
           if (uFbDrive == 1) {
             c = uFbDrip;
           } else {
-            vec2 asp = uResolution / max(min(uResolution.x, uResolution.y), 1.0);
+            vec2 asp = uResolution / max(min(uResolution.x, uResolution.y) * uViewScale, 1.0);
             vec2 r = (vUv - 0.5) * asp;
             float l = length(r);
             vec2 dir = l > 1e-5 ? (r / l) / asp : vec2(0.0);

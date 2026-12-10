@@ -107,6 +107,9 @@ export function crossoverPresets(
     // Phase 49 — and the 4-D figure block.
     if (src.generators.fourd !== undefined) result.generators.fourd = deepCopy(src.generators.fourd);
     else delete result.generators.fourd;
+    // Phase 58 — and the field-line figure block.
+    if (src.generators.fieldLines !== undefined) result.generators.fieldLines = deepCopy(src.generators.fieldLines);
+    else delete result.generators.fieldLines;
   }
 
   const maxWaves = Math.max(a.generators.waves.length, b.generators.waves.length);

@@ -34,6 +34,12 @@ const TAU = 2 * Math.PI;
 export const FLAME_ADDRESS_STEPS = 12;
 /** Measured build cost per particle-step (ms), the slow end (`t15`): sizes the look-ahead's slices. */
 const MS_PER_STEP = 7e-5;
+/**
+ * Phase 57 (`57.D10`) — `frozen` holds the build's pacing at `MS_PER_STEP` instead of learning it from
+ * `performance.now()`. Set ONLY by a compare half (`?compare=1`): two instances measuring their own timing would pace
+ * their builds differently and an A = B comparison would drift. Off everywhere else — the normal app is unchanged.
+ */
+export const FLAME_PACING = { frozen: false };
 
 export function genomeAt(c: FlameConfig, t: number): FlameGenome {
   const base: FlameGenome = c.finalTransform ? { transforms: c.transforms, finalTransform: c.finalTransform } : { transforms: c.transforms };
@@ -420,7 +426,7 @@ export function stepFlame(rt: FlameRuntime, c: FlameConfig, t: number, dtScale: 
   const t0 = performance.now();
   buildRange(b.g, b.cum, b.into, b.done, to);
   const spent = performance.now() - t0;
-  if (to > b.done && spent > 0 && spent < 200) {
+  if (!FLAME_PACING.frozen && to > b.done && spent > 0 && spent < 200) {
     rt.msPerStep += (spent / ((to - b.done) * FLAME_ADDRESS_STEPS) - rt.msPerStep) * 0.05;
   }
   b.done = to;

@@ -39,7 +39,7 @@ import {
   parallaxOf,
   refractionOf,
   timeWarpOf,
-  vortexOf,
+  vortexOf, cymaticsOf,
 } from '../../../post-processors/trans-map-chain.ts';
 /*
  * ⚠️ **21.12's §H SPLIT IS REVERSED (owner, 2026-09-23), AND THE RULE THAT REPLACES IT IS NOT "TWO OWNERS ARE
@@ -93,6 +93,7 @@ import type { ShapeNoticeKey } from '../field-measure.ts';
 import { FLOW_ARCHETYPES, getFlowArchetype } from '../../../post-processors/flow-archetypes.ts';
 import { IFS_PRESETS, getIfsPreset, defaultIfsParams } from '../../../post-processors/ifs-presets.ts';
 import { getAllPaletteNames, isGradientPalette } from '../../../presets/palettes.ts';
+import { MANDALA_COLOUR_DRIFT_MAX } from '../../../post-processors/mandala-layer.ts';
 import { PHYSARUM_TRAIL_COLOUR_AUTO, PHYSARUM_TRAIL_COLOUR_PRESET } from '../../../generators/physarum.ts';
 import { sliderMul } from '../../../exploration/slider-mappings.ts';
 import { ROT_STEP, fmtRotationRpm, posToRotation, rotationToPos } from '../../../core/rotation-track.ts';
@@ -221,6 +222,7 @@ import { modulatorSeconds, periodPhrase, SLOT_LABELS } from '../composer-model.t
  * makes reachable pool sizes unreachable. The pool owns the number; this file reads it.
  */
 import { LiquidPool } from '../../../generators/liquid-pool.ts';
+import { EXPOSURE_HALF_LIFE_MIN, EXPOSURE_HALF_LIFE_MAX, EXPOSURE_HALF_LIFE_DEFAULT, TRAIL_ON_TOP_DEFAULT } from '../../../core/exposure-law.ts';
 
 /**
  * Inverse of `sliderMul`: scale -> 0-1 slider position. Needed to place the handle when the value comes
@@ -770,6 +772,25 @@ export const COLOUR_DRIFT_TRACK = {
  *
  * `Off` at 0 rather than `0.000`, because 0 is categorical: the channel's hue does not move at all.
  */
+/**
+ * The Mandala's Colour Drift track: palette passes per minute, signed, ±`MANDALA_COLOUR_DRIFT_MAX`; squared so the slow end
+ * gets most of the travel; the centre snaps to Off (|pos| < 0.03). Stored on a 0.01 grid.
+ */
+export function posToMandalaDrift(pos: number): number {
+  const p = Math.max(-1, Math.min(1, Number.isFinite(pos) ? pos : 0));
+  if (Math.abs(p) < 0.03) return 0;
+  const q = Number((Math.round(MANDALA_COLOUR_DRIFT_MAX * p * p / 0.01) * 0.01).toFixed(2));
+  return q === 0 ? 0 : Math.sign(p) * q;
+}
+export function mandalaDriftToPos(v: number): number {
+  const c = Math.max(-MANDALA_COLOUR_DRIFT_MAX, Math.min(MANDALA_COLOUR_DRIFT_MAX, Number.isFinite(v) ? v : 0));
+  return Math.sign(c) * Math.sqrt(Math.abs(c) / MANDALA_COLOUR_DRIFT_MAX);
+}
+export function fmtMandalaDrift(v: number): string {
+  if (v === 0) return 'Off';
+  return `${v > 0 ? '+' : '\u2212'}${Math.abs(v).toFixed(2)} /min`;
+}
+
 export function fmtColourDrift(v: number): string {
   if (v === 0) return 'Off';
   return (v < 0 ? '-' : '') + Math.abs(v).toFixed(3);
@@ -1342,6 +1363,9 @@ export interface VisualFxControls {
   /** Phase 48 — the iterated-map blocks (copies; the setter writes the preset and the engine), and their readouts. */
   /** Phase 49 — the 4-D figure block. */
   getFourD(): FourDConfig | null;
+  /** Phase 58 — the field-line figure block. */
+  getFieldLines(): import('../../../generators/fieldlines/config.ts').FieldLinesConfig | null;
+  setFieldLines(c: import('../../../generators/fieldlines/config.ts').FieldLinesConfig | null): void;
   setFourD(config: FourDConfig | null): void;
   getLimitSet(): LimitSetConfig | null;
   setLimitSet(config: LimitSetConfig | null): void;
@@ -1349,7 +1373,7 @@ export interface VisualFxControls {
   setFlame(config: FlameConfig | null): void;
   getLimitSetWordCount(): number;
   getLimitSetMu(): [number, number] | null;
-  figureFieldAvailable(ch: 'word' | 'scale' | 'flameColour' | 'fibre' | 'wCoord'): boolean;
+  figureFieldAvailable(ch: 'word' | 'scale' | 'flameColour' | 'fibre' | 'wCoord' | 'fieldLine' | 'fieldSource' | 'fieldStrength'): boolean;
   /**
    * `generators.waveSpeed` — how fast the figure's modulators sweep. ⚠️ **NOT `WaveConfig.speed`**, which is
    * required by the type, interpolated by the Mixer, and read by nothing (invariant 13 if it were exposed).
@@ -1381,6 +1405,25 @@ export interface VisualFxControls {
    */
   getDecayFactor(): number;
   setDecayFactor(v: number): void;
+  /** Phase 58 `58.A` — the long exposure (`null` = off); `setExposure(null)` removes the block. */
+  getExposure(): import('../../../presets/types.ts').ExposureConfig | null;
+  setExposure(cfg: import('../../../presets/types.ts').ExposureConfig | null): void;
+  /** 2D Image Rotation, degrees per second (0 = off). */
+  getImageRotation(): number;
+  setImageRotation(v: number): void;
+  /** Phase 58 `58.H` — paper and ink (`null` = off). */
+  getPaperInk(): import('../../../post-processors/paper-ink.ts').PaperInkConfig | null;
+  setPaperInk(cfg: import('../../../post-processors/paper-ink.ts').PaperInkConfig | null): void;
+  /** Phase 58 `58.F` — the Mandala layer (`null` = off). */
+  getMandala(): import('../../../post-processors/mandala-layer.ts').MandalaConfig | null;
+  setMandala(cfg: import('../../../post-processors/mandala-layer.ts').MandalaConfig | null): void;
+  /** Phase 58 `58.C` — Particle Light (`null` = off). */
+  getParticleLight(): import('../../../core/particle-light.ts').ParticleLightConfig | null;
+  setParticleLight(cfg: import('../../../core/particle-light.ts').ParticleLightConfig | null): void;
+  /** Phase 58 `58.E` — the Angle mapping's folds and turn. */
+  getAngleColour(): { folds: number; turn: number };
+  setAngleColour(folds: number, turn: number): void;
+  getExposureCapability(): { float32: boolean; floatBlend: boolean; floatLinear: boolean; hasPalette: boolean };
   getCurlEnabled(): boolean;
   setCurlEnabled(on: boolean): void;
   getCurlTurbulence(): number;
@@ -2647,6 +2690,167 @@ export class VisualFxTab implements TabModule {
    * says the limit depends on the window precisely so a reader who resizes knows to expect a different
    * answer.
    */
+  /** Phase 58 `58.H` — **Paper & Ink**: on / off and its three choices; one setter with the whole block. */
+  private paperRows: HTMLElement[] = [];
+  private buildPaperInkSection(): HTMLElement {
+    const wrap = document.createElement('div');
+    wrap.appendChild(this.sectionTitle('Paper & Ink'));
+    type PI = import('../../../post-processors/paper-ink.ts').PaperInkConfig;
+    const cur = (): PI => this.controls.getPaperInk() ?? { paper: 'warm', ink: 'blueblack', density: 3 };
+    const sync = (): void => { const on = !!this.controls.getPaperInk(); for (const r of this.paperRows) r.style.display = on ? '' : 'none'; };
+    const put = (patch: Partial<PI>): void => { this.controls.setPaperInk({ ...cur(), ...patch }); };
+    wrap.appendChild(this.makeRow('Paper & Ink', this.check({ key: 'paperInkOn', get: () => !!this.controls.getPaperInk(),
+      set: v => { this.controls.setPaperInk(v ? cur() : null); sync(); } })));
+    const paper = this.makeRow('Paper', this.select({ key: 'paperInkPaper', options: [['warm', 'Warm'], ['white', 'White'], ['grey', 'Grey']],
+      get: () => cur().paper, set: v => put({ paper: v as PI['paper'] }) }));
+    const ink = this.makeRow('Ink', this.select({ key: 'paperInkInk', options: [['blueblack', 'Blue-black'], ['sepia', 'Sepia'], ['palette', 'The figure\u2019s colours']],
+      get: () => cur().ink, set: v => put({ ink: v as PI['ink'] }) }));
+    const dens = this.makeRow('Density', this.slider({ key: 'paperInkDensity', min: 0.5, max: 8, step: 0.125, decimals: 2,
+      get: () => cur().density, set: v => put({ density: v }) }));
+    wrap.append(paper, ink, dens);
+    this.paperRows = [paper, ink, dens];
+    this.paperSync = sync;
+    sync();
+    return wrap;
+  }
+  private paperSync: (() => void) | null = null;
+
+  /** Phase 58 `58.F` — **Mandala**: Strength 0 = off (absent); one setter with the whole block. */
+  private buildMandalaSection(): HTMLElement {
+    const wrap = document.createElement('div');
+    wrap.appendChild(this.sectionTitle('Mandala'));
+    type MC = import('../../../post-processors/mandala-layer.ts').MandalaConfig;
+    const cur = (): MC => this.controls.getMandala() ?? { strength: 0, folds: 7, scale: 0.12, drift: 0.05 };
+    const put = (patch: Partial<MC>): void => {
+      const next = { ...cur(), ...patch };
+      this.controls.setMandala(next.strength > 0 ? next : null);
+    };
+    wrap.appendChild(this.makeRow('Strength', this.slider({ key: 'mandalaStrength', min: 0, max: 1, step: 0.015625, decimals: 3,
+      get: () => this.controls.getMandala()?.strength ?? 0, set: v => put({ strength: v }) })));
+    wrap.appendChild(this.makeRow('Folds', this.select({ key: 'mandalaFolds',
+      options: [['5', '5'], ['7', '7'], ['9', '9'], ['11', '11']],
+      get: () => String(cur().folds), set: v => put({ folds: Number(v) as MC['folds'] }) })));
+    wrap.appendChild(this.makeRow('Scale', this.slider({ key: 'mandalaScale', min: 0.02, max: 0.5, step: 0.0078125, decimals: 3,
+      get: () => cur().scale, set: v => put({ scale: v }) })));
+    wrap.appendChild(this.makeRow('Drift', this.slider({ key: 'mandalaDrift', min: 0, max: 1, step: 0.0078125, decimals: 3,
+      get: () => cur().drift, set: v => put({ drift: v }) })));
+    // the colours (owner): the figure's palette or its own; what picks the colour; the colours flowing through the palette
+    wrap.appendChild(this.makeRow('Colours', this.select({ key: 'mandalaPalette',
+      options: [['', 'The figure\u2019s palette'], ...getAllPaletteNames()],
+      get: () => cur().palette ?? '', set: v => put({ palette: v }) })));   // '' = the figure's: `normaliseMandala` drops it
+    wrap.appendChild(this.makeRow('Colour By', this.select({ key: 'mandalaColourBy',
+      options: [['pattern', 'Pattern'], ['angle', 'Angle'], ['radius', 'Radius']],
+      get: () => cur().colourBy ?? 'pattern',
+      set: v => put({ colourBy: v === 'angle' || v === 'radius' ? v : 'pattern' }) })));   // 'pattern' is dropped as the default
+    wrap.appendChild(this.makeRow('Colour Drift', this.slider({ key: 'mandalaColourDrift', min: -1, max: 1, step: 0.001,
+      toPos: mandalaDriftToPos, fromPos: posToMandalaDrift, fmt: fmtMandalaDrift,
+      get: () => cur().colourDrift ?? 0, set: v => put({ colourDrift: v }) })));
+    return wrap;
+  }
+
+  /** Phase 58 `58.E` — the Angle mapping's Folds and Turn rows. */
+  private angleRows: HTMLElement[] = [];
+  /** Phase 58 `58.C` — the Particle Light rows below its Mode (all hidden when Off; Coupling only for the oscillators). */
+  private lightRows: { all: HTMLElement[]; coupling: HTMLElement | null } = { all: [], coupling: null };
+
+  /**
+   * Phase 58 `58.C` — **Particle Light**: one section, one mode at a time (`58.D9`). Every write goes through ONE setter
+   * with the whole block. Steps are negative powers of two or integers (rules §8 *Sliders*).
+   */
+  private buildParticleLightSection(): HTMLElement {
+    const wrap = document.createElement('div');
+    wrap.appendChild(this.sectionTitle('Particle Light'));
+    type PL = import('../../../core/particle-light.ts').ParticleLightConfig;
+    const cur = (): PL => this.controls.getParticleLight() ?? { mode: 'off', contrast: 0.8, speed: 0.5, scale: 60, coupling: 3 };
+    const put = (patch: Partial<PL>): void => {
+      const next = { ...cur(), ...patch };
+      this.controls.setParticleLight(next.mode === 'off' ? null : next);
+      this.syncLightRows();
+    };
+    wrap.appendChild(this.makeRow('Mode', this.select({
+      key: 'particleLightMode',
+      options: [['off', 'Off'], ['waves', 'Waves'], ['arcs', 'Strand arcs'], ['scan', 'Scan'], ['ripple', 'Ripple'], ['interference', 'Interference']],
+      get: () => cur().mode,
+      set: v => put({ mode: v as PL['mode'] }),
+    })));
+    const contrast = this.makeRow('Contrast', this.slider({ key: 'particleLightContrast', min: 0, max: 1, step: 0.03125, decimals: 2,
+      get: () => cur().contrast, set: v => put({ contrast: v }) }));
+    const speed = this.makeRow('Speed', this.slider({ key: 'particleLightSpeed', min: 0.0625, max: 3, step: 0.0625, decimals: 2,
+      get: () => cur().speed, set: v => put({ speed: v }) }));
+    const scale = this.makeRow('Scale', this.slider({ key: 'particleLightScale', min: 10, max: 400, step: 1, decimals: 0,
+      get: () => cur().scale, set: v => put({ scale: v }) }));
+    const coupling = this.makeRow('Coupling', this.slider({ key: 'particleLightCoupling', min: 0, max: 8, step: 0.125, decimals: 2,
+      get: () => cur().coupling ?? 3, set: v => put({ coupling: v }) }));
+    wrap.append(contrast, speed, scale, coupling);
+    this.lightRows = { all: [contrast, speed, scale, coupling], coupling };
+    this.syncLightRows();
+    return wrap;
+  }
+
+  private syncLightRows(): void {
+    const m = this.controls.getParticleLight()?.mode ?? 'off';
+    for (const r of this.lightRows.all) r.style.display = m === 'off' ? 'none' : '';
+    if (this.lightRows.coupling) this.lightRows.coupling.style.display = m === 'waves' || m === 'arcs' ? '' : 'none';
+  }
+
+  /** Phase 58 `58.A` — the rows below Long Exposure, shown only while it is on, and their precondition note. */
+  private exposureRows: HTMLElement[] = [];
+  private exposureNote: HTMLElement | null = null;
+
+  /**
+   * Phase 58 `58.A` / `58.B` — **Long Exposure**, directly under Trail Decay: the two together decide how long light stays.
+   * Every write goes through ONE setter with the whole block (`setExposure`), so the engine re-derives the trail's format
+   * and decay in its one owner (`applyFluidFeedbackState`). The half-life step is a negative power of two (rules §8
+   * *Sliders*: Chromium refuses an overshooting stop).
+   */
+  private buildExposureRows(tgt: HTMLElement): void {
+    const cur = (): import('../../../presets/types.ts').ExposureConfig =>
+      this.controls.getExposure() ?? { enabled: false, halfLife: EXPOSURE_HALF_LIFE_DEFAULT };
+    const put = (patch: Partial<import('../../../presets/types.ts').ExposureConfig>): void => {
+      this.controls.setExposure({ ...cur(), ...patch });
+      this.syncExposureRows();
+    };
+    tgt.appendChild(this.makeRow('Long Exposure', this.check({
+      key: 'exposureOn', get: () => this.controls.getExposure()?.enabled === true,
+      set: v => put({ enabled: v }),
+    })));
+    const half = this.makeRow('Half-life', this.slider({
+      key: 'exposureHalfLife', min: EXPOSURE_HALF_LIFE_MIN, max: EXPOSURE_HALF_LIFE_MAX, step: 0.5, decimals: 1,
+      get: () => cur().halfLife, set: v => put({ halfLife: v }), settleOnRelease: true,
+    }));
+    const top = this.makeRow('Trail on Top', this.slider({
+      key: 'exposureTrailOnTop', min: 0, max: 1, step: 0.03125, decimals: 2,
+      get: () => cur().trailOnTop ?? TRAIL_ON_TOP_DEFAULT, set: v => put({ trailOnTop: v }),
+    }));
+    const dens = this.makeRow('Density Colour', this.slider({
+      key: 'exposureDensityColour', min: 0, max: 1, step: 0.03125, decimals: 2,
+      get: () => cur().densityColour ?? 0,
+      set: v => put(v > 0 ? { densityColour: v } : { densityColour: 0 }),
+    }));
+    const note = document.createElement('div');
+    note.className = 'sl-vfx-note';
+    note.style.display = 'none';
+    for (const r of [half, top, dens]) tgt.appendChild(r);
+    tgt.appendChild(note);
+    this.exposureRows = [half, top, dens];
+    this.exposureNote = note;
+    this.syncExposureRows();
+  }
+
+  private syncExposureRows(): void {
+    const e = this.controls.getExposure();
+    const on = e?.enabled === true;
+    for (const r of this.exposureRows) r.style.display = on ? '' : 'none';
+    const note = this.exposureNote;
+    if (!note) return;
+    const cap = this.controls.getExposureCapability();
+    const reasons: string[] = [];
+    if (on && (e!.densityColour ?? 0) > 0 && !cap.hasPalette) reasons.push('Density Colour needs a palette — pick one in Visual FX → Colour.');
+    if (on && !cap.float32) reasons.push('This graphics card has no 32-bit float targets: long half-lives may stop fading.');
+    note.textContent = reasons.join(' ');
+    note.style.display = reasons.length ? '' : 'none';
+  }
+
   private updateZDepthNote(): void {
     const note = this.zDepthNote;
     if (!note) return;
@@ -2664,6 +2868,9 @@ export class VisualFxTab implements TabModule {
   }
 
   private syncVisibility(): void {
+    this.syncExposureRows();   // Phase 58 — the exposure's rows follow its switch
+    this.syncLightRows();      // Phase 58 — Particle Light's rows follow its mode
+    this.paperSync?.();        // Phase 58 — Paper & Ink's rows follow its switch
     const chain = this.controls.getTransMapChain();
     const show = (elem: HTMLElement | null, visible: boolean): void => {
       if (elem) elem.style.display = visible ? '' : 'none';
@@ -2983,8 +3190,8 @@ export class VisualFxTab implements TabModule {
     const secFraming = mk(), secBasis = mk(), secDeform = mk(), secAttractor = mk();
     const secRenderMode = mk(), secVolume = mk(), secLiquidSurface = mk(), secPerParticle = mk();
     const secSplat = mk(), secRibbon = mk(), secNeon = mk(), secDischarge = mk(), secConnections = mk();
-    const secFilm = mk(), secPalette = mk(), secDye = mk();
-    const secTransMap = mk();
+    const secFilm = mk(), secPalette = mk(), secDye = mk(), secLight = mk(), secPaper = mk();
+    const secTransMap = mk(), secMandala = mk();
     const secCohesion = mk(), secLiquidField = mk(), secFluid = mk(), secCurl = mk(), secPhysarum = mk();
     let tgt: HTMLElement = secFraming;
 
@@ -3087,7 +3294,7 @@ export class VisualFxTab implements TabModule {
      * and Speed multiplies the actual rate (`generator.update(dt * speedFactor)`), which is why the readout
      * is deliberately NOMINAL RPM and the TOOLTIP says so.
      */
-    tgt.appendChild(this.tripletRow('Rotation', {
+    const rotRow = this.tripletRow('Rotation', {
       key: 'rotationSpeed', min: -1, max: 1, step: ROT_STEP,
       captions: ['X', 'Y', 'Z'],
       get: () => this.controls.getRotationSpeed(),
@@ -3097,7 +3304,38 @@ export class VisualFxTab implements TabModule {
         + 'X and Y tumble the figure toward and across the camera, Z spins it in the picture plane. '
         + 'The numbers are NOMINAL: Speed above multiplies the actual rate, so at 0.5× a 2 rpm spin takes two '
         + 'minutes. Saved with the preset.',
-    }));
+    });
+    /*
+     * 2D Image Rotation — a FOURTH cell on the Rotation row, at its right (owner): the finished image turned in the
+     * picture plane, on the same RPM track as X / Y / Z. Its own `key` (`imageRotation`) carries its own tooltip.
+     */
+    {
+      const trip = rotRow.querySelector('.sl-vfx-triplet');
+      const cell = document.createElement('div');
+      cell.className = 'sl-vfx-triplet-cell';
+      const cap = document.createElement('span');
+      cap.className = 'sl-vfx-triplet-caption';
+      cap.textContent = '2D';
+      cell.appendChild(cap);
+      const imgRot = this.slider({
+        key: 'imageRotation', min: -1, max: 1, step: ROT_STEP,
+        get: () => this.controls.getImageRotation(),
+        set: (v) => this.controls.setImageRotation(v),
+        toPos: rotationToPos, fromPos: posToRotation, fmt: fmtRotationRpm,
+      });
+      // named like its three neighbours (`tripletRow` labels each `Rotation X` … — v8 `34.5`)
+      const imgInput = imgRot.querySelector('input');
+      imgInput?.setAttribute('aria-label', 'Rotation 2D');
+      // ⚠️ Laid out EXACTLY like a triplet cell — caption, track, readout UNDER it (owner) — by moving the slider's own
+      // input and readout out of its side-by-side wrap: the elements (and so the control's sync and tooltip) are the ones
+      // `slider()` registered; only their parent and the readout's class change.
+      const imgValue = imgRot.querySelector('span');
+      if (imgInput) cell.appendChild(imgInput);
+      if (imgValue) { imgValue.className = 'sl-vfx-triplet-value'; cell.appendChild(imgValue); }
+      if (imgRot.title) cell.title = imgRot.title;   // the wrap carried the tooltip; the cell now does
+      trip?.appendChild(cell);
+    }
+    tgt.appendChild(rotRow);
 
     /*
      * v8 `33.3` — `Travel`, a triplet by `33.D7`.
@@ -3993,6 +4231,24 @@ export class VisualFxTab implements TabModule {
     // --- Colour Palette section (21.4a) — the per-preset override, downstream of the look it composes with ---
     tgt = secPalette;
     tgt.appendChild(this.buildPaletteSection());
+    // Phase 58 `58.E` — the Angle mapping's two rows, shown only under that mapping (`updatePaletteRows`).
+    {
+      const folds = this.makeRow('Folds', this.slider({
+        key: 'angleFolds', min: 1, max: 12, step: 1, decimals: 0,
+        get: () => this.controls.getAngleColour().folds,
+        set: v => { const a = this.controls.getAngleColour(); this.controls.setAngleColour(v, a.turn); },
+      }));
+      const turn = this.makeRow('Turn', this.slider({
+        key: 'angleTurn', min: 0, max: 120, step: 0.5, decimals: 1,
+        get: () => this.controls.getAngleColour().turn,
+        set: v => { const a = this.controls.getAngleColour(); this.controls.setAngleColour(a.folds, v); },
+      }));
+      tgt.append(folds, turn);
+      this.angleRows = [folds, turn];
+    }
+    // Phase 58 `58.C` — Particle Light, its own section in the Colour group.
+    tgt = secLight;
+    tgt.appendChild(this.buildParticleLightSection());
 
     // --- Attractor section ---
     tgt = secAttractor;
@@ -4476,6 +4732,7 @@ export class VisualFxTab implements TabModule {
       get: () => this.controls.getDecayFactor(),
       set: v => { this.controls.setDecayFactor(v); },
     })));
+    this.buildExposureRows(tgt);
     // Directly under the Mode dropdown it gates on — see `buildLiquidSection`'s own comment for why the
     // position is load-bearing rather than cosmetic.
     tgt = secLiquidSurface;
@@ -4730,8 +4987,10 @@ export class VisualFxTab implements TabModule {
     gFigure.body.append(secFraming, secBasis, secDeform, secAttractor);
     gParticles.body.append(secRenderMode, secVolume, secLiquidSurface, secPerParticle,
       secSplat, secRibbon, secNeon, secDischarge, secConnections);
-    gColour.body.append(secFilm, secPalette);
-    gImage.body.append(secTransMap);
+    gColour.body.append(secFilm, secPalette, secLight, secPaper);
+    secPaper.appendChild(this.buildPaperInkSection());   // Phase 58 `58.H`
+    gImage.body.append(secTransMap, secMandala);
+    secMandala.appendChild(this.buildMandalaSection());   // Phase 58 `58.F`
     gFields.body.append(secCohesion, secLiquidField, secDye, secFluid, secCurl, secPhysarum);
     el.append(gFigure.wrap, gParticles.wrap, gColour.wrap, gImage.wrap, gFields.wrap);
 
@@ -5788,7 +6047,8 @@ export class VisualFxTab implements TabModule {
   private paletteMappingOptions(): [string, string][] {
     return PALETTE_MAPPING_ORDER
       .filter(m => {
-        if (m === 'word' || m === 'scale' || m === 'flameColour' || m === 'fibre' || m === 'wCoord') {
+        if (m === 'word' || m === 'scale' || m === 'flameColour' || m === 'fibre' || m === 'wCoord'
+          || m === 'fieldLine' || m === 'fieldSource' || m === 'fieldStrength') {
           return this.controls.figureFieldAvailable(m) || this.controls.getPaletteSelection().mapping === m;
         }
         const ch = m === 'escape' ? 'escape' : (m === 'trapPoint' || m === 'trapAxis') ? 'trap'
@@ -5820,6 +6080,7 @@ export class VisualFxTab implements TabModule {
     this.syncKey('overlayPaletteMapping');
 
     show(this.indexColourPanel, sel.mapping === 'index');
+    for (const r of this.angleRows) show(r, sel.mapping === 'angular');   // Phase 58
     // Phase 47 — the trap rows follow the resolved mapping (two sources: the override and the look).
     for (const { row, kind } of this.trapRows) {
       show(row, kind === 'point' ? sel.mapping === 'trapPoint' : sel.mapping === 'trapAxis');
@@ -6353,6 +6614,7 @@ export class VisualFxTab implements TabModule {
     if (isStatic) body.appendChild(this.buildStaticFieldBody(index, layer));
     else if (layer.style === 7) body.appendChild(this.buildRefractionBody(index, layer));
     else if (layer.style === 10) body.appendChild(this.buildVortexBody(index, layer));
+    else if (layer.style === 13) body.appendChild(this.buildCymaticsBody(index, layer));   // Phase 58
     else if (layer.style === 12) body.appendChild(this.buildConformalBody(index, layer));
     row.appendChild(body);
     this.layerBodies[index] = body;
@@ -7301,6 +7563,49 @@ export class VisualFxTab implements TabModule {
    * present and the fallback stops applying. Writing the resolved block pins the inherited centre; writing a
    * partial `{ swirl }` would silently snap the eye back to (0.5, 0.5) on the first touch of the swirl slider.
    */
+  /** Phase 58 `58.G` — a style-13 layer's block, written whole (the vortex's rule). */
+  private setCymatics(index: number, patch: Partial<ReturnType<typeof cymaticsOf>>): void {
+    const chain = this.controls.getTransMapChain();
+    const entry = chain[index];
+    if (!entry) return;
+    entry.cymatics = { ...cymaticsOf(entry), ...patch };
+    this.controls.setTransMapChain(chain);
+    if (this.pipelineReadout) this.pipelineReadout.textContent = this.controls.getTransMapPipelineDescription();
+  }
+
+  private static readonly CY_MARKERS = { strength: 'sl-vfx-cy-strength', modes: 'sl-vfx-cy-modes', period: 'sl-vfx-cy-period' };
+
+  /** Phase 58 `58.G` — the Cymatics layer's body: Strength, Modes, Period, and the precondition the probe found. */
+  private buildCymaticsBody(index: number, layer: TransMapLayer): HTMLElement {
+    const body = document.createElement('div');
+    body.className = 'sl-vfx-cy-body';
+    const M = VisualFxTab.CY_MARKERS;
+    const c = cymaticsOf(layer);
+    const hint = document.createElement('p');
+    hint.className = 'sl-tab-desc';
+    hint.style.cssText = 'margin:2px 0 4px 0;font-size:10px;';
+    hint.textContent = 'Pulls the trail toward the still lines of a vibrating plate, the pattern changing slowly. It shows '
+      + 'with a long trail (Trail Decay near 0.99) — on a short trail the pull has no time to gather anything.';
+    body.appendChild(hint);
+    body.appendChild(this.layerSlider(M.strength, 'Strength', c.strength,
+      { min: 0, max: 1, step: 0.01, title: 'How hard the trail is pulled toward the plate’s still lines, as a fraction of 8% of the '
+        + 'smaller frame side — the same unit as the other field styles’ Strength.' },
+      (v) => this.setCymatics(index, { strength: v })));
+    body.appendChild(this.layerSlider(M.period, 'Period', c.period,
+      { min: 4, max: 60, step: 0.5, title: 'Seconds for one pattern of still lines to melt into the next.' },
+      (v) => this.setCymatics(index, { period: v })));
+    const sel = document.createElement('select');
+    sel.className = `sl-dropdown ${M.modes}`;
+    sel.title = 'The size of the plate’s cells: Low gives a few large ones, High many fine ones.';
+    for (const [v, t] of [['low', 'Low'], ['mid', 'Mid'], ['high', 'High']] as const) {
+      const o = document.createElement('option'); o.value = v; o.textContent = t; sel.appendChild(o);
+    }
+    sel.value = c.modes;
+    sel.addEventListener('change', () => this.setCymatics(index, { modes: sel.value as 'low' | 'mid' | 'high' }));
+    body.appendChild(this.makeRow('Modes', sel));
+    return body;
+  }
+
   private setVortex(index: number, patch: Partial<ReturnType<typeof vortexOf>>): void {
     const chain = this.controls.getTransMapChain();
     const entry = chain[index];

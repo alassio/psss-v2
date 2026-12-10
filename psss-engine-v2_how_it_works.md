@@ -164,6 +164,7 @@ substantially the original mathematics. The full account is
     - [9.4.3 Why tiles need a brightness compensation, and why it is narrow](#943-why-tiles-need-a-brightness-compensation-and-why-it-is-narrow)
     - [9.4.4 Slots, eviction and the blit](#944-slots-eviction-and-the-blit)
   - [9.5 Numerical robustness](#95-numerical-robustness)
+  - [9.6 Side-by-side compare](#96-side-by-side-compare)
 - [10. The Export and Import Formats](#10-the-export-and-import-formats)
   - [10.1 Four artefacts, three formats](#101-four-artefacts-three-formats)
   - [10.2 The five blocks](#102-the-five-blocks)
@@ -1978,6 +1979,27 @@ particle's fourth coordinate after the rotation, `(w + 1)/2` (exact on the spher
 coordinate*, drives size, opacity or lightness. These reach the point and splat passes; ribbons and neon lines colour by
 depth.
 
+### 1.10 Field-line figures
+
+A figure type whose particles lie on the **field lines** of a few sources (`generators/fieldlines/`). Four kinds:
+
+| Kind | Field | Lines |
+|---|---|---|
+| Dipoles (1–4) | `B = (3(m·r̂)r̂ − m)/|r|³`, divergence-free | close from pole to pole; seeded on each pole's polar cap, where its large loops start |
+| Charges (2–6, alternating sign) | `E = Σ q r̂/|r|²` | leave the positive charges, end on the negative ones |
+| Corona (4–24) | small dipoles on a sphere of radius 0.62, tangential moments | short arches off the surface |
+| Formula | saddle, vortex pair, limit cycle (bounded 3-D extensions) | seeded on a sphere of radius 0.85 |
+
+Each line is integrated with RK4 along the **normalised** field (constant arc-length steps of 0.02), from a seed on a small
+sphere around its source, and ends inside another source, outside the bound (1.8) or at its length. Every seed yields a
+line, however short, and the particle budget is shared **equally per line**, so a particle keeps its line from one pose to
+the next; neighbouring indices are neighbouring points on a line (strand order). **Motion** (precess, orbit, breathe) moves
+the sources; the figure is re-traced every 0.25 s, the trace of the next pose spread over six frames, and the particles
+glide from one pose to the next — the glide toward a pose begins only once it is complete and holds if the next is late.
+*Flow* rotates each line's run of particles along it. The figure fills the curve's buffer slot, so every operator
+downstream treats it like a curve. Three colour channels: the line, the source it left, and the field strength
+(log-normalised).
+
 ## 2. Stage 2 — Field Systems That Move Particles
 
 Six field systems can push particles around after stage 1 has placed them. They are mathematically
@@ -2389,6 +2411,25 @@ at runtime — with no dye painted it degrades to the chosen ramp.
 
 ---
 
+### 3.5 Screen-space colour sources and Particle Light
+
+Two field mappings are computed every frame from the projected positions, on every figure: **Crowding** — particles per
+12 px cell summed over the 3 × 3 neighbourhood, normalised by the occupied cells' 95th percentile and smoothed per particle
+with a 0.3 s time constant — and **Angle around the centre** — `(atan2(y − cy, x − cx)/2π · folds + t/turn) mod 1`. Both
+reach the shader through the field channel (mapping 6), so they act on the point and splat passes only.
+
+**Particle Light** multiplies each particle's lightness channel by `1 − c + c·f`, `c` the contrast and `f ∈ [0, 1]` the
+light (`core/particle-light.ts`), after projection:
+
+- *Waves*: Kuramoto oscillators `θ̇ = ω + K·r·sin(ψ − θ)`, `r e^{iψ}` the mean phase of the particle's own and the eight
+  surrounding grid cells (cell = Scale px) — local coupling only, so the phases form drifting waves and never one
+  whole-figure pulse; natural rates seeded ±15 % around Speed, so a preset's light is the same every time.
+- *Strand arcs*: the same with the index neighbours `i ± 1, i ± 2`.
+- *Scan*: a Gaussian band of width Scale swept through view space along an axis that slowly turns.
+- *Ripple*, *Interference*: `½(1 + cos(k|p − s| − ωt))` from one orbiting source, or the mean of two.
+
+The patterns are fixed in view space, so a turning figure turns through them; the light runs on the figure's clock.
+
 ## 4. Stage 4 — 3D Transform and Projection
 
 ### 4.1 Scale, then rotation
@@ -2471,7 +2512,8 @@ compositor stretches one into the other.** When those two disagree the browser d
 GL code is wrong about anything, and the console is clean — so the symptom is "the figure has the wrong
 proportions" with nothing to blame.
 
-> ⚠️ **The sizing therefore MEASURES the canvas's own box** rather than reconstructing it from the
+> ⚠️ **The sizing therefore MEASURES the box the canvas sits in** — the picture panel, which the canvas
+> fills except while 2D Image Rotation enlarges it (below) — rather than reconstructing it from the
 > window and the panel widths. Reconstruction failed in two ways at once: the fullscreen branch used
 > `window.innerWidth`, which is the box's *future* value while the panel animation is still running, so
 > leaving full screen could leave the backing store at the full-screen width inside a half-width box
@@ -2485,6 +2527,43 @@ proportions" with nothing to blame.
 > A `ResizeObserver` would be the more correct instrument and is deliberately **not** used: it fires
 > once per animation frame for the whole transition, and every resize that resolves to a new size
 > rebuilds both FBO sets and clears the accumulated trail.
+
+#### 2D Image Rotation: a larger canvas, the same view
+
+**Rotation 2D** (`overlay.imageRotation`, degrees per second, signed like the figure's rotation, ±60)
+turns the *finished* picture in the plane of the screen. It exists for the looks that fill the view and
+so stop showing the figure's own turning — Long Exposure, Paper & Ink, Cymatics. Absent or 0 it is off,
+and off the layout and every factor below are exactly the normal ones.
+
+While it is on:
+
+- the canvas becomes a **square as large as the view's diagonal**, centred in the picture panel, which
+  clips it; each frame the page rotates the canvas element (a CSS transform — no GL pass), by the rate
+  × the frame time × **Speed**. Because the square covers the view at every angle, no corner is ever
+  empty;
+- the **render budget is spent against the VIEW, not the square**, so the part on screen is exactly as
+  sharp as with the rotation off. The square's extra pixels are the price — about 2× the drawing work at
+  16:9, more on a narrower view. A ceiling of four budgets on the square keeps an ultra-wide screen from
+  allocating without bound;
+- every subsystem that sizes itself from the canvas reads the **view reference** instead — the view's
+  share of the canvas, shorter side, width and height, and width + height. The figure's fit, the
+  perspective and the displacement scale, the outlier cap, the Translation Map's gains (refract, vortex,
+  cymatics, the static fields), the procedural flow, Electric Discharge, Particle Light's patterns, the
+  mandala's wavelength, the liquid pool's seeding and the vignette all keep the size they have on the
+  normal screen. A turned view under an unchanged square (portrait to landscape at the same diagonal)
+  rebuilds and refits like a resize.
+
+| stays in canvas pixels, deliberately | why |
+|---|---|
+| particle size, bloom, the dye's injection radius | already pixel-sized: the same pixels on screen |
+| the fluid, physarum and dye simulations | fixed 512² grids stretched over the canvas: while the image rotates their grain covers the larger square and looks a little coarser |
+| the preview tiles | they never rotate |
+
+Held under Node by `viewrefcheck`: every library figure lands on the same view pixels (within 0.01 px)
+on the enlarged canvas, both when a preset boots with the rotation on and when it is switched on; figures
+that resample at random keep their spread within 1 %. Measured in a browser on frozen poses, the
+figure's extent matches to the pixel; bloom's widest halo adds about 0.1 % mean brightness over the
+larger square.
 
 ---
 
@@ -2878,6 +2957,23 @@ Three limits are worth knowing:
   tiles omit grading; a slowed preset's tile can look a little brighter than the full view.
 
 ---
+
+### 6.6 Long Exposure
+
+The figure's history measured in seconds of half-life: the per-frame survival is `0.5^(dt/halfLife)` (re-timed by Effects
+follow Speed like the trail), on a separate **32-bit** buffer the warps never touch — at a 20 s half-life the per-frame fade
+is about 0.03 %, below a 16-bit float's precision. The frame's deposits are measured as the particle target **after** the
+draws minus a copy taken right **before** them, and `exposure·k + max(after − before, 0)` is written by a shader into the
+other half of a ping-pong — no float blending is needed, and the result is exact for either warp order and with the trail
+blur. (Warping a long trail instead was measured: warped and blurred every frame for seconds, it dissolves into a wash.)
+
+The exposure is shown through a **log-density** map with a black point,
+`v = log(1 + max(L − floor, 0)/a) / log(1 + (ref − floor)/a)`, the hue kept, then through the sRGB curve; `floor`, `a` and
+`ref` are the lit pixels' 20th percentile, median and 99.7th percentile, read from a 64² reduction asynchronously (a fence,
+about four times a second) and glided over 1 s. **Density colour** mixes in the preset's palette sampled at `v`, times `v`.
+**Trail on Top** then adds the preset's ordinary trail — its own warp included — as `top · (1 − e^{−trail})` per channel
+(default 0.5), so the familiar figure floats over its history. The tone map's curve and exposure are skipped (the picture
+is already mapped); lift, gamma, gain, saturation and vignette still apply. The preview tiles do not run the exposure.
 
 ## 7. Stage 7 — Translation Map: Warping the Image
 
@@ -4058,6 +4154,15 @@ the swap.
 
 ---
 
+### 7.11 Cymatics
+
+Style 13, a field: each pixel is pulled toward the nodal lines of a square plate's standing wave, the Chladni mode
+`φ = cos(m x)cos(n y) − cos(n x)cos(m y)` at `x = π·d` (`d` the vortex's aspect-correct coordinates). The unit pull is
+`−φ·∇φ/|∇φ|·½` (peak 1), scaled by `Strength · 8 % · min(w, h)` pixels — the convention every field style uses, so a
+Strength means the same at any resolution and in a tile. The field cross-fades (smoothstep) through three mode pairs per
+*Modes* setting — low (1,2) (2,3) (1,3), mid (2,5) (3,4) (3,5), high (4,7) (5,6) (3,7) — one change per *Period*. A pull of a
+few pixels per frame only gathers a visible pattern in a long trail.
+
 ## 8. Stage 8 — Grading: Bloom, Tone Map, Film Look
 
 Everything in this stage operates on the HDR image. **Read the order off the code, not off a diagram** —
@@ -4415,6 +4520,26 @@ never reached anyway.
 > that varies the starting state can see that.
 
 ---
+
+### 8.6 Paper and ink, and the Mandala layer
+
+**Paper and ink** is a pass after the grade: the graded image is rendered into an 8-bit target and presented as
+`paper · exp(−k · d · (1 − ink))` (Beer–Lambert), `d` the graded luminance, `ink` the ink's reflectance (blue-black, sepia,
+or 45 % of the pixel's own hue). A black frame is plain paper, so a reel's black transition is a paper-coloured pause.
+
+The **Mandala layer** is drawn into the trail just before the particles: `m = Σₖ cos(2π(x cos θₖ + y sin θₖ)/λ + φₖ(t))`,
+`θₖ = 2πk/N`, folded into bands and coloured through the palette. It is drawn at `Strength × (1 − the trail's survival this
+frame)`, so its steady brightness is exactly Strength whatever the trail length — a layer added at full strength into a
+trail keeping `d` of each frame would settle at `Strength/(1 − d)`.
+
+Its colour is a palette lookup at a coordinate `u`; the brightness stays the pattern's value. **Colours** picks the
+palette (absent = the figure's; a name without a table falls back to it). **Colour By** picks `u`'s base: the pattern value
+(the default), the angle `atan2(y, x)/π + 1` (0..2 around the centre) or the radius `r / (¼ · the view's shorter side)`.
+**Colour Drift** adds a phase accumulated on the figure's clock, `passes per minute / 60` per second (±12, so it follows
+Speed and a changed rate continues from where the colours are). Whenever the base is not the pattern or the phase is not 0,
+`u = mirror(base + phase)`, the palette walked to and fro (`1 − |1 − 2·fract(u/2)|`), so neither the angle's wrap nor the
+drift's ever shows a seam. With the default colouring and no drift `u` is the pattern value exactly, so a block without the
+colour fields draws as before.
 
 ## 9. Stage 9 — Composition and Reliability
 
@@ -4874,6 +4999,50 @@ its position.
 
 ---
 
+### 9.6 Side-by-side compare
+
+The Mixer's **Compare A | B** shows Deck A and Deck B in full screen, A on the left half and B on the right, each in its
+own original form rather than the blend, so that a small change between two presets can be seen while both run.
+
+**Two complete engines.** A preset needs the whole pipeline — the figure, the renderer, the trail, every Translation Map
+layer, the materials and the fields — and the engine runs one of each, so each half is the application itself in an
+embedded frame, opened on the page's own address with `?compare=1` (and `slot=A` or `B`). A half shows only its canvas,
+forwards every key and click to the page, and draws nothing until its preset starts. The page hands each half the
+preset's whole body, not its name, so a preset imported or edited in this session compares as it is. Deck A, as the Mixer adopts it on entry, is the LIVE preset — the working preset with the live Visual FX overlay, the same capture Export writes — so an unsaved edit compares too; a Deck A picked in the Mixer is the stored preset. Both deck lists are rebuilt from the library each time the Mixer opens, so a preset imported in this session can be either deck. While the view is
+open the page's own picture is suspended, so only the two halves draw.
+
+**The frame lock.** Both halves live in the page's event loop and receive every animation frame together, but each
+document reads the frame instant on its own clock, and two readings of one frame were measured up to 1.4 ms apart. A
+half therefore does not take its time step from that reading: it advances by one **fixed step per frame** — the page's
+measured frame interval, handed over at the start — on its own time line, so both halves compute the same step from
+the same numbers, and a frame the machine drops is dropped by both. Start, pause and resume are agreed as an absolute
+instant placed half-way between two of the page's frames, so a fraction of a millisecond of clock difference can never
+put the two halves on different frames; a message, which can arrive in different frames, never triggers them directly.
+
+```
+  half, each frame:   if  frame instant ≥ agreed start  →  re-seed, apply the preset
+                      if  running                       →  time += fixed step;  draw the frame at `time`
+```
+
+**The same randomness.** In compare mode each half draws its random numbers from one seeded generator, re-seeded with
+the same seed at every start, so two identical presets draw identical pictures and a change appears as exactly that
+change for as long as the two halves consume random numbers alike.
+
+**One adaptation held still.** A moving flame paces its build by how long its own build steps took; two engines
+measuring their own timing would pace differently and drift apart, so in compare mode the pacing is held at its
+starting value. The normal application is unaffected.
+
+**A stated limit.** Physarum, fluid advection, the Translation Map's flow force and Fluid Feedback at *Levelled*
+strength read their results back from the graphics card when it has them, never by waiting for it. Two halves may
+receive such a result a frame apart, so presets using those features stay in step in time but may differ slightly in
+the field they feed back. Everything else is identical frame for frame.
+
+| Key | What it does |
+|---|---|
+| **Esc**, a **click**, or leaving full screen | close the view and return to the Mixer |
+| **Space** | pause both halves on the same frame, and resume them together |
+| **R** | restart both from the beginning, still in step |
+
 ## 10. The Export and Import Formats
 
 This chapter documents the formats the engine **writes** and **reads**: the preset object, the library
@@ -4914,6 +5083,23 @@ library is the **deduped union of seven TypeScript groups plus the legacy JSON**
 reached by adding the groups up overstates the library, and a refinement being settled makes the union
 **one smaller** — which is a change of **basis**, not an event. Count by importing the composed library
 and taking its keys; never by summing the sources, and never by counting indentation in the JSON.
+
+### 10.1a Blocks a preset may carry from the long-exposure, light, field-line and image-rotation features
+
+Every one is optional; absent means off, and the engine then takes its ordinary path.
+
+| Block | Fields |
+|---|---|
+| `overlay.exposure` | `enabled`, `halfLife` (0.5–20 s), `trailOnTop` (0–1, optional, absent = 0.5), `densityColour` (0–1, optional) |
+| `overlay.particleLight` | `mode` (`waves` / `arcs` / `scan` / `ripple` / `interference`), `contrast` (0–1), `speed` (0.05–3), `scale` (10–400 px), `coupling` (0–8, oscillator modes only) |
+| `overlay.angleColour` | `folds` (1–12), `turn` (0–120 s) — read under `paletteMapping: 'angular'` |
+| `overlay.mandala` | `strength` (0–1), `folds` (5 / 7 / 9 / 11), `scale` (0.02–0.5), `drift` (0–1); optional `palette` (a palette name; absent = the figure's), `colourBy` (`angle` / `radius`; absent = the pattern), `colourDrift` (passes per minute, ±12; absent = still) |
+| `overlay.paperInk` | `paper` (`warm` / `white` / `grey`), `ink` (`blueblack` / `sepia` / `palette`), `density` (0.5–8) |
+| `overlay.imageRotation` | degrees per second, signed (±60); absent / 0 = off — the finished picture turned in the plane of the screen (§4.3) |
+| `generators.fieldLines` | `kind` (`dipoles` / `charges` / `corona` / `formula`), `count`, `lines` (4–64), `length` (0.5–4), `flow` (0–1), `motion` (`still` / `precess` / `orbit` / `breathe`), `motionRate` (0.01–0.5), `formula` (`saddle` / `vortexPair` / `limitCycle`) |
+| a chain layer's `cymatics` (style 13) | `strength` (0–1), `modes` (`low` / `mid` / `high`), `period` (4–60 s) |
+
+New palette mappings: `crowding`, `angular`, `fieldLine`, `fieldSource`, `fieldStrength`. New figure type: `fieldlines`.
 
 ### 10.2 The five blocks
 

@@ -126,6 +126,14 @@ export type BooleanFacetKey =
   | 'particles:neonLines' | 'particles:electricDischarge' | 'particles:connections' | 'particles:symmetryFold' | 'particles:symmetry3d'
   // v8 Phase 30 — ONE key for all three model-space deformation operators (30.D18).
   | 'particles:deformed'
+  // Phase 58 (`58.A`, `58.B`) — the long exposure, and its density colour.
+  | 'particles:exposure' | 'particles:densityColour'
+  // Phase 58 (`58.C`) — Particle Light (any mode).
+  | 'particles:particleLight'
+  // Phase 58 (`58.F`) — the Mandala layer.
+  | 'tm:mandala'
+  // Phase 58 (`58.H`) — paper and ink.
+  | 'particles:paperInk'
   // 4. MOTION & FIELDS
   | 'motion:curlNoise' | 'motion:cohesion' | 'motion:fluidAdvection' | 'motion:physarum'
   | 'motion:liquidField' | 'motion:dye' | 'motion:forceField' | 'motion:forceGate'
@@ -151,7 +159,7 @@ export type BooleanFacetKey =
   // Phase 48 (`48.7`) — the iterated-map figure types.
   | 'figure:limitset' | 'figure:flame'
   // Phase 49 (`49.5`) — the 4-D figure type.
-  | 'figure:fourd'
+  | 'figure:fourd' | 'figure:fieldlines'
   // Phase 56 (`56.C2`) — an arrangement of copies (Phase 45, DETECTED), the wave basis's Sharpness (33/34), Grow (34).
   | 'figure:copies' | 'figure:sharpness' | 'figure:grow'
   // 8. COLOUR & GRADE — Phase 56 (`56.C2`): Colour Travels (Phase 51), read through the generator's own gate.
@@ -744,6 +752,22 @@ const MOTION_GROUP: FacetGroup = {
         || (r.ov.taperDepthX ?? 0) !== 0 || (r.ov.taperDepthY ?? 0) !== 0 || (r.ov.taperDepthZ ?? 0) !== 0
         || (r.ov.bendDepthX ?? 0) !== 0 || (r.ov.bendDepthY ?? 0) !== 0 || (r.ov.bendDepthZ ?? 0) !== 0
         || (r.ov.invertAmount ?? 0) > 0),
+    // Phase 58 `58.A` — the long exposure (a structural look: one chip for the block, its density colour a second).
+    bool('particles:exposure', 'Long Exposure',
+      'Presets whose light lasts for seconds and is shown through a log-density tone map — figures paint their own history.',
+      (r) => r.ov.exposure?.enabled === true),
+    bool('particles:paperInk', 'Paper & Ink',
+      'Presets shown as ink on a light paper — pen drawing and brushwork instead of light on black.',
+      (r) => !!r.ov.paperInk),
+    bool('tm:mandala', 'Mandala',
+      'Presets with a quasi-crystal mandala drawn behind the figure.',
+      (r) => !!r.ov.mandala && (r.ov.mandala.strength ?? 0) > 0),
+    bool('particles:particleLight', 'Particle Light',
+      'Presets whose particles\' brightness moves by itself — phase waves, strand arcs, a scan, ripples or interference.',
+      (r) => !!r.ov.particleLight && r.ov.particleLight.mode !== 'off'),
+    bool('particles:densityColour', 'Density Colour',
+      'Presets whose long exposure is coloured by how much light has piled up, through their palette.',
+      (r) => r.ov.exposure?.enabled === true && (r.ov.exposure.densityColour ?? 0) > 0),
     bool('motion:followSpeed', 'Effects follow Speed',
       'Presets whose trail, warps, Fluid Feedback, dye field and echoes run at the figure\'s Speed.',
       (r) => r.ov.effectsFollowSpeed === true),
@@ -950,7 +974,11 @@ const FIGURE_GROUP: FacetGroup = {
       'Presets whose figure lives in four dimensions — a Hopf fibration of linked circles — '
       + 'turned in 4-D and projected. Reads the resolved figure type.',
       (r) => r.figureType === 'fourd'),
-    // v8 Phase 41 (`41.S7`) — the growing curves: every plant demo and the two non-plant growth demos.
+    // Phase 58 (`58.I`) — the field-line figure type.
+    bool('figure:fieldlines', 'Field lines',
+      'Presets whose figure is the field lines of moving poles, charges, a corona or a formula field.',
+      (r) => r.figureType === 'fieldlines'),
+        // v8 Phase 41 (`41.S7`) — the growing curves: every plant demo and the two non-plant growth demos.
     bool('figure:copies', 'Copies',
       'Wave figures arranged as copies of one figure (Arrange copies in the Composer) — detected from the waves themselves, as the Composer does.',
       (r) => r.copies),

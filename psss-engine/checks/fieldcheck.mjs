@@ -229,9 +229,10 @@ function loadStaticField() {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
   }).outputText;
   const exports = {};
-  // `import type` statements erase to nothing, so `require` is never actually reached.
+  // `import type` statements erase to nothing; the one runtime import is the view reference (2D Image Rotation), handed
+  // over at its identity — the normal view, which is what every clause here measures.
   const fn = new Function('exports', 'require', js + '\n;return exports;');
-  return fn(exports, () => ({}));
+  return fn(exports, (p) => (String(p).includes('view-ref') ? { VIEW_REF: { scale: 1, sumScale: 1, sx: 1, sy: 1 } } : {}));
 }
 
 let SF;
@@ -2127,7 +2128,7 @@ console.log('\n=== M. the depth field and the warp agree on which end of the sca
   const rangeM = /const depthRange = ([^;]+);/.exec(lissSrc);
   const depthM = /this\.depths\[i\] = Math\.max\(0, Math\.min\(1, \(z - perspZ\) \/ depthRange\)\)/.test(lissSrc);
   chk('the generator\'s depth normalisation is still the (z - perspZ)/depthRange form this section measures',
-    rangeM !== null && depthM && /this\.perspectiveZ = -\(newWidth \+ newHeight\) \/ 2/.test(lissSrc),
+    rangeM !== null && depthM && /this\.perspectiveZ = -\(newWidth \+ newHeight\)(?: \* VIEW_REF\.sumScale)? \/ 2/.test(lissSrc),
     `depthRange = ${rangeM ? rangeM[1].trim() : 'NOT FOUND'}, depths[i] form ${depthM ? 'matched' : 'CHANGED'}`);
   if (rangeM && depthM) {
     let ok = true, worst = '';

@@ -55,7 +55,8 @@ const MAX_DIAG = Math.hypot(3840, 2160); // 4K, 4406 px
 // 1. lissajous.ts velocity outlier cap — `diag * 0.1`, above which velocities[i] is zeroed. This is
 //    what stops a culled particle registering as a huge frame-to-frame step, and is the reason no
 //    `distance^2 > 900` test exists here despite older docs describing one.
-const capM = gen.match(/const outlierCap = Math\.sqrt\([^)]*\)[^*]*\*\s*([\d.]+)/);
+// 2D Image Rotation: the cap is measured on the VIEW (`* VIEW_REF.scale`, 1 normally) before the multiplier.
+const capM = gen.match(/const outlierCap = Math\.sqrt\([^)]*\)[^*]*\*\s*(?:VIEW_REF\.scale\s*\*\s*)?([\d.]+)/);
 chk('lissajous.ts outlierCap multiplier is parseable', !!capM, capM ? `${capM[1]} * diag` : 'pattern drifted');
 if (capM) {
   const g = MAX_DIAG * Number(capM[1]);

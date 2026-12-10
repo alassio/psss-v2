@@ -96,6 +96,21 @@ export class MixerTab implements TabModule {
    * showing a look the rows no longer describe. **One owner, two buttons.**
    */
   private resetToEntry: (() => void) | null = null;
+  /** Phase 57 — opens the side-by-side compare view on two preset bodies (absent: no Compare button). */
+  private readonly openCompare: ((a: UnifiedPreset, b: UnifiedPreset) => void) | null;
+  private compareBtn: HTMLButtonElement | null = null;
+  /**
+   * Phase 57 (owner 2026-12-07) — Deck A as the LIVE preset was when the tab was entered: the working preset with the
+   * live Visual FX overlay, i.e. exactly what Export would save. The tab's `Reset` returns Deck A to it.
+   */
+  private deckAEntry: UnifiedPreset | null = null;
+  /**
+   * Phase 57 (owner 2026-12-07) — the LIVE preset list. ⚠️ `presetNames` is a construction-time snapshot, so a preset
+   * IMPORTED during the session was in neither deck list, and a picker choice of it wrote a value the hidden select had
+   * no option for — a silent no-op (the deck stayed empty). The lists are rebuilt from this on every tab entry.
+   */
+  private readonly getPresetNames: (() => string[]) | null;
+  private compareReason: HTMLDivElement | null = null;
   /** The sentence under the recipes; see `updateSourceLine`. */
   private sourceLine: HTMLParagraphElement | null = null;
   private getLiveOverlay: (() => OverlayState) | null;
@@ -112,7 +127,11 @@ export class MixerTab implements TabModule {
     getLiveOverlay?: () => OverlayState,
     resetToEntry?: () => void,
     pickerConfig: MixerPickerConfig | null = null,
+    openCompare?: (a: UnifiedPreset, b: UnifiedPreset) => void,
+    getPresetNames?: () => string[],
   ) {
+    this.openCompare = openCompare ?? null;
+    this.getPresetNames = getPresetNames ?? null;
     if (pickerConfig) {
       this.picker = new PresetPicker({
         tileRenderer: pickerConfig.tileRenderer,
@@ -164,13 +183,14 @@ export class MixerTab implements TabModule {
         if (this.state.deckB) this.applyCrossfade();
         else this.state.setWorkingPreset(deepCopy(preset), 'deck-a');
       }
+      this.refreshCompare();
     }, activeName);
     this.deckASelect = deckASelect;
     el.appendChild(deckASection);
 
-    // Initialize deckA state to the active preset
+    // Initialize deckA state to the active preset — Phase 57: the LIVE one (see `activate`), the library copy only as a fallback.
     if (activeName && this.state) {
-      const active = this.getPreset(activeName);
+      const active = this.deckAEntry ?? this.livePreset() ?? this.getPreset(activeName);
       if (active) this.state.deckA = deepCopy(active);
     }
 
@@ -188,9 +208,11 @@ export class MixerTab implements TabModule {
         this.state.deckB = deepCopy(preset);
         this.applyCrossfade();
       }
+      this.refreshCompare();
     }, this.state?.deckB?.metadata.name);
     this.deckBSelect = deckBSelect;
     el.appendChild(deckBSection);
+    if (this.openCompare) el.appendChild(this.buildCompareSection());
     el.appendChild(this.buildSourceSection());
 
     // Crossfader
@@ -486,6 +508,34 @@ export class MixerTab implements TabModule {
     return snap;
   }
 
+  /** Phase 57 — both deck lists rebuilt from the live library, each keeping its current value. */
+  private refreshDeckOptions(): void {
+    if (!this.getPresetNames) return;
+    this.presetNames = this.getPresetNames();
+    for (const select of [this.deckASelect, this.deckBSelect]) {
+      if (!select) continue;
+      const keep = select.value;
+      const first = select.options[0];   // the '— Select preset for Deck … —' entry
+      select.replaceChildren(...(first ? [first] : []));
+      for (const name of this.presetNames) {
+        const opt = document.createElement('option');
+        opt.value = name;
+        opt.textContent = name;
+        select.appendChild(opt);
+      }
+      if (keep) { MixerTab.ensureOption(select, keep); select.value = keep; }
+    }
+    this.syncDeckButtons();
+  }
+
+  private static ensureOption(select: HTMLSelectElement, name: string): void {
+    if ([...select.options].some((o) => o.value === name)) return;
+    const opt = document.createElement('option');
+    opt.value = name;
+    opt.textContent = name;
+    select.appendChild(opt);
+  }
+
   private createDeckSection(label: string, onSelect: (name: string) => void, defaultValue?: string): { section: HTMLElement; select: HTMLSelectElement } {
     const section = document.createElement('div');
     section.className = 'sl-section';
@@ -529,6 +579,8 @@ export class MixerTab implements TabModule {
       button.addEventListener('click', () => {
         if (!this.container || !this.picker) return;
         this.picker.open(this.container, `Deck ${label}: pick a preset`, select.value, (name) => {
+          // The picker lists the LIVE library; a name newer than this select's options gets its option first.
+          MixerTab.ensureOption(select, name);
           select.value = name;
           select.dispatchEvent(new Event('change', { bubbles: true }));
         });
@@ -549,6 +601,45 @@ export class MixerTab implements TabModule {
       const label = select.selectedOptions[0]?.textContent ?? '';
       button.textContent = `${label} \u25BE`;   // the empty option's own text when nothing is chosen
     }
+  }
+
+  /**
+   * Phase 57 (`57.1`) — **Compare A | B**: both decks in their ORIGINAL form, side by side and frame-locked (`ui/compare-view.ts`).
+   * ⚠️ The decks' bodies, never the crossfaded result. ⚠️ Disabled WITH ITS REASON while a deck is empty — the Mixer's
+   * own rule for a control that cannot act.
+   */
+  private buildCompareSection(): HTMLElement {
+    const section = document.createElement('div');
+    section.className = 'sl-section';
+    const btn = document.createElement('button');
+    btn.className = 'sl-btn';
+    btn.textContent = 'Compare A | B';
+    btn.title = TAB_TIPS['mixer.compare']!;
+    btn.setAttribute('aria-label', 'Compare A and B side by side');
+    btn.addEventListener('click', () => {
+      const a = this.state?.deckA, b = this.state?.deckB;
+      if (a && b && this.openCompare) this.openCompare(deepCopy(a), deepCopy(b));
+    });
+    section.appendChild(btn);
+    const reason = document.createElement('div');
+    reason.className = 'sl-mix-note';
+    reason.textContent = 'Pick a preset for both decks to compare them.';
+    section.appendChild(reason);
+    this.compareBtn = btn;
+    this.compareReason = reason;
+    this.refreshCompare();
+    return section;
+  }
+
+  private refreshCompare(): void {
+    if (!this.compareBtn || !this.compareReason) return;
+    const ok = !!(this.state?.deckA && this.state?.deckB);
+    this.compareBtn.disabled = !ok;
+    // The panel's buttons have no disabled style of their own, so the state is drawn here — a disabled button that looks live
+    // reads as broken.
+    this.compareBtn.style.opacity = ok ? '' : '0.45';
+    this.compareBtn.style.cursor = ok ? '' : 'not-allowed';
+    this.compareReason.style.display = ok ? 'none' : '';
   }
 
   private applyCrossfade(): void {
@@ -585,14 +676,30 @@ export class MixerTab implements TabModule {
 
   activate(): void {
     if (!this.state || !this.deckASelect) return;
+    this.refreshDeckOptions();
     const activeName = this.state.workingPreset?.metadata.name ?? '';
     if (!activeName) return;
     this.deckASelect.value = activeName;
     this.syncDeckButtons();   // a programmatic write fires no `change`
-    // Always sync deckA to the current working preset on tab entry,
-    // even if the dropdown value didn't change (preset content may differ).
-    const libPreset = this.getPreset(activeName);
-    this.state.deckA = deepCopy(libPreset ?? this.state.workingPreset!);
+    /*
+     * Phase 57 (owner 2026-12-07: *"I want that the exact current preset is used as A (unless it is freshly selected in
+     * the Mixer tab) … such that temporary changes not saved or exported can be compared"*). ⚠️ **Deck A on entry is the
+     * LIVE preset, no longer the library copy**: the working preset with the live Visual FX overlay — the same capture
+     * Export makes. The library copy dropped every unsaved edit, and a Deck B pick then blended from it and overwrote the
+     * edits on screen too. A Deck A picked IN the Mixer is still the stored preset (the select's handler).
+     */
+    this.deckAEntry = this.livePreset() ?? (this.getPreset(activeName) ? deepCopy(this.getPreset(activeName)!) : null);
+    if (this.deckAEntry) this.state.deckA = deepCopy(this.deckAEntry);
+    this.refreshCompare();
+  }
+
+  /** The working preset with the live Visual FX overlay — what Export would save (`panel.ts` `exportPreset`). */
+  private livePreset(): UnifiedPreset | null {
+    const w = this.state?.workingPreset;
+    if (!w) return null;
+    const copy = deepCopy(w);
+    if (this.getLiveOverlay) copy.overlay = this.getLiveOverlay();
+    return copy;
   }
 
   reset(entryPreset: UnifiedPreset): void {
@@ -617,8 +724,10 @@ export class MixerTab implements TabModule {
       this.deckASelect.value = activeName;
       this.syncDeckButtons();   // a programmatic write fires no `change`
     }
-    const preset = this.getPreset(activeName);
+    // Phase 57 — back to Deck A as it was on entry (the live preset, unsaved edits included).
+    const preset = this.deckAEntry ?? this.getPreset(activeName);
     if (preset) this.state.deckA = deepCopy(preset);
+    this.refreshCompare();
   }
 
   deactivate(): void { this.picker?.close(); }

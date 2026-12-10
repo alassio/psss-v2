@@ -1,8 +1,8 @@
 # PSSS V2 — new generation Particle Systems Screen Saver
 
-<!-- LATEST-RELEASE:BEGIN — generated from release-notes/v1.30.0.md; edit that file, never this block -->
-> **🆕 Latest release: [v1.30.0](https://github.com/alassio/psss-v2/releases/tag/v1.30.0)** — **Random figures now close, the filter finds every feature, and switching presets is faster.** Randomise keeps a closed figure closed — a curve that met its own start still does after any number of presses — while still giving you new figures. The **Filter ▾** drawer gains chips for the features that had none: copies, Sharpness, Grow, Effects follow Speed, Colour Travels and Fluid Feedback's Drive, Focus, Shape and Levelled strength. And the picture's shader programs are now compiled once per session instead of at every preset change, so a typical switch takes a few milliseconds instead of tens.
-> [What's new, and the downloads →](https://github.com/alassio/psss-v2/releases/tag/v1.30.0)
+<!-- LATEST-RELEASE:BEGIN — generated from release-notes/v1.34.4.md; edit that file, never this block -->
+> **🆕 Latest release: [v1.34.4](https://github.com/alassio/psss-v2/releases/tag/v1.34.4)** — **Light, time and field lines: long exposures, light that moves by itself, mandalas, cymatics, ink on paper and a new figure type — plus a side-by-side compare in the Mixer.** Long Exposure lets the light a particle leaves last for seconds, so a figure paints veils and brush strokes; Particle Light makes the brightness ripple through the figure on its own; a Mandala can sit behind any figure, in colours of its own that flow; Cymatics gathers the trail onto the still lines of a vibrating plate; Paper & Ink turns the whole picture into a drawing; and the new **Field lines** figure draws the field lines of moving magnetic poles, charges and coronal loops. **Rotation 2D** turns the finished picture for the looks that fill the screen. The Mixer gains **Compare A | B**, the two decks running side by side on the same frames, and **R** now restarts the current preset.
+> [What's new, and the downloads →](https://github.com/alassio/psss-v2/releases/tag/v1.34.4)
 <!-- LATEST-RELEASE:END -->
 
 [![A live frame from the PSSS V2 engine — click to run it in your browser](manual-images/hero.png)](https://alassio.github.io/psss-v2/)
@@ -143,6 +143,7 @@ Some URL parameters are useful while developing:
 | `?reel=2` | Run the **performance test reel**: 29 presets covering every kind of cost, each measured for 5 s in full screen after a 10 s settle, then a log is downloaded and shown. Click once to go full screen. Implies `?perf=1`. |
 | `?screensaver=1` | Behave like the Windows screensaver: play, and quit on the first key press, click or mouse move. |
 | `?preset=<name>` | Start on a named preset instead of a random one, e.g. `?preset=Quader`. |
+| `?compare=1` | Used by the Mixer's **Compare A \| B**: the page runs as one half of the side-by-side view, waiting for its preset. Not for opening by hand. |
 | `?tab=<name>` | Open the Lab on a named tab, e.g. `?tab=reel`, `?tab=visual-fx`. |
 | `?renderscale=1` | Render at the display's native resolution instead of the default performance cap. |
 | `?perf=1` | Show a small performance readout: the main view's frame rate and frame times, the CPU and (where the browser can measure it) GPU time of each part of the frame, and per thumbnail grid how much it draws. Use it to judge a slower machine. |

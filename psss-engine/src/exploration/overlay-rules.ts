@@ -508,6 +508,12 @@ export const UNCONDITIONAL_KEYS = [
    */
   'fractalFoldLimit', 'fractalFoldScale',
   'fractalFoldLimitDepth', 'fractalFoldLimitRate', 'fractalFoldScaleDepth', 'fractalFoldScaleRate',
+  /*
+   * 2D Image Rotation — the STRONG claim: `main.ts` reads a written 0 exactly as absent (rate 0, so the enlarged layout and
+   * the CSS rotation never run — `syncImageRotationLayout`), its identity in `SCALAR_IDENTITIES` is 0, and the export
+   * is gated on `!== 0`, so no exported preset gains it. `mixercheck` §C went red once presets carried the key.
+   */
+  'imageRotation',
 ] as const;
 
 /**
@@ -964,6 +970,47 @@ export const OVERLAY_RULES = {
   // (24.D15). The bounds are the engine's own clamp, `SPEED_MIN`/`SPEED_MAX` in `visual-fx.ts`; the library
   // authors 0.1–5 on 243 presets at a median of 1 (measured 2026-10-05).
   // Phase 55 (`55.D7`) — snapped at the midpoint; the Randomiser never flips it.
+  // 2D Image Rotation — a speed like the figure's own rotation: it blends; the Randomiser leaves it alone (a framing choice
+  // made for the looks that fill the view, and switching it on or off rebuilds the layout).
+  imageRotation: {
+    group: 'motion', law: { kind: 'lerp' },
+    mutate: { kind: 'frozen', why: 'a framing choice for the looks that fill the view; switching it on or off rebuilds the canvas.' },
+    scale: { kind: 'none', why: 'no row scales it' },
+  },
+  // Phase 58 `58.H` — Paper and ink: snaps; the Randomiser never switches it on (`58.D25`: it changes the whole picture).
+  paperInk: {
+    group: 'visual', law: { kind: 'snap' },
+    mutate: { kind: 'frozen', why: 'Phase 58 (58.D25): paper and ink turns the whole picture into a bright drawing — never switched by the Randomiser.' },
+    scale: { kind: 'none', why: 'no row scales it' },
+  },
+  // Phase 58 `58.F` — the Mandala layer: snaps; the Randomiser leaves it alone (`58.D25` — recorded deviation, as Particle Light).
+  mandala: {
+    group: 'visual', law: { kind: 'snap' },
+    mutate: { kind: 'frozen', why: 'Phase 58 (58.D25): a background layer is chosen for a figure, not varied by the Randomiser.' },
+    scale: { kind: 'none', why: 'no row scales it' },
+  },
+  // Phase 58 `58.C` — Particle Light: the block snaps at the midpoint (its mode is categorical) and the Randomiser leaves it
+  // alone (`58.D25` — recorded deviation: the spec allowed a Wild switch; frozen until the owner asks for it).
+  particleLight: {
+    group: 'visual', law: { kind: 'snap' },
+    mutate: { kind: 'frozen', why: 'Phase 58 (58.D25): a light mode is a look chosen for a figure, not varied by the Randomiser.' },
+    scale: { kind: 'none', why: 'no row scales it' },
+  },
+  // Phase 58 `58.E` — the Angle mapping's folds and turn: a small block that snaps (the folds are an integer; blending two
+  // wedge counts reads as a jump either way); the Randomiser leaves it alone (`58.D25`).
+  angleColour: {
+    group: 'color', law: { kind: 'snap' },
+    mutate: { kind: 'frozen', why: 'Phase 58 (58.D25): the Angle mapping\'s wedges are chosen with the mapping, not varied alone.' },
+    scale: { kind: 'none', why: 'no row scales it' },
+  },
+  // Phase 58 `58.A` (`58.D25`) — the long exposure block snaps at the midpoint and the Randomiser never touches it: turning it
+  // on or off changes the character of the whole picture (a structural look, like Paper & Ink), not a value to vary.
+  exposure: {
+    group: 'visual', law: { kind: 'snap' },
+    mutate: { kind: 'frozen', why: 'Phase 58 (58.D25): the long exposure changes the whole picture’s character — never '
+      + 'switched by the Randomiser.' },
+    scale: { kind: 'none', why: 'no row scales it' },
+  },
   effectsFollowSpeed: {
     group: 'motion', law: { kind: 'snap' },
     mutate: { kind: 'frozen', why: 'Phase 55 (55.D7): flipping it changes the trail length, the warp strength and the '

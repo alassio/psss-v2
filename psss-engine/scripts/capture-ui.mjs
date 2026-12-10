@@ -82,6 +82,11 @@ const EXTRA_SHOTS = [
    */
   { tab: 'mixer', file: 'lab-mixer-picker' },
   /*
+   * Phase 57 — the Mixer's Compare A | B open: two decks picked, the comparison running, R pressed just before the shot so
+   * the two name labels are showing. `shotSel: 'body'` — the view covers the whole window, not the panel.
+   */
+  { tab: 'mixer', file: 'lab-mixer-compare', shotSel: 'body' },
+  /*
    * ---- Visual FX: ONE GROUP PER SHOT ----
    *
    * ⚠️ **`group` REPLACED `scrollTo` FOR THIS TAB AND THE DIFFERENCE IS WHAT THE READER SEES.** The old
@@ -216,6 +221,14 @@ const EXTRA_SHOTS = [
   // preset whose Drive is Gravity, so the steady-drive rows are LIVE rather than hidden.
   { tab: 'visual-fx', file: 'lab-visual-fx-fluid-feedback', group: 'Image', preset: 'Fluid Feedback Bloom Rain',
     scrollTo: 'Wake Mix' },
+  // The light-and-time sections, each on the demo that switches its feature on (so the gated rows are live): the Long
+  // Exposure rows under Trail Decay; Particle Light (with Coupling — the oscillator modes only) and Paper & Ink below it;
+  // the Mandala with its colour rows. ⚠️ `scrollTo` leaves its target at the BOTTOM — each anchor is its section's last row.
+  { tab: 'visual-fx', file: 'lab-visual-fx-long-exposure', group: 'Particles', preset: 'Dual Spiral Wind Long Exposure',
+    scrollTo: 'Density Colour' },
+  { tab: 'visual-fx', file: 'lab-visual-fx-particle-light', group: 'Colour', preset: 'Hopf Torus Flow Waves',
+    scrollTo: 'Coupling' },
+  { tab: 'visual-fx', file: 'lab-visual-fx-mandala', group: 'Image', preset: 'Rose Mandala', scrollTo: 'Colour Drift' },
   { tab: 'visual-fx', file: 'lab-visual-fx-fields', group: 'Fields' },
   /*
    * ⚠️ **THE FOUR GATED FIELD BODIES ARE TICKED ON for this second Fields shot** - `Liquid Field`,
@@ -281,6 +294,8 @@ const EXTRA_SHOTS = [
    */
   { tab: 'composer', file: 'lab-composer-growth', preset: 'Plant Wild', scrollTo: 'Growth' },
   { tab: 'composer', file: 'lab-composer-tetra', preset: 'Curve Tetra Pyramids', scrollTo: 'Rule' },
+  // The field-line figure's controls (Field, Formula, Sources, Lines, Length, Flow, Motion, Motion Rate), on a field-line demo.
+  { tab: 'composer', file: 'lab-composer-fieldlines', preset: 'Field Lines Corona', scrollTo: 'Motion Rate' },
   /*
    * v8 Phase 44 — the PRODUCTION editor: Customize picked on a growth-symbol plant (Fork Tree) and on the random one (Wild
    * Plant, its alternatives and weights). Its PREP picks Customize and scrolls the editor to the top (`scroll`).
@@ -651,6 +666,16 @@ const PREP = {
   'lab-composer-productions-random': [['option', 'customize'], ['wait', 1200], ['scroll', '.sl-prod-row', 150]],
   'lab-composer-editas': [['option', 'customize'], ['wait', 1200], ['scroll', '.sl-prod-row', 260]],
   'lab-composer-copies': [['click', 'button[aria-label="Arrange copies"]'], ['wait', 1200], ['scroll', '.sl-composer-copies', 200]],
+  'lab-mixer-compare': [
+    ['deck', 0, 'Living Blue'],
+    ['deck', 1, 'Projection'],
+    ['wait', 1500],
+    ['click', 'button[aria-label="Compare A and B side by side"]'],
+    ['wait', 15000],
+    ['key', 'r'],
+    ['wait', 700],
+    ['holdLabels'],
+  ],
   'lab-mixer-picker': [
     ['click', 'button[aria-label="Choose the preset for Deck B"]'],
     ['wait', 1500],
@@ -706,6 +731,23 @@ async function prep(page, file) {
       await page.waitForTimeout(a);
     } else if (kind === 'key') {
       await page.keyboard.press(a);
+    } else if (kind === 'holdLabels') {
+      // Phase 57 — keep the compare view's name labels showing for the shot: the element screenshot waits for the page to
+      // settle first, which outlasts their ~3 s fade (two captures came out without them).
+      await page.evaluate(() => document.querySelectorAll('.psss-compare-label').forEach((l) => {
+        l.style.transition = 'none';
+        l.style.opacity = '1';
+      }));
+    } else if (kind === 'deck') {
+      // Phase 57 — a Mixer deck, picked as the deck picker picks it: its hidden <select> written, `change` fired.
+      const ok = await page.evaluate(([i, name]) => {
+        const sel = document.querySelectorAll('.sl-tab-content [data-tab="mixer"] select.sl-dropdown')[i];
+        if (!sel) return false;
+        sel.value = name;
+        sel.dispatchEvent(new Event('change'));
+        return sel.value === name;
+      }, [a, b]);
+      if (!ok) problems.push(`${file}: prep deck ${a} could not pick ${b}`);
     } else if (kind === 'fill') {
       const loc = page.locator(a).first();
       if (await loc.count() === 0) { problems.push(`${file}: prep fill ${a} matched nothing`); continue; }
@@ -1290,7 +1332,7 @@ if (MODE === 'panels' || MODE === 'all') {
         await page.waitForTimeout(700);
       }
       await prep(page, extra.file);
-      await shoot(page, '.right-panel', extra.file);
+      await shoot(page, extra.shotSel ?? '.right-panel', extra.file, !extra.shotSel);
     }
   }
   await page.close();

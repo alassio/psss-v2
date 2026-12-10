@@ -326,6 +326,8 @@ export interface GeneratorConfig {
   flame?: FlameConfig;
   /** Phase 49 — the 4-D figure block (dormant blocks are kept too). */
   fourd?: FourDConfig;
+  /** Phase 58 — the field-line figure block (dormant blocks are kept too). */
+  fieldLines?: import('../generators/fieldlines/config.ts').FieldLinesConfig;
   /** Wave phase advance per unit time. Default 0.05 when absent. */
   waveSpeed?: number;
   /** Rotation SPEED per axis, degrees/second — accumulated every frame. */
@@ -403,7 +405,9 @@ export interface WaveConfig {
  * ⚠️ `RENDER_MODE_LABELS`' lesson applies verbatim: a union buys type safety, **not enumeration
  * coverage.** `FIGURE_TYPE_BY_KEY` is the total `Record` that supplies the coverage.
  */
-export type FigureType = 'lissajous' | 'attractor' | 'lsystem' | 'limitset' | 'flame' | 'fourd';
+export type FigureType = 'lissajous' | 'attractor' | 'lsystem' | 'limitset' | 'flame' | 'fourd'
+  // Phase 58 (`58.I`) — the field lines of moving poles, charges, a corona or a named formula field.
+  | 'fieldlines';
 
 /**
  * Does the figure move on its own, with no modulation and no rotation?

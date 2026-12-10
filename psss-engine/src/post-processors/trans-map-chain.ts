@@ -1,3 +1,4 @@
+import { VIEW_REF } from '../core/view-ref.ts';   // 2D Image Rotation: the view, not the canvas
 import type {
   BandSplitConfig,
   OverlayState,
@@ -142,6 +143,9 @@ export const TRANS_MAP_STYLES: readonly StyleMeta[] = [
   // rather than from the displacement texture, so a chain of nothing but a conformal layer is a
   // working warp and it counts toward `needsWarp`.
   { style: 12, name: 'Conformal',         domain: 'field', ownBody: true },
+  // Phase 58 `58.G` — a FIELD like the vortex: an analytic offset of its own (the gradient of standing plate modes), so a
+  // chain of nothing but a Cymatics layer is a working warp and it counts toward `needsWarp`.
+  { style: 13, name: 'Cymatics',          domain: 'field', ownBody: true },
 ];
 
 /**
@@ -296,6 +300,7 @@ export function normaliseChain(raw: readonly TransMapLayer[] | undefined): Trans
     // ⚠️ `centre` is a nested object, so it needs its own copy — spreading `l.vortex` would SHARE it, and the
     // UI mutates the eye position in place from a drag. The same trap `zoomCenter` above avoids.
     if (l.vortex) layer.vortex = { ...l.vortex, ...(l.vortex.centre ? { centre: { ...l.vortex.centre } } : {}) };
+    if (l.cymatics) layer.cymatics = { ...l.cymatics };   // Phase 58 — flat, one spread
     // v8 30.4 — `centre` AND `mobius` are both nested, so both need their own copy: spreading
     // `l.conformal` would SHARE them, and a snapshot would then change under the UI's row edits.
     if (l.conformal) layer.conformal = {
@@ -406,6 +411,13 @@ export const VORTEX_DEFAULTS: Required<Omit<VortexConfig, 'centre'>> & { centre:
   falloff: 'gaussian',
 };
 
+/**
+ * Phase 58 `58.G` — style 13 defaults. ⚠️ **A non-zero Strength**, the vortex's reason: a newly added layer must show,
+ * and a Cymatics layer is only ever added on purpose. The probe (`p107f` D) found the pull invisible at an ordinary trail
+ * — it needs a long trail, which the layer's hint says.
+ */
+export const CYMATICS_DEFAULTS: Required<import('../presets/types.ts').CymaticsConfig> = { strength: 0.4, modes: 'mid', period: 12 };
+
 /** Style 11 defaults. **`amount: 0` is byte-identical to today**; near/far are the spec's measured pair. */
 export const PARALLAX_DEFAULTS: Required<ParallaxConfig> = {
   amount: 0.0,
@@ -472,6 +484,38 @@ export function conformalOf(layer: TransMapLayer | undefined): Required<Omit<Con
     mobius: { ...CONFORMAL_DEFAULTS.mobius, ...(c?.mobius ?? {}) },
     centre: c?.centre ?? layer?.zoomCenter ?? { x: 0.5, y: 0.5 },
   };
+}
+
+/** Phase 58 — a style-13 layer's block with every default filled and clamped. */
+export function cymaticsOf(layer: TransMapLayer | undefined): Required<import('../presets/types.ts').CymaticsConfig> {
+  const c = layer?.cymatics;
+  const fin = (v: unknown, lo: number, hi: number, d: number): number => (typeof v === 'number' && Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : d);
+  return {
+    strength: fin(c?.strength, 0, 1, CYMATICS_DEFAULTS.strength),
+    modes: c?.modes === 'low' || c?.modes === 'high' ? c.modes : 'mid',
+    period: fin(c?.period, 4, 60, CYMATICS_DEFAULTS.period),
+  };
+}
+
+/** Phase 58 — the three mode pairs (m, n) each Modes setting cycles through, one cross-fade per `period`. */
+export const CYMATICS_MODE_PAIRS: Readonly<Record<'low' | 'mid' | 'high', readonly [number, number][]>> = {
+  low: [[1, 2], [2, 3], [1, 3]], mid: [[2, 5], [3, 4], [3, 5]], high: [[4, 7], [5, 6], [3, 7]],
+};
+
+/**
+ * Phase 58 — the CPU twin of the shader's `cymaticsOffset()`, the unit pull at a point in plate coordinates `d` (the
+ * vortex's `(uv − 0.5)·res/minDim`): `−φ·∇φ/|∇φ| · ½`, φ the Chladni mode `cos(m x)cos(n y) − cos(n x)cos(m y)` at
+ * `x = π·d.x`. Its peak magnitude is 1 (|φ| ≤ 2), so `gain = strength · 8 % · minDim` px is the peak pull. Exported for
+ * `exposurecheck` §G (the law, and that the pull points TOWARD the nodal lines).
+ */
+export function cymaticsUnit(dx: number, dy: number, m: number, n: number): [number, number] {
+  const x = Math.PI * dx, y = Math.PI * dy;
+  const phi = Math.cos(m * x) * Math.cos(n * y) - Math.cos(n * x) * Math.cos(m * y);
+  const gx = -m * Math.sin(m * x) * Math.cos(n * y) + n * Math.sin(n * x) * Math.cos(m * y);
+  const gy = -n * Math.cos(m * x) * Math.sin(n * y) + m * Math.cos(n * x) * Math.sin(m * y);
+  const g = Math.hypot(gx, gy);
+  if (!(g > 1e-9)) return [0, 0];
+  return [(-phi * gx / g) * 0.5, (-phi * gy / g) * 0.5];
 }
 
 export function vortexOf(layer: TransMapLayer | undefined): Required<Omit<VortexConfig, 'centre'>> & {
@@ -615,7 +659,7 @@ export function vortexOffsetAt(
   h: number,
   out: Float64Array,
 ): void {
-  const minDim = Math.max(Math.min(w, h), 1);
+  const minDim = Math.max(Math.min(w, h) * VIEW_REF.scale, 1);
   // Pixels relative to the eye, normalised by min(w,h) — the same step that makes the eye ROUND on a 16:9
   // canvas in the shader. `centreX/Y` are normalised UV, so the eye in pixels is `centre * resolution`.
   const dx = (x - centreX * w) / minDim;
@@ -699,6 +743,7 @@ export function isLegacyExpressible(chain: readonly TransMapLayer[]): boolean {
     && !l.timeWarp
     && !l.bandSplit
     && !l.vortex
+    && !l.cymatics
     && !l.conformal
     && !l.parallax
     && isStaticFieldDefault(l.staticField);
@@ -870,6 +915,8 @@ export interface ChainPlan {
    * own offset from an analytic term, so a chain of nothing but a conformal layer is a working warp.
    */
   conformalLayer: TransMapLayer | null;
+  /** Phase 58 `58.G` — the enabled style-13 (Cymatics) layer, if any. A FIELD: it counts toward `needsWarp`. */
+  cymaticsLayer: TransMapLayer | null;
   /** The enabled style-8 (Time Warp) layer, if any. A modifier — see `bandLayer`. */
   timeWarpLayer: TransMapLayer | null;
   /** The enabled style-11 (Depth Parallax) layer, if any. A modifier — see `bandLayer`. */
@@ -921,6 +968,7 @@ export function buildChainPlan(chain: readonly TransMapLayer[]): ChainPlan {
   const bandLayer = live.find(l => l.style === 9) ?? null;
   const vortexLayer = live.find(l => l.style === 10) ?? null;
   const conformalLayer = live.find(l => l.style === 12) ?? null;   // v8 30.4
+  const cymaticsLayer = live.find(l => l.style === 13) ?? null;    // Phase 58
   const parallaxLayer = live.find(l => l.style === 11) ?? null;
   const echoLayer = live.find(l => l.style === ECHO_STYLE) ?? null;
   const needsWarp = staticStyles.length > 0
@@ -928,7 +976,8 @@ export function buildChainPlan(chain: readonly TransMapLayer[]): ChainPlan {
     || fluidLayer !== null
     || refractLayer !== null
     || vortexLayer !== null
-    || conformalLayer !== null;   // v8 30.4 — a field style, so it can turn the pass on by itself
+    || conformalLayer !== null   // v8 30.4 — a field style, so it can turn the pass on by itself
+    || cymaticsLayer !== null;   // Phase 58 — likewise
   // ⚠️ The two allocation flags also test the AMOUNT, not just the layer, because both amounts default to 0:
   // a freshly added layer would otherwise allocate 8 MB (history) or force all three renderers onto a second
   // colour attachment (depth) while provably contributing nothing to the frame.
@@ -942,6 +991,7 @@ export function buildChainPlan(chain: readonly TransMapLayer[]): ChainPlan {
     bandLayer,
     vortexLayer,
     conformalLayer,
+    cymaticsLayer,
     timeWarpLayer,
     parallaxLayer,
     echoLayer,

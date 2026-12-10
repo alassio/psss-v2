@@ -688,6 +688,23 @@ export const BUILT_IN_REELS: readonly Reel[] = [
       'Hopf Linked Rings',
       'Hopf Unfolding Tori',
       'Hopf Woven Net',
+      'Dual Spiral Wind Long Exposure',
+      'Flame Coral Morph Long Exposure',
+      'Kaleido Star Density Colour',
+      'Hopf Torus Flow Waves',
+      'Curve Gasket Strand Arcs',
+      'Lorenz Twin Lobes Interference',
+      'Penta Spirals Crowding',
+      'Hopf Torus Flow Angle',
+      'Rose Mandala',
+      'Dual Spiral Wind Paper & Ink',
+      'Field Lines Precessing Dipole',
+      'Field Lines Orbiting Poles',
+      'Field Lines Charges',
+      'Field Lines Corona',
+      'Field Lines Vortex Pair',
+      'Rose Cymatics',
+      'Dual Spiral Wind Cymatics',
       'Black Hole & Nebula',
       'Artist gone Mad',
       'Cosmic Maelstrom',
@@ -720,7 +737,7 @@ export const BUILT_IN_REELS: readonly Reel[] = [
   },
   {
     name: 'Materials',
-    // GENERATED (104) — "all presets using materials". Rule: `overlay.material.preset` is set and is not
+    // GENERATED (105) — "all presets using materials". Rule: `overlay.material.preset` is set and is not
     // `'None'` (invariant 18: a material's inactive state is the STRING `'None'`, not absence).
     presets: [
       "Anima Electrica",
@@ -827,6 +844,7 @@ export const BUILT_IN_REELS: readonly Reel[] = [
       "Flame Coral Morph",
       "Flame Relief",
       "Torus Knot Net",
+      "Flame Coral Morph Long Exposure",
     ],
     playMode: 'random',
     playSeconds: REEL_DEFAULT_SECONDS,

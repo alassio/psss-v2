@@ -52,6 +52,13 @@ import { DEFAULT_CRYSTAL_CONFIG } from './crystal/crystal-config.ts';
 import { FluidAdvectionProcessor } from './post-processors/fluid-advection.ts';
 import { FluidLevel } from './post-processors/fluid-level.ts';
 import { accumulationRatio } from './core/effect-step.ts';
+import { LongExposure } from './post-processors/long-exposure.ts';
+import { exposureSurvival, clampHalfLife, EXPOSURE_HALF_LIFE_DEFAULT, TRAIL_ON_TOP_DEFAULT } from './core/exposure-law.ts';
+import type { ExposureConfig } from './presets/types.ts';
+import { ParticleLight, normaliseParticleLight, type ParticleLightConfig } from './core/particle-light.ts';
+import { MandalaLayer, normaliseMandala, type MandalaConfig } from './post-processors/mandala-layer.ts';
+import { VIEW_REF, setViewRef } from './core/view-ref.ts';
+import { PaperInk, normalisePaperInk, type PaperInkConfig } from './post-processors/paper-ink.ts';
 import { fluidFeedbackOf, fluidFeedbackUniforms, makeFluidFeedbackUniforms, persistForFrame, L_REF, FLUID_FEEDBACK_EXT_KEYS, FLUID_UV_DOWN } from './post-processors/fluid-feedback.ts';
 import { DyeFieldProcessor } from './post-processors/dye-field.ts';
 import { DEFAULT_PROCEDURAL_FLOW, cloneFlowConfig } from './post-processors/flow-archetypes.ts';
@@ -85,6 +92,9 @@ import {
 import type { ReelControls } from './ui/synthesis-lab/tabs/reel.ts';
 import { ReelCursor, resolveReel, transitionMix, type Reel, type ReelTransition, type ResolvedReel } from './exploration/reel-model.ts';
 import { ReelCrossfade } from './post-processors/reel-crossfade.ts';
+import { CompareClock, COMPARE_SEED, installSeededRandom, isCompareCommand, type CompareReport, type CompareSlot } from './core/compare-mode.ts';
+import { CompareView } from './ui/compare-view.ts';
+import { FLAME_PACING } from './generators/flame/figure.ts';
 
 /**
  * Build-time literal substituted by Vite's `define` (`vite.config.ts`): `false` under `npm run dev`, `true`
@@ -547,17 +557,24 @@ let lastRenderSizeLogged = '';
  * ⚠️ **Never returns 0.** A window collapsed to nothing would otherwise produce a 0-wide FBO, which fails
  * `checkFramebufferStatus` (invariant 5) — a throw from a resize, not from anything the user can see.
  */
-function resolveRenderSize(cssW: number, cssH: number): { w: number; h: number; scale: number } {
+function resolveRenderSize(cssW: number, cssH: number, view?: { w: number; h: number }): { w: number; h: number; scale: number } {
   const cw = Math.max(1, Math.floor(cssW));
   const ch = Math.max(1, Math.floor(cssH));
   const dpr = readDevicePixelRatio();
   const dw = Math.max(1, Math.round(cw * dpr));
   const dh = Math.max(1, Math.round(ch * dpr));
   const override = readRenderScaleOverride();
+  // ⚠️ 2D Image Rotation: the canvas is then a square larger than the VIEW (`view`, CSS px), and the budget is spent
+  // against the VIEW — so the part on screen is exactly as sharp as with the rotation off (budgeting the square would
+  // soften a 1080p fullscreen to 0.64×). The price is the square's extra pixels, ~2× at 16:9; a ceiling of four
+  // budgets on the square keeps an ultra-wide screen from allocating without bound (the exposure's float targets).
+  const vw = view ? Math.max(1, Math.round(Math.floor(view.w) * dpr)) : dw;
+  const vh = view ? Math.max(1, Math.round(Math.floor(view.h) * dpr)) : dh;
   // The deadband applies to the BUDGET rule only — see `RENDER_SCALE_DEADBAND` for why the override is exempt.
   const scale = override ?? (() => {
-    const wanted = Math.sqrt(RENDER_PIXEL_BUDGET / (dw * dh));
-    return wanted > RENDER_SCALE_DEADBAND ? 1 : wanted;
+    const wanted = Math.sqrt(RENDER_PIXEL_BUDGET / (vw * vh));
+    const s = wanted > RENDER_SCALE_DEADBAND ? 1 : wanted;
+    return view ? Math.min(s, Math.sqrt((4 * RENDER_PIXEL_BUDGET) / (dw * dh))) : s;
   })();
   // ⚠️ **FLOOR, not round — a ceiling may never round UP past the thing it is capping.** With `Math.round`
   // an odd device width came back one pixel WIDER than the device surface (measured 2026-09-25: a 4289 px
@@ -727,8 +744,10 @@ async function init() {
    * that a collapsed box cannot produce a 2×2 FBO, never as a second opinion about the real size.
    */
   function getCanvasCssSize(): { w: number; h: number } {
-    const w = canvas.clientWidth;
-    const h = canvas.clientHeight;
+    // 2D Image Rotation: the VIEW is the panel the canvas sits in (the canvas itself is larger while the image rotates).
+    const host = canvas.parentElement;
+    const w = host ? host.clientWidth : canvas.clientWidth;
+    const h = host ? host.clientHeight : canvas.clientHeight;
     if (w >= 1 && h >= 1) return { w, h };
     return { w: window.innerWidth, h: window.innerHeight };
   }
@@ -920,6 +939,15 @@ async function init() {
    */
   const electricDischarge = new ElectricDischarge();
   electricDischarge.init(gl);
+  /** Phase 58 `58.A` — the long exposure's buffers, statistics and look pass (`long-exposure.ts`). */
+  const longExposure = new LongExposure();
+  longExposure.init(gl);
+  /** Phase 58 `58.F` — the Mandala layer, drawn into the trail before the particles. */
+  const mandalaLayer = new MandalaLayer();
+  mandalaLayer.init(gl);
+  /** Phase 58 `58.H` — paper and ink, the pass after the grade. */
+  const paperInk = new PaperInk();
+  paperInk.init(gl);
   type DischargeState = { enabled: boolean; intensity: number; filament: number; crackle: number; branching: number };
   const readDischarge = (ov: OverlayState | undefined): DischargeState => ({
     enabled: ov?.dischargeEnabled ?? false,
@@ -1121,6 +1149,8 @@ async function init() {
   const uBlitFxScale = gl.getUniformLocation(blitProgram, 'uFxScale');
   /** Phase 55 — this frame's exposure compensation (`55.D20`); null with the switch off. */
   let fxExposure: number | null = null;
+  /** Phase 58 — this frame's exposure survival (1 with the exposure off); set beside `frameTrailDecay`. */
+  let exposureFrameSurvival = 1;
 
   // Opt-in GL error drain — `?gldiag=1`. Read once at init; see `reportGlErrors()` for why it is not
   // always-on and why a URL parameter rather than a build flag.
@@ -1152,6 +1182,44 @@ async function init() {
   let speedFactor = preset?.overlay?.speedFactor ?? 1.0;
   /** Phase 55 — "Effects follow Speed" (`overlay.effectsFollowSpeed`), read on every apply path beside `speedFactor`. */
   let currentEffectsFollowSpeed = preset?.overlay?.effectsFollowSpeed === true;
+  /** Phase 58 `58.A` — the long exposure (`overlay.exposure`); `null` = absent = off, the engine's old path exactly. */
+  let currentExposure: ExposureConfig | null = normaliseExposure(preset?.overlay?.exposure);
+  /** Phase 58 `58.C` — Particle Light (`overlay.particleLight`); `null` = off: the frame's `state` is untouched. */
+  let currentParticleLight: ParticleLightConfig | null = normaliseParticleLight(preset?.overlay?.particleLight);
+  const particleLight = new ParticleLight();
+  /** Its per-particle multipliers and, when the generator publishes no channels, the packed channel buffer it supplies. */
+  let plMul = new Float32Array(0);
+  let plChannels = new Float32Array(0);
+  /** Phase 58 `58.E` — the Angle mapping's folds and turn (`overlay.angleColour`; absent = 5 wedges, 20 s a turn). */
+  let currentAngleColour = { folds: preset?.overlay?.angleColour?.folds ?? 5, turn: preset?.overlay?.angleColour?.turn ?? 20 };
+  /**
+   * 2D Image Rotation (`overlay.imageRotation`, degrees per second, signed like the figure's rotation; 0 / absent = off).
+   * While it is on the canvas is a SQUARE as large as the view's diagonal, rotated and clipped by the panel (`resizeAll`),
+   * and every canvas-sized subsystem reads the view through `VIEW_REF` — so the figure keeps its size and no corner is
+   * ever empty. Off, the layout and every factor are exactly today's.
+   */
+  let imageRotationRate = preset?.overlay?.imageRotation ?? 0;
+  let imageRotationAngle = 0;
+  /** Is the enlarged, rotated layout applied now? (`resizeAll` sets it; a change of on/off calls `resizeAll`.) */
+  let imageRotationLayout = false;
+  /**
+   * ⚠️ **False until boot has wired the resize listeners** (beside `window.addEventListener('resize', …)`): the boot
+   * preset's `applyPresetChange` runs BEFORE `resizeAll`'s dependencies exist (the preview grid), and a preset that boots
+   * with the rotation on threw a ReferenceError there and aborted init — found when the owner's demos first carried
+   * the key. Until then the rate is only recorded; the boot-time call applies the layout.
+   */
+  let imageRotationReady = false;
+  const syncImageRotationLayout = (): void => {
+    if (imageRotationReady && (imageRotationRate !== 0) !== imageRotationLayout) resizeAll();
+    if (imageRotationRate === 0) { imageRotationAngle = 0; canvas.style.transform = ''; }
+  };
+  /** Phase 58 `58.F` — the Mandala layer (`overlay.mandala`); `null` = off. */
+  let currentMandala: MandalaConfig | null = normaliseMandala(preset?.overlay?.mandala);
+  let mandalaPaletteName: string | null = null;
+  /** Phase 58 `58.H` — paper and ink (`overlay.paperInk`); `null` = off: the grade writes to the screen as always. */
+  let currentPaperInk: PaperInkConfig | null = normalisePaperInk(preset?.overlay?.paperInk);
+  /** The palette name last uploaded to the exposure's density-colour table (an upload only on change). */
+  let exposurePaletteName: string | null = null;
   /**
    * Phase 55 (`55.D11`) — the ONE owner of the animation step: `null` with the switch off (every changed site then takes its
    * pre-55 branch), `speedFactor` with it on (`55.D2`, frame-locked). Derived once per frame in `drawFrameBody`.
@@ -2118,6 +2186,9 @@ async function init() {
    */
   const particleFbo = (): WebGLFramebuffer =>
     currentTransMapBeforeParticles ? fboState.fboA : fboState.fboB;
+  /** The texture behind `particleFbo()` — Phase 58's exposure reads the particle target as a texture. */
+  const particleTex = (): WebGLTexture =>
+    currentTransMapBeforeParticles ? fboState.texA : fboState.texB;
 
   /**
    * The warp pass — read `texB`, write `fboA` — as ONE callable, because Step 14.6 runs it at one of two
@@ -2557,6 +2628,25 @@ async function init() {
 
   // Animation loop
   let lastTime = 0;
+  /*
+   * Phase 57 — `?compare=1`: this page is ONE HALF of the Mixer's Compare A | B view (`core/compare-mode.ts`). ⚠️ Declared
+   * HERE, before the loop is armed, because `drawFrame` reads it. The half: draws only once its preset has started at
+   * the agreed instant, advances by one FIXED step per frame (`CompareClock` — the frame lock, `57.D7`), draws from a
+   * seeded `Math.random` re-seeded at each start (`57.D2`), and holds the flame build's pacing fixed (`57.D10`).
+   */
+  const compareMode = new URLSearchParams(window.location.search).get('compare') === '1';
+  const compareSlot: CompareSlot = new URLSearchParams(window.location.search).get('slot') === 'B' ? 'B' : 'A';
+  const compareClock = compareMode ? new CompareClock() : null;
+  const reseedCompare = compareMode ? installSeededRandom() : null;
+  if (compareMode) FLAME_PACING.frozen = true;
+  let comparePreset: UnifiedPreset | null = null;
+  let compareLastAbs = NaN;
+  let compareStarts = 0;
+  const compareLanded = (event: 'start' | 'pause', abs: number, time: number): void => {
+    try { window.parent.postMessage({ type: 'psss-compare-landed', slot: compareSlot, event, abs, time } satisfies CompareReport, '*'); } catch { /* orphaned half */ }
+  };
+  /** Phase 57 (`57.D9`) — the PARENT side: the Lab's own picture is suspended while its Compare view is open. */
+  let labSuspended = false;
   // D16: reset by `applyPresetChange` (see `resetElapsedTime`).
   //
   // This accumulated monotonically for the whole session and is scaled by `speedFactor`, so a preset's
@@ -2655,7 +2745,24 @@ async function init() {
   let lastFrameErrorMessage: string | null = null;
   function drawFrame(time: number) {
     try {
-      drawFrameBody(time);
+      if (compareClock) {
+        // Phase 57 — a compare half: the agreed instants decide start / pause / resume; the body gets the SYNTHETIC time.
+        const abs = performance.timeOrigin + time;
+        compareLastAbs = abs;
+        const f = compareClock.frame(abs);
+        if (f.start && comparePreset) {
+          reseedCompare?.(COMPARE_SEED);
+          applyPresetChange(structuredClone(comparePreset));
+          compareStarts++;
+        }
+        // Where the start / pause LANDED, for the parent's self-check (it restarts both if the halves disagree).
+        if (f.start || f.pausedNow) {
+          compareLanded(f.start ? 'start' : 'pause', abs, compareClock.time);
+        }
+        if (f.run) drawFrameBody(f.time);
+      } else if (!labSuspended) {
+        drawFrameBody(time);
+      }
     } catch (err) {
       const msg = err instanceof Error ? `${err.name}: ${err.message}` : String(err);
       if (msg !== lastFrameErrorMessage) {
@@ -3494,6 +3601,13 @@ async function init() {
     // SKIPPED (`55.D21`: the decay draw, the draws into the trail and the warp — `texA` is then presented unchanged).
     const frameTrailDecay = fxStep === null ? frameTrailDecayPre55 : Math.pow(trailDecay, fxStep);
     fxExposure = fxStep === null ? null : accumulationRatio(trailDecay, fxStep);
+    // Phase 58 `58.A` — the exposure's survival for this frame, in SECONDS of half-life (`exposure-law.ts`); Effects follow
+    // Speed re-times it like the trail (`58.D7`). It is the exposure buffer's own fade; the trail keeps its decay.
+    exposureFrameSurvival = 1;
+    if (currentExposure?.enabled) {
+      const k = exposureSurvival(dt * 0.001, currentExposure.halfLife);
+      exposureFrameSurvival = fxStep === null ? k : Math.pow(k, fxStep);
+    }
     gl.bindFramebuffer(gl.FRAMEBUFFER, fboState.fboB);
     gl.viewport(0, 0, fboState.width, fboState.height);
     gl.disable(gl.BLEND);
@@ -3581,6 +3695,30 @@ async function init() {
     }
 
     const state = generator.getState();
+
+    /*
+     * Phase 58 `58.C` — PARTICLE LIGHT: each particle's brightness from coupled oscillators or a view-space light pattern
+     * (`core/particle-light.ts`), multiplied into the packed LIGHTNESS channel the point / splat pass already reads (v8
+     * 31.2). ⚠️ A BRANCH: off, `state` is not touched. When the generator publishes no channels, a buffer of neutral
+     * triples covering the WHOLE count (tail blocks included — `resolveChannels` reads `state.count`) is supplied; a
+     * published `state.channels` is uploaded every frame (`hdr-particle.ts`), so a changing light needs no skip-record
+     * change. On the figure's clock: Speed slows the light with the figure (`58.D12`).
+     */
+    if (currentParticleLight) {
+      perfHud?.begin('light');
+      const n = state.count;
+      if (plMul.length < n) plMul = new Float32Array(n);
+      particleLight.step(currentParticleLight, state.positions, state.depths, n, dt * 0.001 * speedFactor, canvas.width, canvas.height, plMul);
+      let ch = state.channels;
+      if (!ch || ch.length < n * 3) {
+        if (plChannels.length < n * 3) plChannels = new Float32Array(n * 3);
+        plChannels.fill(1, 0, n * 3);
+        ch = plChannels.subarray(0, n * 3);
+        state.channels = ch;
+      }
+      for (let i = 0; i < n; i++) ch[i * 3 + 2] = ch[i * 3 + 2]! * plMul[i]!;
+      perfHud?.end('light');
+    }
 
     // Fluid advection: seed from particle motion each frame, then step solver, then advect
     if (fluidProcessor.isActive()) {
@@ -3875,6 +4013,23 @@ async function init() {
     gl.bindFramebuffer(gl.FRAMEBUFFER, particleFbo());
     gl.viewport(0, 0, fboState.width, fboState.height);
     gl.enable(gl.BLEND);
+    // Phase 58 `58.A` — UNWARPED exposure, step 1: the particle target as it is BEFORE this frame's draws (the deposits
+    // are measured as after − before, so no float blending is needed and every pass order is exact).
+    if (currentExposure?.enabled && fxStep !== 0) {
+      longExposure.snapshotBefore(particleTex(), fboState.width, fboState.height);
+    }
+    // Phase 58 `58.F` — the Mandala layer, under this frame's particles, at strength × (1 − the trail's survival) so its
+    // steady brightness is Strength whatever the trail length (`mandala-layer.ts`). A BRANCH: off, nothing is drawn.
+    if (currentMandala && fxStep !== 0) {
+      // the layer's OWN palette when it has one (a name without a table falls back to the figure's)
+      const ownLut = currentMandala.palette ? getPaletteLUT(currentMandala.palette) : null;
+      const palName = ownLut ? currentMandala.palette! : livePaletteSelection.name;
+      if (palName !== mandalaPaletteName) {
+        mandalaPaletteName = palName;
+        mandalaLayer.setPalette(palName, ownLut ?? (palName && palName !== 'none' && palName !== PALETTE_UNSET ? getPaletteLUT(palName) : null));
+      }
+      mandalaLayer.draw(currentMandala, fboState.width, fboState.height, frameTrailDecay, dt * 0.001 * speedFactor);
+    }
 
     /**
      * Draw an explicit subset of `state` as particles.
@@ -4166,6 +4321,10 @@ async function init() {
     if (physarumProcessor.isActive() && currentPhysarum.showTrail) {
       physarumProcessor.renderOverlay(gl, particleFbo(), canvas.width, canvas.height);
     }
+    // Phase 58 `58.A` — UNWARPED exposure, step 2: exposure·k + this frame's deposits, after the last draw into the trail.
+    if (currentExposure?.enabled) {
+      longExposure.accumulate(particleTex(), exposureFrameSurvival, fboState.width, fboState.height);
+    }
     }   // Phase 55 — end of the frame's draws into the trail
 
     // Step 3: TransMap — read FBO-B, write to FBO-A (pixel warping).
@@ -4197,12 +4356,39 @@ async function init() {
      * `presentSource` is not touched, so every preset without the effect is bitwise what it was. It reads
      * `presentSource` (not `fboState.texA`) for the cross-fade's reason above, and never writes the trail.
      */
+    /*
+     * Phase 58 `58.A` / `58.B` — the LONG EXPOSURE's look: the trail (plus the exposure buffer when unwarped) through the
+     * log-density map with a black point and the density colour, into the exposure's own target. ⚠️ A BRANCH: with the
+     * exposure off `presentSource` is untouched, so every other preset is bitwise what it was. The tone map is told the
+     * picture is already mapped (`setLookPrepared`), so its curve and exposure do not apply twice.
+     */
+    if (currentExposure?.enabled) {
+      perfHud?.begin('exposure');
+      const palName = livePaletteSelection.name;
+      if (palName !== exposurePaletteName) {
+        exposurePaletteName = palName;
+        longExposure.setPalette(palName, palName && palName !== 'none' && palName !== PALETTE_UNSET ? getPaletteLUT(palName) : null);
+      }
+      longExposure.reportOnce();
+      longExposure.updateStats(fboState.width, fboState.height, dt * 0.001);
+      presentSource = longExposure.look(presentSource, currentExposure.densityColour ?? 0, currentExposure.trailOnTop ?? TRAIL_ON_TOP_DEFAULT,
+        fboState.width, fboState.height);
+      perfHud?.end('exposure');
+    }
+    toneMap.setLookPrepared(!!currentExposure?.enabled);
+    if (imageRotationLayout) {
+      imageRotationAngle = (imageRotationAngle + imageRotationRate * dt * 0.001 * speedFactor) % 360;
+      canvas.style.transform = `rotate(${imageRotationAngle.toFixed(3)}deg)`;
+    }
     if (discharge.enabled) {
       perfHud?.begin('discharge');
       presentSource = electricDischarge.apply(presentSource, canvas.width, canvas.height, discharge, elapsedTime);
       perfHud?.end('discharge');
     }
 
+    // Phase 58 `58.H` — with paper and ink on, every present branch below renders into the paper's target instead of the
+    // screen, and the paper pass presents it (after the branches). ⚠️ A BRANCH: off, `finalFbo` is null — the screen.
+    const finalFbo = currentPaperInk ? paperInk.target(canvas.width, canvas.height) : null;
     // Step 4: Post-processing (bloom + tone map) or direct blit
     if (bloom.isEnabled() || toneMap.isEnabled()) {
       let srcTex = presentSource;
@@ -4228,12 +4414,12 @@ async function init() {
         // Tone map to screen (adding the glow itself when fused)
         perfHud?.begin('grade');
         toneMap.setExposureScale(fxExposure);   // Phase 55 — 55.D20 (null = the pre-55 exposure)
-        toneMap.apply(srcTex, null, glowTex, glowTex ? bloom.glowIntensity() : 0);
+        toneMap.apply(srcTex, finalFbo, glowTex, glowTex ? bloom.glowIntensity() : 0);
         perfHud?.end('grade');
       } else {
         // Blit post-processed to screen
         perfHud?.begin('present');
-        gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+        gl.bindFramebuffer(gl.FRAMEBUFFER, finalFbo);
         gl.viewport(0, 0, canvas.width, canvas.height);
         gl.disable(gl.BLEND);
         gl.useProgram(blitProgram);
@@ -4250,7 +4436,7 @@ async function init() {
     } else {
       // Legacy path: direct blit FBO-A to screen — ⚠️ `presentSource`, NOT `fboState.texA`. See Step 3b above.
       perfHud?.begin('present');
-      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, finalFbo);
       gl.viewport(0, 0, canvas.width, canvas.height);
       gl.disable(gl.BLEND);
       gl.useProgram(blitProgram);
@@ -4263,6 +4449,12 @@ async function init() {
       gl.bindVertexArray(null);
       if (fxExposure !== null) gl.uniform1i(uBlitFxOn, 0);
       perfHud?.end('present');
+    }
+
+    if (currentPaperInk) {
+      perfHud?.begin('paper');
+      paperInk.present(currentPaperInk, canvas.width, canvas.height);
+      perfHud?.end('paper');
     }
 
     // Performance guard + Evolution tile rendering + Preview grid tiles
@@ -5567,6 +5759,18 @@ async function init() {
     blurEnabled = preset.renderer.blurRadius > 0;
     speedFactor = preset.overlay?.speedFactor ?? 1.0;
     currentEffectsFollowSpeed = preset.overlay?.effectsFollowSpeed === true;
+    currentExposure = normaliseExposure(preset.overlay?.exposure);   // Phase 58 — re-derived by applyFluidFeedbackState()
+    currentParticleLight = normaliseParticleLight(preset.overlay?.particleLight);
+    particleLight.reset();
+    currentMandala = normaliseMandala(preset.overlay?.mandala);
+    mandalaLayer.reset();
+    currentPaperInk = normalisePaperInk(preset.overlay?.paperInk);
+    imageRotationRate = Number.isFinite(preset.overlay?.imageRotation) ? preset.overlay!.imageRotation! : 0;
+    imageRotationAngle = 0;
+    syncImageRotationLayout();
+    currentAngleColour = { folds: preset.overlay?.angleColour?.folds ?? 5, turn: preset.overlay?.angleColour?.turn ?? 20 };
+    generator.setAngularColour(currentAngleColour.folds, currentAngleColour.turn);
+    longExposure.reset();
     figureScale = preset.overlay?.figureScale ?? 1.0;
     generator.setViewScale(figureScale);
     particleSizeScale = preset.overlay?.particleSize ?? 1.0;
@@ -6507,6 +6711,13 @@ async function init() {
       if (preset) { if (copy === null) delete preset.generators.fourd; else preset.generators.fourd = copy; }
       generator.setFourD(copy);
     },
+    // Phase 58 (`58.I`) — the field-line figure block, the 4-D bridge's shape.
+    getFieldLines: () => (preset?.generators.fieldLines !== undefined ? structuredClone(preset.generators.fieldLines) : null),
+    setFieldLines: (config) => {
+      const copy = config === null ? null : structuredClone(config);
+      if (preset) { if (copy === null) delete preset.generators.fieldLines; else preset.generators.fieldLines = copy; }
+      generator.setFieldLines(copy);
+    },
     getLimitSetWordCount: () => generator.getLimitSetWordCount(),
     getLimitSetMu: () => generator.getLimitSetMu(),
     figureFieldAvailable: (ch) => generator.figureFieldAvailable(ch),
@@ -6542,6 +6753,44 @@ async function init() {
      * function's header documents. Calling it here also means the additive cap and style 6's override are both
      * re-applied in the one owner rather than re-implemented at this site.
      */
+    /** Phase 58 `58.A` — the long exposure block (`null` = off). A write re-derives the trail's format and decay. */
+    getExposure: () => (currentExposure ? { ...currentExposure } : null),
+    setExposure: (cfg) => {
+      const was = !!currentExposure?.enabled;
+      currentExposure = normaliseExposure(cfg ?? undefined);
+      if (!was && currentExposure?.enabled) longExposure.reset();
+      applyFluidFeedbackState();
+      notifyExternalChange();
+    },
+    /** Phase 58 `58.C` — Particle Light (`null` = off). */
+    getParticleLight: () => (currentParticleLight ? { ...currentParticleLight } : null),
+    setParticleLight: (cfg) => {
+      const was = currentParticleLight?.mode;
+      currentParticleLight = normaliseParticleLight(cfg);
+      if (currentParticleLight?.mode !== was) particleLight.reset();
+      notifyExternalChange();
+    },
+    /** 2D Image Rotation, degrees per second (0 = off). A change of on/off rebuilds the layout. */
+    getImageRotation: () => imageRotationRate,
+    setImageRotation: (v) => {
+      imageRotationRate = Number.isFinite(v) ? Math.max(-60, Math.min(60, v)) : 0;
+      syncImageRotationLayout();
+      notifyExternalChange();
+    },
+    /** Phase 58 `58.H` — paper and ink (`null` = off). */
+    getPaperInk: () => (currentPaperInk ? { ...currentPaperInk } : null),
+    setPaperInk: (cfg) => { currentPaperInk = normalisePaperInk(cfg); notifyExternalChange(); },
+    /** Phase 58 `58.F` — the Mandala layer (`null` = off). */
+    getMandala: () => (currentMandala ? { ...currentMandala } : null),
+    setMandala: (cfg) => { currentMandala = normaliseMandala(cfg); notifyExternalChange(); },
+    /** Phase 58 `58.E` — the Angle mapping's folds and turn. */
+    getAngleColour: () => ({ ...currentAngleColour }),
+    setAngleColour: (folds, turn) => {
+      currentAngleColour = { folds: Math.min(12, Math.max(1, Math.round(folds))), turn: Math.min(120, Math.max(0, turn)) };
+      generator.setAngularColour(currentAngleColour.folds, currentAngleColour.turn);
+      notifyExternalChange();
+    },
+    getExposureCapability: () => ({ ...longExposure.capability(), hasPalette: longExposure.hasPalette() || (livePaletteSelection.name !== 'none' && livePaletteSelection.name !== PALETTE_UNSET) }),
     getDecayFactor: () => preset?.renderer.decayFactor ?? 0.86,
     setDecayFactor: (v) => {
       // The engine's own bound, shared with the slider's range rather than duplicated (the CLAUDE.md track
@@ -6931,6 +7180,13 @@ async function init() {
         speedFactor,
         // Phase 55 — value-gated (`55.D10`): written only when on, so an export of an existing preset is unchanged.
         ...(currentEffectsFollowSpeed ? { effectsFollowSpeed: true } : {}),
+        // Phase 58 — the same rule for the long exposure.
+        ...(currentExposure?.enabled ? { exposure: { ...currentExposure } } : {}),
+        ...(currentParticleLight ? { particleLight: { ...currentParticleLight } } : {}),
+        ...(currentMandala ? { mandala: { ...currentMandala } } : {}),
+        ...(currentPaperInk ? { paperInk: { ...currentPaperInk } } : {}),
+        ...(imageRotationRate !== 0 ? { imageRotation: imageRotationRate } : {}),
+        ...(currentAngleColour.folds !== 5 || currentAngleColour.turn !== 20 ? { angleColour: { ...currentAngleColour } } : {}),
         figureScale,
         // Emitted only when it is not the identity, unlike the two above — 1.0 is exactly the historical
         // hardcoded size, so an untouched export stays byte-identical to a pre-2026-08-29 one.
@@ -7595,6 +7851,18 @@ async function init() {
       // Speed
       speedFactor = ov?.speedFactor ?? 1.0;
       currentEffectsFollowSpeed = ov?.effectsFollowSpeed === true;
+      currentExposure = normaliseExposure(ov?.exposure);   // Phase 58
+      currentParticleLight = normaliseParticleLight(ov?.particleLight);
+      particleLight.reset();
+      currentMandala = normaliseMandala(ov?.mandala);
+      mandalaLayer.reset();
+      currentPaperInk = normalisePaperInk(ov?.paperInk);
+      imageRotationRate = Number.isFinite(ov?.imageRotation) ? ov!.imageRotation! : 0;
+      syncImageRotationLayout();
+      currentAngleColour = { folds: ov?.angleColour?.folds ?? 5, turn: ov?.angleColour?.turn ?? 20 };
+      generator.setAngularColour(currentAngleColour.folds, currentAngleColour.turn);
+      longExposure.reset();
+      applyFluidFeedbackState();
       figureScale = ov?.figureScale ?? 1.0;
       generator.setViewScale(figureScale);
       particleSizeScale = ov?.particleSize ?? 1.0;
@@ -7740,6 +8008,13 @@ async function init() {
       speedFactor,
       effectsFollowSpeed: currentEffectsFollowSpeed,
       connectionsDrawn: connectionRenderer.drawn,
+      // --- Phase 58: the long exposure ---
+      exposure: currentExposure ? { ...currentExposure, stats: longExposure.stats() } : null,
+      particleLight: currentParticleLight ? { ...currentParticleLight } : null,
+      mandala: currentMandala ? { ...currentMandala } : null,
+      paperInk: currentPaperInk ? { ...currentPaperInk } : null,
+      imageRotation: { rate: imageRotationRate, angle: imageRotationAngle, layout: imageRotationLayout, viewScale: VIEW_REF.scale },
+      angleColour: { ...currentAngleColour },
 
       // --- resolved presentation, AFTER `resolveModeAgainstMaterial` ---
       renderMode: currentRenderMode,
@@ -7765,6 +8040,12 @@ async function init() {
       // instrument defect was a timeout that read exactly like a renderer crash. `null` means the frame loop
       // has thrown nothing since boot.
       lastFrameError: lastFrameErrorMessage,
+      // Phase 57 — a compare half's clock, and the parent's suspension.
+      compare: compareClock ? {
+        slot: compareSlot, running: compareClock.running, paused: compareClock.isPaused, time: compareClock.time,
+        nominalMs: compareClock.nominalMs, lastFrameAbs: compareLastAbs, starts: compareStarts,
+      } : null,
+      labSuspended,
       // Phase 54 — the current's slow level (0 until an `level: 'auto'` Fluid Feedback layer has measured it).
       fluidLevel: fluidLevel.level(),
     });
@@ -8162,8 +8443,18 @@ async function init() {
     ),
   };
 
+  /*
+   * Phase 57 — the PARENT side of the Mixer's Compare A | B: the overlay with its two halves. It suspends this page's own
+   * picture while open (`57.D9`) and, on close, restarts the clock with a nominal first frame (`lastTime = 0`). A compare
+   * half has none (it never nests a comparison).
+   */
+  const compareView = compareMode ? null : new CompareView({
+    suspend: () => { labSuspended = true; },
+    resume: () => { labSuspended = false; lastTime = 0; },
+  });
   const labPanel = new SynthesisLabPanel({
     canvas,
+    ...(compareView ? { openCompare: (a: UnifiedPreset, b: UnifiedPreset) => compareView.open(a, b) } : {}),
     // Own copy — see the D4 note at `presetNames`.
     presetNames: [...presetNames],
     // The authoritative list, re-read on every call. The array above is a snapshot; this is not.
@@ -8300,7 +8591,19 @@ async function init() {
     // map, TransMap, the depth field) is sized in the units the GL passes actually use. Anything that wants
     // the on-screen size must read the canvas's CSS box, never these two.
     const css = getCanvasCssSize();
-    const { w, h } = resolveRenderSize(css.w, css.h);
+    // 2D Image Rotation: render a square as large as the view's diagonal (so no rotation shows a corner), the page
+    // centres it in the panel (flex) and clips it; the subsystems read the VIEW (`VIEW_REF`), so nothing changes size.
+    imageRotationLayout = imageRotationRate !== 0;
+    let boxW = css.w, boxH = css.h;
+    if (imageRotationLayout) {
+      const d = Math.ceil(Math.hypot(css.w, css.h));
+      boxW = d; boxH = d;
+      canvas.style.width = `${d}px`; canvas.style.height = `${d}px`; canvas.style.flexShrink = '0';
+    } else {
+      canvas.style.width = ''; canvas.style.height = ''; canvas.style.flexShrink = ''; canvas.style.transform = '';
+    }
+    const { w, h } = resolveRenderSize(boxW, boxH, imageRotationLayout ? css : undefined);
+    const viewChanged = setViewRef(w, h, w * css.w / boxW, h * css.h / boxH);
     /*
      * ⚠️ **THE NO-OP GUARD IS WHAT MAKES OBSERVING THE LAYOUT AFFORDABLE** (2026-10-15), and it is a
      * correctness property rather than a saving. Everything inside it destroys and rebuilds both FBO sets,
@@ -8315,18 +8618,21 @@ async function init() {
      * case where the grid has just become visible, and `reconcileSlots()` *returns immediately while the
      * grid is hidden* — so the call that is needed most is the one the guard would always skip.
      */
-    if (w !== canvas.width || h !== canvas.height) {
+    // 2D Image Rotation: a changed VIEW under an unchanged canvas (the square keeps its size when the panel turns from
+    // portrait to landscape) must rebuild too — every subsystem below reads `VIEW_REF`. Off, `viewChanged` is never true.
+    if (w !== canvas.width || h !== canvas.height || viewChanged) {
       canvas.width = w;
       canvas.height = h;
       config.canvas.width = w;
       config.canvas.height = h;
-      generator.resize(w, h);
+      generator.resize(w, h, viewChanged);
       renderer.resize(w, h);
       ribbonRenderer.resize(w, h);
       neonLineRenderer.resize(w, h);
       connectionRenderer.resize(w, h);
       destroyFBOs(gl, fboState);
       fboState = createPingPongFBOs(gl, w, h);
+      longExposure.reset();
       destroyPostFBO(gl, postFBO);
       postFBO = createPostFBO(gl, w, h);
       bloom.resize(w, h);
@@ -8809,6 +9115,46 @@ async function init() {
     }
   }
 
+  /*
+   * Phase 57 — a COMPARE HALF's presentation and listeners (`?compare=1`). Like `?screensaver=1` this changes the input
+   * policy and the panel mode, never the construction (one boot path, invariant 23): the canvas alone, every key and
+   * click forwarded to the parent (which owns ESC / Space / R / click), and the parent's commands scheduled on the
+   * half's `CompareClock`. ⚠️ Commands are accepted from `window.parent` only — by source, since a `file://` origin is
+   * opaque. The SIXTH such URL parameter.
+   */
+  if (compareMode && compareClock) {
+    setPanelMode('fullscreen');
+    const toParent = (m: CompareReport): void => {
+      try { window.parent.postMessage(m, '*'); } catch { /* no parent: an orphaned half simply stays black */ }
+    };
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'Shift' || e.key === 'Control' || e.key === 'Alt' || e.key === 'Meta') return;
+      e.preventDefault();
+      e.stopPropagation();
+      toParent({ type: 'psss-compare-key', key: e.key });
+    }, true);
+    window.addEventListener('click', (e) => {
+      e.stopPropagation();
+      toParent({ type: 'psss-compare-click' });
+    }, true);
+    window.addEventListener('message', (e) => {
+      if (e.source !== window.parent || !isCompareCommand(e.data)) return;
+      const m = e.data;
+      if (m.type === 'psss-compare-load') {
+        comparePreset = m.preset as UnifiedPreset;
+        compareClock.setNominal(m.nominalMs);
+        toParent({ type: 'psss-compare-armed', slot: compareSlot });
+      } else if (m.type === 'psss-compare-restart') {
+        compareClock.schedule('start', m.startAt);
+      } else if (m.type === 'psss-compare-pause') {
+        compareClock.schedule('pause', m.at);
+      } else {
+        compareClock.schedule('resume', m.at);
+      }
+    });
+    toParent({ type: 'psss-compare-ready', slot: compareSlot });
+  }
+
   // Preset cycling and film look switching
   const filmLookNames = Object.keys(FILM_LOOKS);
   document.addEventListener('keydown', (e) => {
@@ -8817,6 +9163,28 @@ async function init() {
     // the way out is exactly the failure 19.12's consumption clause was written for, and here the page is not
     // waking, it is dying. The mode owns the keyboard outright.
     if (screensaver) return;
+    if (compareMode) return;   // Phase 57 — a compare half forwards its keys to the parent instead
+    /*
+     * Phase 57 (owner 2026-12-07) — **R RESTARTS the current preset with every unsaved setting kept**: the engine's preset
+     * with the live overlay (the capture Export makes) applied afresh through the ONE apply path — the trail cleared, the
+     * clock at 0. It exists because a warp FEEDS BACK into the trail: after a Band Split / Band Radius round trip the
+     * parameters were measured exactly restored while the picture had settled into a different self-sustaining pattern,
+     * and only a fresh start shows what the settings really look like. ⚠️ **It REPLACES the ribbon cycling R had** (owner:
+     * ribbon mode is set in Visual FX). ⚠️ **Before the INPUT guard below, with its own test**: after a slider drag the
+     * focus stays on the slider — an `<input type=range>` — and R must still work there; only TEXT entry is exempt.
+     */
+    if (e.key === 'r' || e.key === 'R') {
+      const t = e.target as HTMLElement | null;
+      const typing = !!t && (t.tagName === 'TEXTAREA' || t.isContentEditable
+        || (t.tagName === 'INPUT' && !['range', 'checkbox', 'radio', 'button'].includes((t as HTMLInputElement).type)));
+      if (!typing && preset && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        const body = structuredClone(preset);
+        body.overlay = visualFxControls.getSnapshot();
+        applyPresetChange(body);
+        console.debug('[restart] the current preset restarted with its live settings (R)');
+      }
+      return;
+    }
     // Skip keyboard shortcuts when typing in search input
     if ((e.target as HTMLElement)?.tagName === 'INPUT') return;
 
@@ -8875,25 +9243,6 @@ async function init() {
       // does. ⚠️ Before `notifyExternalChange()`, so the tab re-reads a palette row that is already right.
       adoptLookPalette();
       notifyExternalChange();
-    }
-
-    // R cycles ribbon mode: off → hybrid → streaks → adaptive → off
-    if (e.key === 'r' || e.key === 'R') {
-      if (ribbonState === 'off') {
-        ribbonState = 'hybrid';
-        ribbonRenderer.setMode('hybrid');
-      } else if (ribbonState === 'hybrid') {
-        ribbonState = 'streaks';
-        ribbonRenderer.setMode('streaks');
-      } else if (ribbonState === 'streaks') {
-        ribbonState = 'adaptive';
-        ribbonRenderer.setMode('adaptive');
-      } else {
-        ribbonState = 'off';
-      }
-      if (ribbonState !== 'off') { linesEnabled = false; coupleDischargeToLines(); }
-      notifyExternalChange();
-      console.log(`Ribbon mode: ${ribbonState}`);
     }
 
     // A cycles attractor presets (off → preset 0 → preset 1 → ... → off)
@@ -9021,6 +9370,10 @@ async function init() {
 
   // Window resize uses the SAME routine as a panel-mode change — see `resizeAll`.
   window.addEventListener('resize', resizeAll);
+  // 2D Image Rotation: a preset that BOOTS with it on gets the enlarged layout now (the initial sizing above is the
+  // plain view; off, this is a no-op).
+  imageRotationReady = true;
+  syncImageRotationLayout();
 
   /*
    * ⚠️ **THE SETTLE, AND IT IS A PREREQUISITE OF MEASURING THE CANVAS RATHER THAN AN EXTRA**
@@ -9067,6 +9420,7 @@ function initGenerator(generator: LissajousGenerator, preset: UnifiedPreset | un
       ...(preset?.generators.flame !== undefined ? { flame: preset.generators.flame } : {}),
       // Phase 49 — and the 4-D figure block.
       ...(preset?.generators.fourd !== undefined ? { fourd: preset.generators.fourd } : {}),
+      ...(preset?.generators.fieldLines !== undefined ? { fieldLines: preset.generators.fieldLines } : {}),   // Phase 58
       waves: preset?.generators.waves ?? [],
       waveSpeed: preset?.generators.waveSpeed ?? 0.05,
       rotation: preset?.generators.rotation ?? [0, 0, 0],
@@ -9169,6 +9523,22 @@ function createFBOTexture(gl: WebGL2RenderingContext, w: number, h: number): Web
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
   gl.bindTexture(gl.TEXTURE_2D, null);
   return tex;
+}
+
+/**
+ * Phase 58 `58.A` — a stored exposure block made safe: `null` when absent, the half-life clamped into its range, the
+ * density colour and Trail on Top into 0..1 (an import that never passed a slider reaches this). A stored `warped` from
+ * an unreleased build is ignored — the warped mode was removed after its probe (owner 2026-12-08).
+ */
+function normaliseExposure(e: ExposureConfig | undefined | null): ExposureConfig | null {
+  if (!e || typeof e !== 'object') return null;
+  const out: ExposureConfig = {
+    enabled: e.enabled === true,
+    halfLife: clampHalfLife(typeof e.halfLife === 'number' ? e.halfLife : EXPOSURE_HALF_LIFE_DEFAULT),
+  };
+  if (typeof e.trailOnTop === 'number' && Number.isFinite(e.trailOnTop)) out.trailOnTop = Math.min(1, Math.max(0, e.trailOnTop));
+  if (typeof e.densityColour === 'number' && Number.isFinite(e.densityColour) && e.densityColour > 0) out.densityColour = Math.min(1, e.densityColour);
+  return out;
 }
 
 function destroyFBOs(gl: WebGL2RenderingContext, state: PingPongFBOs): void {

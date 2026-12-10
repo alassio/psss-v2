@@ -1246,6 +1246,7 @@ export class GridTileRenderer {
         ...(preset.generators.flame !== undefined ? { flame: preset.generators.flame } : {}),
         // Phase 49 (`49.6`) — the 4-D figure block too, at the tile's particle count (fewer particles per fibre).
         ...(preset.generators.fourd !== undefined ? { fourd: preset.generators.fourd } : {}),
+        ...(preset.generators.fieldLines !== undefined ? { fieldLines: preset.generators.fieldLines } : {}),   // Phase 58
         particleCount: Math.min(MAX_TILE_PARTICLES, Math.max(10, Math.round(preset.generators.particleCount / divisor))),
         waves: preset.generators.waves ?? [],
         waveSpeed: preset.generators.waveSpeed ?? 0.05,

@@ -1,6 +1,7 @@
 // `MAX_SIN_MAGIC` and `DEG` lived here until 2026-08-20. Both moved to `static-field.ts`, which is now the
 // only place a wave is built — this file composes waves into offsets and no longer evaluates a sine.
 
+import { VIEW_REF } from '../core/view-ref.ts';   // 2D Image Rotation: the view, not the canvas
 import type { ConformalConfig, IfsTransform, ParallaxConfig, ProceduralFlowConfig, RefractionConfig, SinMagicParams, TimeWarpSource, TransMapLayer, TransMapStyle } from '../presets/types.ts';
 import { ProceduralFlowGenerator } from './procedural-flow.ts';
 import { defaultIfsParams } from './ifs-presets.ts';
@@ -18,7 +19,7 @@ import {
   refractionOf,
   timeWarpOf,
   vortexGain,
-  vortexOf,
+  vortexOf, cymaticsOf, CYMATICS_MODE_PAIRS,
   vortexOffsetAt,
   conformalOf,
   type ChainPlan,
@@ -230,6 +231,11 @@ export class TranslationMapProcessor {
   private uRefractInvertLoc: WebGLUniformLocation | null = null;
   private uRefractSourceLoc: WebGLUniformLocation | null = null;
   private uVortexGainLoc: WebGLUniformLocation | null = null;
+  /** Phase 58 `58.G` — style 13 (Cymatics): gain (px, 0 = off), weight, the mode pairs, the cross-fade. */
+  private uCymaticsGainLoc: WebGLUniformLocation | null = null;
+  private uCymaticsWeightLoc: WebGLUniformLocation | null = null;
+  private uCymaticsModesLoc: WebGLUniformLocation | null = null;
+  private uCymaticsMixLoc: WebGLUniformLocation | null = null;
   // v8 30.4 (E125) — style 12. `uConformalMapLoc` is uploaded -1 when no style-12 layer is live, which is
   // the bit-identical no-op; see the shader's own note on why it is an int rather than a bool.
   private uConformalMapLoc: WebGLUniformLocation | null = null;
@@ -486,6 +492,10 @@ export class TranslationMapProcessor {
     this.uRefractInvertLoc = gl.getUniformLocation(this.program, 'uRefractInvert');
     this.uRefractSourceLoc = gl.getUniformLocation(this.program, 'uRefractSource');
     this.uVortexGainLoc = gl.getUniformLocation(this.program, 'uVortexGain');
+    this.uCymaticsGainLoc = gl.getUniformLocation(this.program, 'uCymaticsGain');
+    this.uCymaticsWeightLoc = gl.getUniformLocation(this.program, 'uCymaticsWeight');
+    this.uCymaticsModesLoc = gl.getUniformLocation(this.program, 'uCymaticsModes');
+    this.uCymaticsMixLoc = gl.getUniformLocation(this.program, 'uCymaticsMix');
     this.uConformalMapLoc = gl.getUniformLocation(this.program, 'uConformalMap');
     this.uConformalWeightLoc = gl.getUniformLocation(this.program, 'uConformalWeight');
     this.uConformalCentreLoc = gl.getUniformLocation(this.program, 'uConformalCentre');
@@ -960,7 +970,7 @@ export class TranslationMapProcessor {
     // frame at 600p, at 1080p and in a 256×192 tile, and it means the same thing a static layer's `strength`
     // means. A gradient left in raw texel units would have been 1.8× stronger at 1080p than at 600p.
     const refract = plan.refractLayer ? refractionOf(plan.refractLayer) : null;
-    const refractTarget = STATIC_FIELD_TARGET_FRACTION * Math.min(this.width, this.height);
+    const refractTarget = STATIC_FIELD_TARGET_FRACTION * Math.min(this.width, this.height) * VIEW_REF.scale;
     gl.uniform1f(this.uRefractGainLoc, refract ? refract.strength * refractTarget : 0);
     // Never 0 — it divides inside `refractOffset()`, and although the whole term is branched out at gain 0,
     // a 0 here would make the *first* frame after enabling the layer produce a NaN offset if that branch were
@@ -995,7 +1005,7 @@ export class TranslationMapProcessor {
     const vortex = plan.vortexLayer ? vortexOf(plan.vortexLayer) : null;
     gl.uniform1f(
       this.uVortexGainLoc,
-      vortex ? vortexGain(vortex.swirl, vortex.radius, vortex.falloff, Math.min(this.width, this.height)) : 0,
+      vortex ? vortexGain(vortex.swirl, vortex.radius, vortex.falloff, Math.min(this.width, this.height) * VIEW_REF.scale) : 0,
     );
     gl.uniform1f(this.uVortexWeightLoc, plan.vortexLayer ? plan.vortexLayer.weight * this.fractalFade : 0);
     gl.uniform2f(this.uVortexCentreLoc, vortex?.centre.x ?? 0.5, vortex?.centre.y ?? 0.5);
@@ -1003,6 +1013,20 @@ export class TranslationMapProcessor {
     // the CPU side, so the two agree on what a hand-edited `radius: 0` means.
     gl.uniform1f(this.uVortexRadiusLoc, Math.max(0.01, vortex?.radius ?? 0.4));
     gl.uniform1f(this.uVortexInverseLoc, vortex?.falloff === 'inverse' ? 1 : 0);
+    // Phase 58 `58.G` — style 13: the pull's gain in PIXELS at unit field (8 % of min(w,h) × Strength — the vortex's
+    // convention, so a Strength means the same at 600p, 1080p and in a preview tile), and the current pair of modes:
+    // the pair `k` cross-fades into `k + 1` over each `period` (a smoothstep, so the pull never jerks).
+    const cym = plan.cymaticsLayer ? cymaticsOf(plan.cymaticsLayer) : null;
+    gl.uniform1f(this.uCymaticsGainLoc, cym ? cym.strength * STATIC_FIELD_TARGET_FRACTION * Math.min(this.width, this.height) * VIEW_REF.scale : 0);
+    gl.uniform1f(this.uCymaticsWeightLoc, plan.cymaticsLayer ? plan.cymaticsLayer.weight * this.fractalFade : 0);
+    if (cym) {
+      const pairs = CYMATICS_MODE_PAIRS[cym.modes];
+      const ph = Math.max(0, time ?? 0) / cym.period;
+      const k = Math.floor(ph) % pairs.length, f = ph - Math.floor(ph);
+      const [m0, n0] = pairs[k]!, [m1, n1] = pairs[(k + 1) % pairs.length]!;
+      gl.uniform4f(this.uCymaticsModesLoc, m0, n0, m1, n1);
+      gl.uniform1f(this.uCymaticsMixLoc, f * f * (3 - 2 * f));
+    }
 
     // Style 8. `historyLive` folds in "the target exists" AND "it has been written at least once", so the first
     // frame after a chain edit is byte-identical to no layer rather than a lerp toward transparent black.
@@ -1066,6 +1090,7 @@ export class TranslationMapProcessor {
     const statics = staticTex === fallback ? [] : this.resolvedStatics;
     gl.uniform1i(this.uStaticCountLoc, Math.min(statics.length, 4));
     gl.uniform2f(this.uResolutionLoc, this.width, this.height);
+    gl.uniform1f(gl.getUniformLocation(this.program!, 'uViewScale'), VIEW_REF.scale);
     if (statics.length > 0) {
       // Fixed-length arrays, always fully assigned: an unwritten slot would keep the previous chain's
       // style/centre for a layer index this chain does not have.
@@ -1147,7 +1172,8 @@ export class TranslationMapProcessor {
       + (plan.flowLayer ? 1 : 0)
       + (plan.fluidLayer ? 1 : 0)
       + (plan.refractLayer ? 1 : 0)
-      + (plan.vortexLayer ? 1 : 0);
+      + (plan.vortexLayer ? 1 : 0)
+      + (plan.cymaticsLayer ? 1 : 0);   // Phase 58
     gl.uniform1f(this.uMaxOffsetLoc, fieldCount > 1 ? MAX_CHAIN_OFFSET_UV : NO_OFFSET_CLAMP);
 
     gl.disable(gl.BLEND);
@@ -1309,6 +1335,8 @@ export class TranslationMapProcessor {
     // zeroed field texture, so a leaked gain from the previous pass would warp an "identity" copy. The other
     // three are modifiers and would be inert here anyway; they are still assigned, per the habit above.
     gl.uniform1f(this.uVortexGainLoc, 0);
+    gl.uniform1f(this.uCymaticsGainLoc, 0);   // Phase 58 — a leaked Cymatics gain would warp the copy too
+    gl.uniform1f(this.uCymaticsWeightLoc, 0);
     // v8 30.4 — -1 is the no-op, for the same reason the vortex gain is 0 here: this path is a COPY and a
     // live conformal map would turn it into a warp.
     gl.uniform1i(this.uConformalMapLoc, -1);
@@ -1595,6 +1623,7 @@ export class TranslationMapProcessor {
     this.uRefractGainLoc = null; this.uRefractReachLoc = null;
     this.uRefractInvertLoc = null; this.uRefractSourceLoc = null;
     this.uVortexGainLoc = null; this.uVortexWeightLoc = null; this.uVortexCentreLoc = null;
+    this.uCymaticsGainLoc = null; this.uCymaticsWeightLoc = null; this.uCymaticsModesLoc = null; this.uCymaticsMixLoc = null;
     // v8 30.4 — invariant 1: nulled as well as released, so a later upload cannot target a stale location.
     this.uConformalMapLoc = null; this.uConformalWeightLoc = null; this.uConformalCentreLoc = null;
     this.uConformalPowerLoc = null; this.uConformalMobiusABLoc = null; this.uConformalMobiusCLoc = null;
@@ -2133,7 +2162,7 @@ export class TranslationMapProcessor {
       return;
     }
     const v = vortexOf(layer);
-    const gain = vortexGain(v.swirl, v.radius, v.falloff, Math.min(this.width, this.height));
+    const gain = vortexGain(v.swirl, v.radius, v.falloff, Math.min(this.width, this.height) * VIEW_REF.scale);
     // `radius` is floored identically to the uniform upload — it squares into a denominator.
     vortexOffsetAt(
       x, y, v.centre.x, v.centre.y, Math.max(0.01, v.radius), v.falloff === 'inverse',
@@ -2250,6 +2279,7 @@ ${FLUID_FEEDBACK_UNIFORMS}      uniform int uFollowSpeed;
       uniform float uFeedbackPresent;
       uniform float uMaxOffset;
       uniform vec2 uResolution;
+      uniform float uViewScale;
       uniform int uStaticCount;
       uniform int uStaticStyle[4];
       uniform vec2 uStaticCentre[4];
@@ -2285,6 +2315,12 @@ ${FLUID_FEEDBACK_UNIFORMS}      uniform int uFollowSpeed;
       // constant while the layer exists, the weight is weight x attractor fade and moves with a slider -- and
       // folding them would make the "gain != 0" branch below silently double as the weight gate.
       uniform float uVortexGain;
+      // Phase 58 (58.G) -- style 13, Cymatics: gain in PIXELS at unit field (0 = off), weight x fade, two (m, n) mode pairs and
+      // the cross-fade between them.
+      uniform float uCymaticsGain;
+      uniform float uCymaticsWeight;
+      uniform vec4 uCymaticsModes;
+      uniform float uCymaticsMix;
       /*
        * v8 30.4 (E125) -- Style 12, Conformal. uConformalMap is -1 when no style-12 layer is live, which is
        * the bit-identical no-op: the branch below is skipped entirely rather than multiplied by zero.
@@ -2514,7 +2550,7 @@ ${FLUID_FEEDBACK_UNIFORMS}      uniform int uFollowSpeed;
        * singularity.
        */
       vec2 conformalOffset() {
-        float minDim = max(min(uResolution.x, uResolution.y), 1.0);
+        float minDim = max(min(uResolution.x, uResolution.y) * uViewScale, 1.0);
         vec2 z = (vUv - uConformalCentre) * uResolution / minDim;
         float r = length(z);
         // One texel, expressed on the same normalised scale as z itself.
@@ -2593,12 +2629,29 @@ ${FLUID_FEEDBACK_UNIFORMS}      uniform int uFollowSpeed;
       }
 
       vec2 vortexOffset() {
-        float minDim = max(min(uResolution.x, uResolution.y), 1.0);
+        float minDim = max(min(uResolution.x, uResolution.y) * uViewScale, 1.0);
         vec2 d = (vUv - uVortexCentre) * uResolution / minDim;
         float r2 = dot(d, d);
         float R2 = max(uVortexRadius * uVortexRadius, 1e-6);
         float f = mix(exp(-r2 / R2), 1.0 / (1.0 + r2 / R2), uVortexInverse);
         return vec2(-d.y, d.x) * f * uVortexGain / uResolution;
+      }
+
+      // Phase 58 (58.G) -- the pull toward a Chladni mode's NODAL LINES: -phi * grad(phi)/|grad(phi)| * 0.5 (peak 1), phi the
+      // square-plate mode cos(m x)cos(n y) - cos(n x)cos(m y) at x = pi * d.x -- the CPU twin is cymaticsUnit().
+      vec2 cymaticsUnit(vec2 d, float m, float n) {
+        vec2 p = 3.14159265359 * d;
+        float phi = cos(m * p.x) * cos(n * p.y) - cos(n * p.x) * cos(m * p.y);
+        vec2 g = vec2(-m * sin(m * p.x) * cos(n * p.y) + n * sin(n * p.x) * cos(m * p.y),
+                      -n * cos(m * p.x) * sin(n * p.y) + m * cos(n * p.x) * sin(m * p.y));
+        float gl = length(g);
+        return gl > 1e-9 ? -phi * g / gl * 0.5 : vec2(0.0);
+      }
+      vec2 cymaticsOffset() {
+        float minDim = max(min(uResolution.x, uResolution.y) * uViewScale, 1.0);
+        vec2 d = (vUv - 0.5) * uResolution / minDim;
+        vec2 u = mix(cymaticsUnit(d, uCymaticsModes.x, uCymaticsModes.y), cymaticsUnit(d, uCymaticsModes.z, uCymaticsModes.w), uCymaticsMix);
+        return u * uCymaticsGain / uResolution;
       }
 
 ${FLUID_FEEDBACK_FUNCTIONS}
@@ -2625,6 +2678,8 @@ ${FLUID_FEEDBACK_FUNCTIONS}
         // Style 12. uConformalMap is -1 when no style-12 layer is live, so the branch skips the whole term
         // -- the same shape as the two above, and the reason the uniform is an int rather than a bool.
         vec2 cOff = uConformalMap >= 0 ? conformalOffset() * uConformalWeight : vec2(0.0);
+        // Phase 58 (58.G) -- style 13. The gain is 0 when no style-13 layer is live, so the branch skips the whole term.
+        vec2 yOff = uCymaticsGain != 0.0 ? cymaticsOffset() * uCymaticsWeight : vec2(0.0);
 
         // Fade displacement AND output to zero near edges to prevent border accumulation. The trail
         // buffer uses CLAMP_TO_EDGE, so any color at the border persists and gets re-read each frame.
@@ -2665,7 +2720,7 @@ ${FLUID_FEEDBACK_FUNCTIONS}
 
         // Clamp the SUM, not the parts — and only for a multi-layer chain. uMaxOffset < 0 means "never",
         // which is how a single field layer keeps the pre-chain shader's exact unbounded behaviour.
-        vec2 off = (sOff + fOff + flOff + rOff + vOff + cOff) * uMix * edgeFade * parallax;
+        vec2 off = (sOff + fOff + flOff + rOff + vOff + cOff + yOff) * uMix * edgeFade * parallax;
         // Phase 55 (55.3): with Effects follow Speed every field layer's per-frame push is scaled by the animation step,
         // BEFORE the NaN release and the offset clamp below (invariant 20's order). uFollowSpeed 0 = the line above alone.
         if (uFollowSpeed != 0) off *= uEffectStep;
@@ -2837,7 +2892,7 @@ ${FLUID_FEEDBACK_FUNCTIONS}
           float coord = uTimeWarpAxis == 0 ? vUv.x
                       : uTimeWarpAxis == 1 ? vUv.y
                       : clamp(length((vUv - 0.5) * uResolution
-                            / max(min(uResolution.x, uResolution.y), 1.0)) * 2.0, 0.0, 1.0);
+                            / max(min(uResolution.x, uResolution.y) * uViewScale, 1.0)) * 2.0, 0.0, 1.0);
           float ramp = clamp(mix(coord, 1.0 - coord, clamp(-uTimeWarpBias, 0.0, 1.0)), 0.0, 1.0);
           float raw = uTimeWarpSource == 1 ? fragColor.a : length(off) * uResolution.y;
           float w = uTimeWarpSource == 2

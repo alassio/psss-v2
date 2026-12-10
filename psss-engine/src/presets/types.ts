@@ -2,6 +2,9 @@ import type {
   WaveConfig, AttractorParams, RenderMode, ChannelDriver, FigureType, LSystemConfig, LimitSetConfig, FlameConfig, FourDConfig,
 } from '../core/interfaces.ts';
 import type { FluidFeedbackExt } from '../post-processors/fluid-feedback.ts';
+import type { ParticleLightConfig } from '../core/particle-light.ts';
+import type { MandalaConfig } from '../post-processors/mandala-layer.ts';
+import type { PaperInkConfig } from '../post-processors/paper-ink.ts';
 import type { FilmLookParams, PaletteMapping } from '../renderers/film-looks.ts';
 
 // ⚠️ **The `FilmLookParams` import above is TYPE-ONLY and creates no dependency edge** (triage I11).
@@ -151,6 +154,22 @@ export interface SparkConfig {
  * WEIGHT — how much dye a splat lays down per frame. Higher values saturate the field faster rather than
  * making a layer more opaque. The old semantics had no readers, so nothing regressed.
  */
+/**
+ * Phase 58 `58.A` / `58.B` — the long exposure block (`overlay.exposure`). The laws are `core/exposure-law.ts`'s.
+ */
+export interface ExposureConfig {
+  enabled: boolean;
+  /** Seconds after which a deposit keeps half its light, 0.5–20 (`EXPOSURE_HALF_LIFE_*`), default 4. */
+  halfLife: number;
+  /**
+   * How strongly the preset's ordinary trail (its own warp included) is drawn OVER the exposure, 0–1; absent = 0.5
+   * (`TRAIL_ON_TOP_DEFAULT`). The exposure itself is never warped: it is the figure's own history.
+   */
+  trailOnTop?: number;
+  /** `58.B` — the density colour's mix with the particles' own colours, 0–1 (absent = 0: own colours). */
+  densityColour?: number;
+}
+
 export interface DyeFieldConfig {
   enabled: boolean;
   /**
@@ -768,7 +787,8 @@ export interface ProceduralFlowConfig {
  * that clamp must NOT be widened. Legacy Delphi presets predate styles 5-6 as well as 7-11; a
  * `TransMapStyle` of 7 in a legacy file would be data corruption, not a request.
  */
-export type TransMapStyle = 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13;
+// Phase 58 — 13 is Cymatics; 14 stays reserved (the union is kept one wider than the table, `fieldcheck`).
+export type TransMapStyle = 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14;
 
 /**
  * Which per-particle attribute gates the TransMap force field (v8 Step 14.4).
@@ -821,6 +841,8 @@ export interface UnifiedPreset {
     flame?: FlameConfig;
     /** Phase 49 — the 4-D figure block; kept dormant across a type switch (the `36.2` rule). */
     fourd?: FourDConfig;
+    /** Phase 58 (`58.I`) — the field-line figure block (dormant blocks are kept). */
+    fieldLines?: import('../generators/fieldlines/config.ts').FieldLinesConfig;
   };
   // A REQUIRED `fields: { active: string[] }` block sat here and was deleted on 2026-08-10 (triage G8).
   // It was written at 14 sites — `migration.ts` synthesised `{ active: [] }` for every legacy preset and
@@ -1404,6 +1426,24 @@ export interface OverlayState {
    * when `true`.
    */
   effectsFollowSpeed?:   boolean;
+  /**
+   * Phase 58 `58.A` / `58.B` — the **long exposure**: a trail measured in seconds of half-life, shown through a log-density
+   * tone map. Absent = off, and an absent block takes the engine's existing path unchanged (a branch, like `effectsFollowSpeed`).
+   */
+  exposure?:             ExposureConfig;
+  /** Phase 58 `58.E` — the Angle mapping's folds (1–12, default 5) and turn period in seconds (0 = still, default 20). Absent = defaults. */
+  angleColour?:          { folds: number; turn: number };
+  /** Phase 58 `58.C` — Particle Light: each particle's brightness from coupled oscillators or a sweeping light. Absent = off. */
+  particleLight?:        ParticleLightConfig;
+  /** Phase 58 `58.F` — the Mandala layer behind the figure (a quasi-crystal of N plane waves). Absent = off. */
+  mandala?:              MandalaConfig;
+  /** Phase 58 `58.H` — Paper and ink: the graded image as ink on a light paper. Absent = off. ⚠️ Makes the screen bright. */
+  paperInk?:             PaperInkConfig;
+  /**
+   * 2D Image Rotation — the finished image turned in the picture plane, degrees per second (signed like the figure's
+   * rotation, ±60). Absent / 0 = off. Meant for the looks that fill the view (Long Exposure, Paper & Ink, Cymatics).
+   */
+  imageRotation?:        number;
   /**
    * Figure Scale — a multiplier on the uniform canvas fit. 0.2–5, default 1.
    *
@@ -2237,6 +2277,7 @@ export interface TransMapLayer {
   timeWarp?: TimeWarpConfig;               // style 8
   bandSplit?: BandSplitConfig;             // style 9
   vortex?: VortexConfig;                   // style 10
+  cymatics?: CymaticsConfig;               // style 13 (Phase 58 `58.G`)
   conformal?: ConformalConfig;             // style 12
   parallax?: ParallaxConfig;               // style 11
 }
@@ -2431,6 +2472,19 @@ export interface ConformalConfig {
    * be divided through by `d` on import.**
    */
   mobius?: { aRe: number; aIm: number; bRe: number; bIm: number; cRe: number; cIm: number };
+}
+
+/**
+ * Phase 58 `58.G` — style 13, **Cymatics**: the trail is pulled toward the NODAL LINES of a square plate's standing
+ * waves (Chladni modes), the mode pair cross-fading over `period` seconds. Every field optional, read as `?? default`.
+ */
+export interface CymaticsConfig {
+  /** Peak pull, as a fraction of 8 % of the smaller frame side — the same unit as every field style's Strength. 0–1. */
+  strength?: number;
+  /** Which family of plate modes: low (big cells), mid, high (fine cells). */
+  modes?: 'low' | 'mid' | 'high';
+  /** Seconds for one mode pair to cross-fade into the next (4–60). */
+  period?: number;
 }
 
 export interface VortexConfig {

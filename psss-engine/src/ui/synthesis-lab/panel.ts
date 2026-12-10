@@ -77,6 +77,8 @@ export interface SynthesisLabConfig {
    */
   mixerTileRenderer?: GridTileRenderer;
   getGridOrderedNames?: () => string[];
+  /** Phase 57 — the Mixer's Compare A | B: open the side-by-side view on two preset bodies. Absent: no button. */
+  openCompare?: (a: UnifiedPreset, b: UnifiedPreset) => void;
 }
 
 /**
@@ -391,7 +393,9 @@ export class SynthesisLabPanel {
         tileRenderer: this.config.mixerTileRenderer,
         getSortedNames: this.config.getGridOrderedNames,
         filter: this.config.presetFilter ?? null,
-      } : null));
+      } : null,
+      this.config.openCompare,
+      this.config.getPresetNames));
     this.registry.register(new RandomiserTab(stats, sendToEvolution));
     // v8 26.8 — the strip is applied ENGINE-side, so the tab is handed the host's setter rather than
     // reaching for it: a panel built without `visualFxControls` then simply has no toggle, instead of a

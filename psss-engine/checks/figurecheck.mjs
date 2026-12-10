@@ -252,6 +252,7 @@ console.log('\n=== C. v8 36.2 — non-destructive switching, and resolution of a
   all.generators.flame = { genome: 'spiralBloom', transforms: [] };
   // Phase 49 — the 4-D figure block (the same reason: a fixture without it reports it lost).
   all.generators.fourd = { kind: 'hopf', projection: 'stereographic' };
+  all.generators.fieldLines = { kind: 'charges', count: 4, lines: 24, length: 3, flow: 0.1, motion: 'orbit', motionRate: 0.05, formula: 'saddle' };   // Phase 58
   const survived = JSON.parse(JSON.stringify(all));
   const lost = FIGURE_TYPES.map((e) => e.configKey).filter((k) => survived.generators[k] === undefined);
   chk('a preset carrying a block for EVERY registered type survives a round-trip with none lost',

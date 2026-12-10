@@ -1,3 +1,4 @@
+import { VIEW_REF } from '../core/view-ref.ts';   // 2D Image Rotation: the view, not the canvas
 import { triBasis } from '../core/wave-law.ts';
 import type { SinMagicParams, StaticFieldConfig, TransMapLayer, WarpShape } from '../presets/types.ts';
 
@@ -1513,7 +1514,7 @@ function buildWave(
  * wraps the sample coordinate, so more cycles across the long axis needs no other change.
  */
 function sharedPeriod(width: number, height: number): number {
-  return Math.max(1, Math.min(width, height));
+  return Math.max(1, Math.min(width, height) * VIEW_REF.scale);
 }
 
 /**
@@ -1582,7 +1583,7 @@ function solveGain(
   centreX: number,
   centreY: number,
 ): number {
-  const fit = Math.min(w, h) / 100;
+  const fit = Math.min(w, h) * VIEW_REF.scale / 100;
   const stepX = Math.max(1, Math.floor(w / GAIN_SCAN));
   const stepY = Math.max(1, Math.floor(h / GAIN_SCAN));
   // The FRAME centre, not `centreX`/`centreY` (which are the ZOOM centre and are used below for the radial
@@ -1629,7 +1630,7 @@ function solveGain(
   // division would amplify by thirteen orders into the displacement texture. `mag === 0` reduces this to
   // the original `peak <= 0`, so a genuinely silent table is unaffected.
   if (peak <= GAIN_CANCEL_FLOOR * mag * rad) return 0;
-  return (STATIC_FIELD_TARGET_FRACTION * Math.min(w, h)) / peak;
+  return (STATIC_FIELD_TARGET_FRACTION * Math.min(w, h) * VIEW_REF.scale) / peak;
 }
 
 /**
@@ -1732,7 +1733,7 @@ function solveGain3(
     }
   }
   if (peak <= 0) return 0;
-  return (STATIC_FIELD_TARGET_FRACTION * Math.min(w, h)) / peak;
+  return (STATIC_FIELD_TARGET_FRACTION * Math.min(w, h) * VIEW_REF.scale) / peak;
 }
 
 /** The two 1D wave arrays a static layer contributes, plus style 3's second pair. */
@@ -1809,7 +1810,7 @@ export function resolveStaticWaves(
     // different figure, not a finer one. The Detail slider is therefore hidden on this path rather than wired
     // to something that would look like damage. See `buildStaticFieldBody`.
     const gain = s.strength / STATIC_FIELD_DEFAULTS.strength;
-    const fit = (style === 0 ? Math.min(width, height) / 100 : 1) * gain;
+    const fit = (style === 0 ? Math.min(width, height) * VIEW_REF.scale / 100 : 1) * gain;
     // ⚠️ **The shape IS applied on this branch, which is the OPPOSITE of `detail`'s treatment above**
     // (`35.D2` decision 1). `detail` would replace a legacy table's authored integer frequency ratios with a
     // different figure; a shape leaves every frequency alone and re-draws the same harmonics with a
@@ -1936,7 +1937,7 @@ function archetypeTerms(
     const gain = arch.absoluteAmp
       ? s.strength / STATIC_FIELD_DEFAULTS.strength
       : solveGain(style, uX, uY, maps.x, maps.y, width, height, centreX, centreY) * s.strength;
-    const fit = style === 0 ? Math.min(width, height) / 100 : 1;
+    const fit = style === 0 ? Math.min(width, height) * VIEW_REF.scale / 100 : 1;
     return {
       xAmp: xAmp.map(v => v * gain), xFreq,
       yAmp: yAmp.map(v => v * gain), yFreq,

@@ -102,7 +102,10 @@ export class TrajectoryPalette {
     // pass's own fallback when no field is published, so a figure without the channel agrees with itself.
     else if (this.mapping === 'escape' || this.mapping === 'trapPoint' || this.mapping === 'trapAxis'
       || this.mapping === 'basin' || this.mapping === 'branch' || this.mapping === 'escapeAngle'
-      || this.mapping === 'word' || this.mapping === 'scale' || this.mapping === 'flameColour') coord = depth;
+      || this.mapping === 'word' || this.mapping === 'scale' || this.mapping === 'flameColour'
+      // Phase 58 — Crowding and Angle reach the point pass only too (rules §8 *Render modes*).
+      || this.mapping === 'crowding' || this.mapping === 'angular'
+      || this.mapping === 'fieldLine' || this.mapping === 'fieldSource' || this.mapping === 'fieldStrength') coord = depth;
     else coord = velocity;
 
     // The GL texture is CLAMP_TO_EDGE, so clamping the coord reproduces its edge behaviour. Written as

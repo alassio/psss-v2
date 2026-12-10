@@ -1,3 +1,4 @@
+import { VIEW_REF } from '../core/view-ref.ts';   // 2D Image Rotation: the view, not the canvas
 import type { LiquidFieldConfig, LiquidSeedPattern } from '../presets/types.ts';
 
 /**
@@ -210,6 +211,7 @@ export class LiquidPool {
     if (this.count === 0) return;
 
     const w = Math.max(1, width), h = Math.max(1, height);
+    // NOT the view reference: the field's displacement is in CANVAS UV, so the conversion to px uses the canvas itself.
     const minDim = Math.min(w, h);
     const dtSec = dt * 0.001;
     // See `SPEED` — `field · minDim · 60` converts the readback's per-60 Hz-frame UV displacement into px/s.
@@ -307,7 +309,7 @@ export class LiquidPool {
    * different statement from measuring a length.
    */
   private seedSlot(i: number, w: number, h: number, pattern: LiquidSeedPattern): void {
-    const minDim = Math.min(w, h);
+    const minDim = Math.min(w, h) * VIEW_REF.scale;
     const h1 = radicalInverse(i + 1, 2);
     const h2 = radicalInverse(i + 1, 3);
     let x: number, y: number;

@@ -1,5 +1,5 @@
 import type { UnifiedPreset, SinMagicParams, MaterialConfig, LiquidSurfaceConfig, CohesionConfig, LiquidFieldConfig, DyeFieldConfig, OverlayState } from '../presets/types.ts';
-import { mixFlame, mixFourD, mixLimitSet } from './iterated-laws.ts';
+import { mixFieldLines, mixFlame, mixFourD, mixLimitSet } from './iterated-laws.ts';
 import type { ModulatedValue } from '../core/interfaces.ts';
 import type { CategoryLock } from './state.ts';
 import { deepCopy } from './state.ts';
@@ -265,6 +265,11 @@ export function interpolatePreset(
       if (da !== undefined && db !== undefined) result.generators.fourd = mixFourD(da, db, t);
       else if (winner.generators.fourd !== undefined) result.generators.fourd = deepCopy(winner.generators.fourd);
       else delete result.generators.fourd;
+      // Phase 58 — the field-line figure block, the same rule.
+      const xa = a.generators.fieldLines, xb = b.generators.fieldLines;
+      if (xa !== undefined && xb !== undefined) result.generators.fieldLines = mixFieldLines(xa, xb, t);
+      else if (winner.generators.fieldLines !== undefined) result.generators.fieldLines = deepCopy(winner.generators.fieldLines);
+      else delete result.generators.fieldLines;
     }
   } else {
     /*
@@ -302,6 +307,8 @@ export function interpolatePreset(
       else delete result.generators.flame;
       if (snap.generators.fourd !== undefined) result.generators.fourd = deepCopy(snap.generators.fourd);
       else delete result.generators.fourd;
+      if (snap.generators.fieldLines !== undefined) result.generators.fieldLines = deepCopy(snap.generators.fieldLines);
+      else delete result.generators.fieldLines;
     }
   }
 
@@ -659,6 +666,7 @@ const SCALAR_IDENTITIES: Record<KeysWithLaw<'lerp' | 'geometric'>, number> = {
   wXW: 0.0,
   wYW: 0.0,
   wZW: 0.0,
+  imageRotation: 0,   // 2D Image Rotation: still
 };
 
 /**

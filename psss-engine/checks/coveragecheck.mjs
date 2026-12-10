@@ -377,8 +377,8 @@ for (const m of TRANS_MAP_STYLES) {
   FEATURES.push({ id: `tmstyle:${m.style}`, label: `${m.style} ${m.name}`, floor: 2, live: (r) => r.liveStyles.includes(m.style) });
 }
 chk(`the TransMap style vocabulary is IMPORTED from TRANS_MAP_STYLES (${TRANS_MAP_STYLES.length} styles)`,
-  TRANS_MAP_STYLES.length === 13,
-  '⚠️ `TransMapStyle` the TYPE is wider by one (it carries 13); `TRANS_MAP_STYLES` is the ONE enumeration of '
+  TRANS_MAP_STYLES.length === 14,
+  '⚠️ Raised 13 -> 14 by Phase 58 `58.G` (Cymatics). `TransMapStyle` the TYPE is wider by one (it carries 14); `TRANS_MAP_STYLES` is the ONE enumeration of '
   + 'what is IMPLEMENTED and is the right basis for a floor. ⚠️ **Raised 12 -> 13 by `30.4` (Conformal), and '
   + 'the raise is the TICK: this clause exists so that adding a style is a deliberate edit here rather than '
   + 'a silently widened basis. If it fails, count TRANS_MAP_STYLES — do not relax the comparison.');
@@ -748,6 +748,8 @@ const ENUM_STATUS = {
   // Phase 49 — the 4-D figure's Fourth coordinate lost its only carrier when the owner finetuned `Hopf Linked Rings` onto
   // Particle index (export `Hopf Linked Rings_20261204_105425.json`, owner-exports/2026-12-04/). A new carrier is an owner
   // decision; the member stays offered on every 4-D figure.
+  // Phase 58 — Crowding and Angle were commissioned for the phase's demos (`58.J`) and DISCHARGED by them (`Penta Spirals
+  // Crowding`, `Hopf Torus Flow Angle`): both members are ordinary GATED ones now.
   'paletteMapping:wCoord':               { status: 'EXEMPT', reason: 'Phase 49: the only demo carrying it was finetuned by the owner onto Particle index (2026-12-04); a new carrier is an owner decision, and the mapping is offered on every 4-D figure.' },
 };
 /*

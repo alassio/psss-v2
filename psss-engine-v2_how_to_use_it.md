@@ -364,7 +364,7 @@ tab (§6.1), and it is the same playback the screensaver uses.
 | **L** | open and close the Synthesis Lab |
 | **← →** | step to the previous or next preset — it follows what the grid is currently showing, so a filter narrows the walk |
 | **1**–**9** | jump to a film look by number |
-| **R** | cycle the ribbon mode: off, hybrid, streaks, adaptive |
+| **R** | restart the current preset from the beginning — the trail cleared, every setting kept, including changes you have not saved. Use it after changing a Translation Map setting: a warp feeds back into the trail, so the picture can settle into a pattern that only a fresh start clears |
 | **A** | cycle the attractor presets; **+** and **−** then step within them |
 
 Keyboard shortcuts are ignored while you are typing in the search box, so a preset called "Ribbon" can
@@ -709,7 +709,7 @@ Deformation further down, is the same group scrolled to its foot and shows both.
 
 *Many rows here are **triplets**: one row, three sliders. **Rotation**, **Travel**, **Travel Wobble**,
 **Travel Rate**, **Offset**, **Offset Wobble**, **Offset Rate**, **Grow** and **Grow Wobble** are all one slider per
-**axis**, captioned X, Y and Z.*
+**axis**, captioned X, Y and Z. **Rotation** has a fourth slider at its right, **2D**.*
 
 *⚠️ **`Sharpness` is a triplet too — and its three cells are LEVELS, not axes.** Its captions read
 **Body**, **Structure** and **Detail**, which is the one row in this group where a cell is not an axis.
@@ -743,6 +743,7 @@ the drifting. These are saved with the preset.
 | **Effects follow Speed** | on / off | Makes the trail, the Translation Map warps, Fluid Feedback, the dye field and the echoes run at Speed too. Off (the default), a slower Speed gives shorter trails and relatively stronger warps; on, the same picture unfolds slower or faster. At Speed **0** the whole picture holds still, like a paused video. The Composer's Framing & Timing has the same switch |
 | **Particle Number** | 1–200 000 | How many particles trace the curve. More fills the curve into a continuous surface; fewer leaves it as discrete points and costs less per frame. The slider covers 1–50 000 in steps of 100; the field beside it takes any whole number up to 200 000 (type it and press Enter) — above 50 000 the slider rests at its end and the field shows the real count. Arrange copies on the Composer tab needs exact counts; the flame figures use 120 000–150 000 |
 | **Rotation X / Y / Z** | ±10 rpm | Full turns per minute, one slider per axis. Left of centre is clockwise, right counter-clockwise, centre none. X and Y tumble the figure toward and across the camera; Z spins it in the picture plane |
+| **Rotation 2D** | ±10 rpm | Turns the whole **finished picture** in the plane of the screen, rather than the figure. Only useful for the looks that fill the view and so stop showing the figure's own turning — **Long Exposure**, **Paper & Ink**, **Cymatics** — where it brings the motion back. The picture is rendered larger than the view while it is on, so no corner is ever empty and the figure keeps its size and sharpness; that costs about twice the drawing work, and the fluid, physarum and dye simulations look a little coarser. Speed scales it like the other rotations. Preview tiles do not rotate |
 | **Travel X / Y / Z** | ±1.00 half-extent | Slides the figure steadily along each axis **as it is drawn**, so instead of a closed loop you get an open arc — a spring, a conical spiral, a barber-pole stripe. One slider per axis, centre is off and the slider snaps to it |
 | **Travel Wobble X / Y / Z** | ±1.00 half-extent | Makes **Travel** breathe, so the open arc extends and retracts instead of sitting at one length. One slider per axis |
 | **Travel Rate X / Y / Z** | `Off`, then about 2 s to 300 s | How fast each axis of Travel breathes. The readout is the time for one full extend-and-retract cycle, **per axis** |
@@ -1419,6 +1420,25 @@ moving web, and every Translation Map warps it. The preview tiles do not draw it
 > **Worked examples:** `Torus Knot Net` (Reach Breath, *Palette by length*), and on the 4-D figure `Hopf Woven Net` and
 > `Hopf Linked Rings`.
 
+##### Long Exposure
+
+![The Particles group on Dual Spiral Wind Long Exposure, with Long Exposure ticked and its rows open](manual-images/lab-visual-fx-long-exposure.png)
+
+*The **Particles** group on `Dual Spiral Wind Long Exposure`: **Long Exposure** ticked under **Trail Decay**, with **Half-life**, **Trail on Top** and **Density Colour** below it.*
+
+Directly under **Trail Decay**. With **Long Exposure** on, the light a particle leaves lasts for seconds instead of a
+fraction of one, and the picture is shown through a log-density tone map, so the pile-up never turns into a flat white:
+a moving figure paints veils, brush strokes and lace — its own recent history.
+
+| Control | What it does |
+|---|---|
+| **Long Exposure** | On / off. Only a figure that **moves** paints anything new; a still one looks as it did. |
+| **Half-life** | How long the exposure remembers, 0.5–20 s: after this long a stroke keeps half its light. A few seconds shows the recent path; 20 s fills in everything the figure has covered. With *Effects follow Speed* on it is measured on the figure's clock. |
+| **Trail on Top** | How strongly the preset's ordinary look — the figure and its trail, its warp included — is drawn over the exposure. 0 shows the painted history alone; about 0.5 (the default) keeps the familiar figure floating over its own veils of history; 1 lets the original look dominate, with the exposure as a soft halo. The exposure itself is never warped. |
+| **Density Colour** | Colours the exposure by how much light has piled up, through the preset's own palette: sparse strokes take one end of the palette, the dense cores the other. 0 keeps the particles' own colours. Needs a palette. |
+
+The preview tiles show such a preset with its ordinary trail.
+
 #### 6.2.4 Colour — the photography
 
 Two sections: the grading chain, and the gradient that can replace per-particle colour. This is the photography, applied to a figure that is already drawn.
@@ -1561,6 +1581,42 @@ reads as atmosphere, and mapped by *particle index* reads as a rainbow laid alon
 > a gradient. ⚠️ **A Map needs a Palette** — with **None** selected there is no gradient to map, so pick
 > one as well. `Quader Square Spring`, `Pipes Sweep Breath` and `Pipes Conical Vortex` ship set up
 > this way.
+
+##### Particle Light
+
+![The Colour group on Hopf Torus Flow Waves, with Particle Light in Waves mode](manual-images/lab-visual-fx-particle-light.png)
+
+*The **Colour** group on `Hopf Torus Flow Waves`: **Particle Light** in **Waves** mode — **Contrast**, **Speed**, **Scale** and **Coupling** (the oscillator modes only) — with **Paper & Ink** below it.*
+
+Makes each particle's **brightness** move by itself; the figure stays where it is. One **Mode** at a time:
+
+| Mode | What you see |
+|---|---|
+| **Waves** | Every particle is a small oscillator that falls into step with its neighbours, so phase waves form and drift through the figure. They never lock the whole figure into one pulse. |
+| **Strand arcs** | The same along each strand: arcs of light run along the lines. |
+| **Scan** | A band of light sweeps through the figure in 3-D; a turning figure shows its shape slice by slice. |
+| **Ripple** | Rings spread from a slowly moving point. |
+| **Interference** | Two such sources: bright where their waves agree, dark where they cancel. |
+
+**Contrast** sets how deep the light swings, **Speed** how fast it moves (it follows Speed), **Scale** the size of the
+pattern in pixels, and **Coupling** (Waves, Strand arcs) how strongly the oscillators pull each other into step. It acts in
+the Pixel, Blend, Star, Splat and Volume modes — not on Neon Lines or Ribbons. Scan, Ripple and Interference read best on
+dense 3-D figures.
+
+##### Paper & Ink
+
+Shows the whole picture as **ink on paper** instead of light on black: where the figure glows the ink is dense, where it
+is dark the paper shows — pen drawings, washes and brushwork, at their best with Long Exposure. Choose the **Paper**
+(warm, white, grey), the **Ink** (blue-black, sepia, or the figure's own colours) and its **Density**. The screen becomes
+bright, which suits daylight and screenshots more than a screensaver at night.
+
+##### Two more palette mappings
+
+Under **Map**, every figure also offers **Crowding** — colour by how crowded a particle's neighbourhood is on screen, so the
+dense knots and crossings take one end of the palette — and **Angle around the centre** — the palette wrapped round the
+middle of the screen in **Folds** wedges that turn once every **Turn** seconds (0 holds them still). A field-line figure
+adds **Field line**, **Field source** and **Field strength**. Like the other field mappings they act on the point and splat
+modes.
 
 #### 6.2.5 Image — the warp applied to the finished frame
 
@@ -1860,6 +1916,35 @@ pipeline line names this pass `echo: IFS`.
 5. **A/B with Chain Mix** rather than by switching layers off, so you never lose a setting you liked.
 6. **If nothing is happening**, read the pipeline line, then check **Enable**, then **Chain Mix**, then
    whether every layer is muted or at weight 0.
+
+##### Mandala
+
+![The Image group on Rose Mandala, with the Mandala section and its colour rows](manual-images/lab-visual-fx-mandala.png)
+
+*The **Image** group on `Rose Mandala`: the **Mandala** section under the Translation Map, its pattern rows and the three colour rows — **Colours**, **Colour By**, **Colour Drift**.*
+
+A pattern of crossing waves drawn **behind** the figure — never-repeating rosettes in the preset's palette or one of its own. It joins the
+trail like the figure, so the warps and Long Exposure act on it too. **Strength** (0 = off; keep it low, it fills the whole
+screen), **Folds** (5, 7, 9 or 11 — the petals of each rosette), **Scale** and **Drift** (how fast it changes; it follows
+Speed).
+
+Its colours have three rows of their own:
+
+| Setting | Range | What it does |
+|---|---|---|
+| **Colours** | the figure's palette, or any palette from the list | Which palette the mandala is coloured with. Its own palette lets the background carry colours the figure does not have |
+| **Colour By** | Pattern, Angle, Radius | What picks each point's colour. **Pattern**: the bright crests and the dark troughs get different colours. **Angle**: the colours run around the centre, so each petal sits in its own colour. **Radius**: rings of colour spread from the centre |
+| **Colour Drift** | Off, then ±12 passes per minute | Makes the colours flow through the palette even while the pattern holds still. With **Angle** they turn around the centre, with **Radius** the rings travel outwards (right of centre) or inwards (left). It follows Speed |
+
+> The mandala is coloured *before* the picture is graded, so a preset whose film look tints the whole picture tints the
+> mandala too.
+
+##### The Cymatics style
+
+A **Translation Map** layer style (add it in the Transmap tab or the layer list). It pulls the trail toward the still lines of
+a vibrating plate, the pattern melting slowly into the next: **Strength**, **Modes** (low: a few large cells; high: many fine
+ones) and **Period** (seconds per change). It shows only with a long trail (Trail Decay near 0.99) — on a short trail the
+pull has no time to gather anything.
 
 #### 6.2.6 Fields — forces and dyes that move the particles
 
@@ -2316,6 +2401,7 @@ The row at the very top chooses which **kind** of figure the preset draws:
 | **Limit set** | A Kleinian necklace, the Apollonian gasket or 3-D sphere dust — one continuous stroke through a fractal set. |
 | **Flame** | A fractal flame: glowing filaments from a few transforms and their variations. |
 | **4-D figure** | A figure in four dimensions — a Hopf fibration of linked circles — turned in 4-D and projected. |
+| **Field lines** | The field lines of a few magnetic poles, electric charges, a corona of small poles or a formula field, moving as their sources move. |
 
 The rest of the tab changes with this choice, because the kinds have nothing in common to edit: a
 wave slot cannot affect a curve, a turn angle cannot affect a wave, and a flame's transforms belong to it alone.
@@ -3152,6 +3238,27 @@ understand a preset you did not write, and it reports things that are otherwise 
 
 Both times are the time you watch: they include **Speed**, so at 2× a `repeats every 120 s` wave reads `repeats every 60 s`. The seconds on the Pulse and Wobble rows are different — they set the figure's own timing and stay at Speed 1×.
 
+#### The field-line controls
+
+![The Composer tab on Field Lines Corona, with the Field lines section](manual-images/lab-composer-fieldlines.png)
+
+*The **Composer** tab on `Field Lines Corona`: the three diagrams of the lines, and the **Field lines** section — **Field**, **Sources**, **Lines**, **Length**, **Flow**, then **Motion** and **Motion Rate**.*
+
+When the figure type is **Field lines**, the wave slots are replaced by a **Field lines** section. The figure is the field
+lines of a few sources, and they move as the sources move:
+
+| Control | What it does |
+|---|---|
+| **Field** | Magnetic poles (loops from pole to pole), electric charges (fans from the positive charges to the negative ones), a corona of small poles on a sphere (arching loops), or a formula. |
+| **Formula** | With *Formula*: a saddle, a vortex pair (two whirls turning opposite ways) or a limit cycle (lines spiralling onto a ring). |
+| **Sources** | How many poles or charges (charges alternate positive and negative), or the small poles of the corona. |
+| **Lines** | How many lines leave each source. More lines draw a denser figure from the same particles. |
+| **Length** | How far a line may run, as a multiple of the figure's radius. |
+| **Flow** | How fast the particles stream along their lines (0 = still). |
+| **Motion**, **Motion Rate** | Still, Precess (each pole's axis turns), Orbit (the sources circle each other) or Breathe (their spacing and strength swell and ebb); cycles per second. It follows Speed. |
+
+Colour it with the **Field line**, **Field source** or **Field strength** mapping in Visual FX → Colour.
+
 #### Working in the Composer
 
 1. **Start from a shape, not from numbers.** Use **New Figure** for a clean circle, or the **Shape**
@@ -3644,6 +3751,35 @@ the master.
 
 ---
 
+#### Compare A | B — the two decks side by side
+
+![Compare A | B: Living Blue on the left half, Projection on the right, with the two name labels and the centre divider](manual-images/lab-mixer-compare.png)
+
+Under the decks, **Compare A | B** shows both presets at once in full screen: **Deck A on the left, Deck B on the
+right**, each in its own original form (not the blend). Both start together and run frame by frame in step, so a small
+change between them — a warp setting, a colour, a figure tweak — shows as exactly that difference while they move. It
+is the way to judge a subtle change: put the original on one deck and the changed preset on the other.
+
+**Deck A is the preset you are working on, unsaved changes included.** When you open the Mixer, Deck A holds the
+current preset exactly as **Export** would save it — every Visual FX, Materials or Composer change you have made and not
+saved. So to judge an edit, make it, open the Mixer, choose the original preset for **Deck B**, and compare. Picking
+Deck A afresh in the Mixer loads that preset as stored instead.
+
+Presets you **import** during the session can be chosen for either deck as well, so an imported demo can be compared
+with the preset it was made from. After changing a Translation Map setting in the main view, press **R** to restart the
+preset with your current settings: a warp feeds back into the trail, so the picture can hold on to a pattern from the
+settings you tried until a fresh start clears it.
+
+- **Space** pauses both on the same frame and resumes them together — a paused pair is the easiest place to spot a
+  difference.
+- **R** restarts both from the beginning, still in step.
+- **Esc**, a **click**, or leaving full screen returns to the Mixer.
+
+The button is greyed out until both decks hold a preset. The two names appear at the top of each half for a few
+seconds. While comparing, the Lab's own picture pauses. Presets that use physarum, fluid advection, the Translation
+Map's flow force or Fluid Feedback at *Levelled* strength stay in step, but those fields can differ slightly between
+the halves.
+
 ### 6.8 Randomise — guided accident
 
 ![The Randomise tab: three intensities, seven "keep untouched" chips, and the history buttons.](manual-images/lab-randomise.png)
@@ -3757,7 +3893,7 @@ Snapshot often. It is the only undo that survives switching tabs.
 
 ## 7. The Preset Library
 
-The library ships with **325 presets**. They are not a flat list: they fall into groups with quite
+The library ships with **several hundred presets** (the Reel tab counts them). They are not a flat list: they fall into groups with quite
 different purposes, and knowing which group you are looking at tells you how much to trust it as a
 starting point.
 

@@ -405,6 +405,9 @@ const UNCONDITIONAL_LEAVES = {
   'overlay.connectionsReach': 0.45, 'overlay.connectionsReachDepth': 0, 'overlay.connectionsReachRate': 30,
   'overlay.connectionsSkip': 2.5, 'overlay.connectionsOpacity': 0.7, 'overlay.connectionsFalloff': 2,
   'overlay.connectionsFade': 0.3, 'overlay.connectionsWidth': 1,
+  // 2D Image Rotation — admitted at 0 on the STRONG claim: `main.ts` reads 0 exactly as absent (rate 0 ⇒ the enlarged
+  // layout and the CSS rotation never run) and the export gate drops it. It went red once presets carried the key.
+  'overlay.imageRotation': 0,
 };
 chk('every UNCONDITIONAL_LEAVES path belongs to a key on UNCONDITIONAL_KEYS',
   Object.keys(UNCONDITIONAL_LEAVES).every((p) => UNCONDITIONAL_KEYS.includes(p.split('.')[1])),
@@ -1836,8 +1839,13 @@ console.log('\n=== M. MEASURED: every lock is honoured, every group is REACHABLE
   for (let i = 0; i + 1 < NAMES.length; i += 2) {
     PAIRS.push([LIB.get(NAMES[i]), LIB.get(NAMES[i + 1])]);
   }
-  /** Reps per pair. Four was enough to reach 43 of 44 observable keys; eight removes the sampling miss. */
-  const REPS = 8;
+  /**
+   * Reps per pair. Four was enough to reach 43 of 44 observable keys; eight removed the sampling miss — until Phase 58,
+   * when `angleColour` arrived on ONE preset (`Hopf Torus Flow Angle`), i.e. in ONE pair, where all eight seeded coins
+   * fell to parent A (crossover itself inherits it from B in 94 of 200 children — measured, archive xover.mts). A key
+   * carried by a single preset is reachable through one pair only, so the reps must cover that one pair's luck: sixteen.
+   */
+  const REPS = 16;
 
   /**
    * Every key the two parents actually DISAGREE about, over the whole pairing. This is the only honest
@@ -1915,7 +1923,8 @@ console.log('\n=== M. MEASURED: every lock is honoured, every group is REACHABLE
   chk('every overlay key the parents disagree about is reachable from parent B — not 1 of 46 (25.0)',
     reachedFromB.size === observable.size && observable.size > 1,
     `${reachedFromB.size} of ${observable.size} observable keys reached from B over ${children} children `
-    + `(${RULED.length} ruled; unobservable in this pairing: `
+    + `(never from B: ${[...observable].filter((k) => !reachedFromB.has(k)).join(', ') || 'none'}; `
+    + `${RULED.length} ruled; unobservable in this pairing: `
     + `${RULED.filter((k) => !observable.has(k) && !blendOnly.has(k)).join(', ') || 'none'}; `
     + `blend-only, B contributes HALF and cannot be matched exactly: `
     + `${[...blendOnly].join(', ') || 'none'}). Pre-Phase-25 this was 1.`);

@@ -1,3 +1,4 @@
+import { VIEW_REF } from '../core/view-ref.ts';   // 2D Image Rotation: the view, not the canvas
 import { compileProgram, releaseProgram } from '../core/gl-program.ts';
 import { GLSL_SIMPLEX3D_CURL2D } from '../core/glsl-noise.ts';
 import type { ProceduralFlowConfig } from '../presets/types.ts';
@@ -104,6 +105,7 @@ export class ProceduralFlowGenerator {
     gl.uniform1f(this.uRadial, config.radial);
     // Read from the fields `resize()` writes, so the aspect correction tracks the live canvas.
     gl.uniform2f(this.uResolution, this.width, this.height);
+    gl.uniform1f(gl.getUniformLocation(this.program!, 'uViewScale'), VIEW_REF.scale);
 
     gl.disable(gl.BLEND);
     gl.bindVertexArray(this.vao);
@@ -203,6 +205,7 @@ export class ProceduralFlowGenerator {
       uniform vec2 uDirection;
       uniform float uRadial;
       uniform vec2 uResolution;
+      uniform float uViewScale;
       in vec2 vUv;
       out vec4 fragDisplacement;
 
@@ -212,7 +215,7 @@ ${GLSL_SIMPLEX3D_CURL2D}
       // different quantities: input domain, radial direction, output units. See the ASPECT block in this
       // class's doc comment for the measurements and for why none of the three is redundant.
       void main() {
-        float minDim = max(min(uResolution.x, uResolution.y), 1.0);
+        float minDim = max(min(uResolution.x, uResolution.y) * uViewScale, 1.0);
         vec2 aspect = uResolution / minDim;              // (1,1) when square
         vec2 q = vUv * aspect;                           // pixels / min(w,h): same units on both axes
 

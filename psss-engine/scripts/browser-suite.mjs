@@ -21,6 +21,7 @@ const GROUPS = [
   // ⚠️ `14-` was in NO group until 2026-11-30, so the full suite never ran the Phase 48/52/53 browser tests. A new spec
   // file is a new entry here — this list is the suite's only enumeration of its files.
   ['14-', '15-', '16-', '17-', '18-'],
+  ['19-'], ['20-'],
 ];
 /*
  * ⚠️ Phase 56 — and the SECOND time a spec file was missing here (`18-program-cache` after `14-`): the runner now refuses

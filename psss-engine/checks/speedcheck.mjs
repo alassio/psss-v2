@@ -77,7 +77,7 @@ console.log('§C — off is a branch');
     main.includes("const frameTrailDecayPre55 = fbTrailSeconds ? persistForFrame(trailDecay, 'seconds', fbDtSmooth) : trailDecay;")
     && main.includes('const frameTrailDecay = fxStep === null ? frameTrailDecayPre55 : Math.pow(trailDecay, fxStep);'));
   chk('§C2 warps: the summed offset line survives, scaled only under uFollowSpeed',
-    /vec2 off = \(sOff \+ fOff \+ flOff \+ rOff \+ vOff \+ cOff\) \* uMix \* edgeFade \* parallax;\n[\s\S]{0,400}?if \(uFollowSpeed != 0\) off \*= uEffectStep;/.test(tm));
+    /vec2 off = \(sOff \+ fOff \+ flOff \+ rOff \+ vOff \+ cOff \+ yOff\) \* uMix \* edgeFade \* parallax;\n[\s\S]{0,400}?if \(uFollowSpeed != 0\) off \*= uEffectStep;/.test(tm));
   chk('§C3 the scale precedes the NaN release and the clamp (invariant 20)',
     tm.indexOf('if (uFollowSpeed != 0) off *= uEffectStep;') < tm.indexOf('if (any(notEqual(off, off))'));
   chk('§C4 Time Warp: the pre-55 blend line survives inside uFollowSpeed == 0',

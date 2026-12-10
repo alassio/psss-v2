@@ -260,6 +260,13 @@ export const PALETTE_MAPPING_LABELS: Record<PaletteMapping, string> = {
   trapAxis: 'Orbit trap (axis)',
   basin: 'Basin (which root)',
   branch: 'Branch',
+  // Phase 58 — available on every figure (computed from the screen positions each frame).
+  crowding: 'Crowding',
+  angular: 'Angle around the centre',
+  // Phase 58 — listed only on a field-line figure.
+  fieldLine: 'Field line',
+  fieldSource: 'Field source',
+  fieldStrength: 'Field strength',
 };
 
 /** Dropdown order: the six LUT mappings as they were, then `index` last — it is the odd one out. */
@@ -269,4 +276,7 @@ export const PALETTE_MAPPING_ORDER: PaletteMapping[] = [
   'escape', 'escapeAngle', 'trapPoint', 'trapAxis', 'basin', 'branch',
   'word', 'scale', 'flameColour',
   'fibre', 'wCoord',
+  // Phase 58 — Crowding and Angle, after the figure-specific ones.
+  'crowding', 'angular',
+  'fieldLine', 'fieldSource', 'fieldStrength',
 ];
