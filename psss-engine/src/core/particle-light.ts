@@ -113,6 +113,12 @@ export class ParticleLight {
   private cellY = new Float32Array(0);
   private cellN = new Float32Array(0);
   private cellOf = new Int32Array(0);
+  /** Each cell's 3×3 neighbourhood sums (Waves), and each particle's cos/sin of its phase (both modes) — see `step()`. */
+  private boxX = new Float32Array(0);
+  private boxY = new Float32Array(0);
+  private boxN = new Float32Array(0);
+  private cosT = new Float32Array(0);
+  private sinT = new Float32Array(0);
 
   /** Forget the phases (a preset change, a mode change): the next step re-seeds them. */
   reset(): void { this.n = 0; this.time = 0; }
@@ -153,42 +159,63 @@ export class ParticleLight {
     }
     if (this.n !== n) this.seed(n, cfg.speed);
     const th = this.theta, om = this.omega, K = cfg.coupling ?? PARTICLE_LIGHT_DEFAULTS.coupling;
+    /*
+     * ⚠️ **THE COUPLING TERM WITHOUT `hypot`, `atan2` OR A THIRD TRIG CALL** (performance round 2026-12-11: the `light`
+     * section read 3.4–3.5 ms of CPU a frame). Kuramoto's `K·r·sin(ψ − θ)` with the mean field `r·e^{iψ} = (Σcos, Σsin)/n`
+     * is, by `sin(ψ − θ) = sin ψ cos θ − cos ψ sin θ`, EXACTLY `K·(Σsin·cos θ − Σcos·sin θ)/n` — so each particle needs only
+     * its own cos/sin, computed once. (Waves' old `min(1, m/cnt)` clamp is the identity: a mean of unit vectors never
+     * exceeds 1.) The update ORDER is unchanged: Arcs stays sequential (a particle sees its already-updated neighbours —
+     * the cached cos/sin are refreshed as it updates), Waves stays simultaneous (cell sums from the frame's start).
+     */
+    if (this.cosT.length < n) { this.cosT = new Float32Array(n); this.sinT = new Float32Array(n); }
+    const CT = this.cosT, ST = this.sinT;
     if (cfg.mode === 'arcs') {
+      for (let i = 0; i < n; i++) { CT[i] = Math.cos(th[i]!); ST[i] = Math.sin(th[i]!); }
       for (let i = 0; i < n; i++) {
         let sx = 0, sy = 0;
-        for (let j = i - 2; j <= i + 2; j++) { if (j < 0 || j >= n || j === i) continue; sx += Math.cos(th[j]!); sy += Math.sin(th[j]!); }
-        const r = Math.hypot(sx, sy) / 4, psi = Math.atan2(sy, sx);
-        th[i] = th[i]! + step * (om[i]! + K * r * Math.sin(psi - th[i]!));
+        for (let j = i - 2; j <= i + 2; j++) { if (j < 0 || j >= n || j === i) continue; sx += CT[j]!; sy += ST[j]!; }
+        th[i] = th[i]! + step * (om[i]! + K * (sy * CT[i]! - sx * ST[i]!) / 4);
+        CT[i] = Math.cos(th[i]!); ST[i] = Math.sin(th[i]!);
       }
     } else {
-      // waves: the local mean field of a uniform grid (cell = Scale px), its own cell and the eight around it
+      // waves: the local mean field of a uniform grid (cell = Scale px), its own cell and the eight around it — summed
+      // ONCE per cell into a 3×3 box (a few hundred cells), not once per particle (thousands, nine reads each)
       const cell = Math.max(4, cfg.scale);
       const gw = Math.max(1, Math.ceil(width / cell)), gh = Math.max(1, Math.ceil(height / cell)), cells = gw * gh;
-      if (this.cellX.length < cells) { this.cellX = new Float32Array(cells); this.cellY = new Float32Array(cells); this.cellN = new Float32Array(cells); }
-      const CX = this.cellX, CY = this.cellY, CN = this.cellN;
+      if (this.cellX.length < cells) {
+        this.cellX = new Float32Array(cells); this.cellY = new Float32Array(cells); this.cellN = new Float32Array(cells);
+        this.boxX = new Float32Array(cells); this.boxY = new Float32Array(cells); this.boxN = new Float32Array(cells);
+      }
+      const CX = this.cellX, CY = this.cellY, CN = this.cellN, BX = this.boxX, BY = this.boxY, BN = this.boxN;
       CX.fill(0, 0, cells); CY.fill(0, 0, cells); CN.fill(0, 0, cells);
       for (let i = 0; i < n; i++) {
         const x = pos[i * 3]!, y = pos[i * 3 + 1]!;
         if (!(x >= 0 && x < width && y >= 0 && y < height)) { this.cellOf[i] = -1; continue; }
         const k = Math.floor(y / cell) * gw + Math.floor(x / cell);
         this.cellOf[i] = k;
-        CX[k] = CX[k]! + Math.cos(th[i]!); CY[k] = CY[k]! + Math.sin(th[i]!); CN[k] = CN[k]! + 1;
+        const ci = Math.cos(th[i]!), si = Math.sin(th[i]!);
+        CT[i] = ci; ST[i] = si;
+        CX[k] = CX[k]! + ci; CY[k] = CY[k]! + si; CN[k] = CN[k]! + 1;
+      }
+      for (let gy = 0; gy < gh; gy++) {
+        for (let gx = 0; gx < gw; gx++) {
+          let sx = 0, sy = 0, cnt = 0;
+          for (let dy = -1; dy <= 1; dy++) {
+            const yy = gy + dy; if (yy < 0 || yy >= gh) continue;
+            for (let dx = -1; dx <= 1; dx++) {
+              const xx = gx + dx; if (xx < 0 || xx >= gw) continue;
+              sx += CX[yy * gw + xx]!; sy += CY[yy * gw + xx]!; cnt += CN[yy * gw + xx]!;
+            }
+          }
+          const k = gy * gw + gx;
+          BX[k] = sx; BY[k] = sy; BN[k] = cnt;
+        }
       }
       for (let i = 0; i < n; i++) {
         const k = this.cellOf[i]!;
         if (k < 0) { th[i] = th[i]! + step * om[i]!; continue; }
-        const gx = k % gw, gy = (k - gx) / gw;
-        let sx = 0, sy = 0, cnt = 0;
-        for (let dy = -1; dy <= 1; dy++) {
-          const yy = gy + dy; if (yy < 0 || yy >= gh) continue;
-          for (let dx = -1; dx <= 1; dx++) {
-            const xx = gx + dx; if (xx < 0 || xx >= gw) continue;
-            sx += CX[yy * gw + xx]!; sy += CY[yy * gw + xx]!; cnt += CN[yy * gw + xx]!;
-          }
-        }
-        const m = Math.hypot(sx, sy);
-        const r = cnt > 0 ? Math.min(1, m / cnt) : 0, psi = Math.atan2(sy, sx);
-        th[i] = th[i]! + step * (om[i]! + K * r * Math.sin(psi - th[i]!));
+        const cnt = BN[k]!;
+        th[i] = th[i]! + step * (om[i]! + (cnt > 0 ? K * (BY[k]! * CT[i]! - BX[k]! * ST[i]!) / cnt : 0));
       }
     }
     for (let i = 0; i < n; i++) {

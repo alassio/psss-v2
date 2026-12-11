@@ -4631,10 +4631,11 @@ animation clamps a long frame to 100 ms for its speed, the readout does not — 
 single frame of the last ten seconds, the reading for a lone hitch such as a reel's preset switch, which a
 half-second p95 cannot show.
 
-**`?reel=2` makes the measurement repeatable.** It plays a fixed test reel — a measurement set of 29 presets, one or
-more per cost class (wave, curve and attractor figures; the moving escape-time flows, flames and the 4-D figure; star,
-splat, two-pass smoke, liquid, Neon Lines, Connections and Electric Discharge drawing; curl noise; the physarum and
-fluid-advection fields, whose readbacks are synchronous) — through the ordinary reel
+**`?reel=2` makes the measurement repeatable.** It plays a fixed test reel — a measurement set of 37 presets, one or
+more per cost class (wave, curve and attractor figures; the moving escape-time flows, flames, the 4-D figure and the
+field lines; star, splat, two-pass smoke, liquid, Neon Lines, Connections and Electric Discharge drawing; curl noise; the
+physarum and fluid-advection fields, whose readbacks are synchronous; Long Exposure with Rotation 2D's larger canvas,
+Particle Light, Crowding, the Mandala, Cymatics and Paper & Ink) — through the ordinary reel
 presentation, held 16 s each, with a `fade` transition. For each preset it records the switch freeze (the longest
 frame in the first 3 s), then opens the readout's capture window after a 10 s settle and closes it 5 s later:
 frame rate, p50, p95 and worst frame, and the CPU and GPU milliseconds per section averaged over the window. Only

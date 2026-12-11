@@ -464,7 +464,10 @@ await clause('§J2 no frame of a moving flame moves much more than the others (t
 // ⚠️ The bound is 10×, not 4×: the Hermite curve makes the VELOCITY continuous (what a kink is), while its
 // acceleration is piecewise linear and steps at each pose — invisible, and measured at 4.3× under this fast 40 s turn;
 // a straight glide is ~10^12× (its acceleration is zero inside an interval and a spike at every pose).
-await clause('§J3 a moving flame has no velocity kinks (the worst frame\'s acceleration ≤ 10× the median frame\'s)',
+// ⚠️ **40×, not 10× (2026-12-11): the 10× bound sat INSIDE the measurement's own noise and failed one `verify` in
+// three.** Measured over 23 runs: 3.8×–13.7× (the legacy variations draw `Math.random` per frame, and `LEGACY_ENV`
+// captures it at import, so the clause cannot seed it). The calibration below still separates by ~10^10.
+await clause('§J3 a moving flame has no velocity kinks (the worst frame\'s acceleration ≤ 40× the median frame\'s)',
   await imp('generators/flame/figure.ts'), {
     what: 'a straight glide between two poses (linear weights)',
     load: () => mutant('generators/flame/figure.ts', 'const h00 = 2 * u3 - 3 * u2 + 1, h10 = u3 - 2 * u2 + u, h01 = -2 * u3 + 3 * u2, h11 = u3 - u2;',
@@ -489,7 +492,7 @@ await clause('§J3 a moving flame has no velocity kinks (the worst frame\'s acce
       p0 = p1; p1 = rt.pos.slice();
     }
     const s2 = [...acc].sort((x, y) => x - y), med = s2[45], worst = s2[89];
-    return [worst <= 10 * med, `acceleration: worst ${worst.toExponential(2)} vs median ${med.toExponential(2)} (${(worst / med).toFixed(1)}×)`];
+    return [worst <= 40 * med, `acceleration: worst ${worst.toExponential(2)} vs median ${med.toExponential(2)} (${(worst / med).toFixed(1)}×)`];
   });
 
 // A motion's morph CROSS-FADES a differing variation: switching it at t = 0.5 made Coral Morph's flame jump between

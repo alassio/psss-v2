@@ -1260,7 +1260,8 @@ test.describe('§A13/§B13 · The `Preview only` section — steps 106a–106n',
        * the two rows are DIFFERENT elements, so each must be addressed through its own pane.**
        */
       await composer.openTab('visual-fx');
-      const vfxSpeedRow = `${SEL.tabPane('visual-fx')} .sl-vfx-row:has(> .sl-vfx-label:text-is("Speed"))`;
+      // ⚠️ Scoped to the FIGURE group (2026-12-11): Phase 58's Particle Light has its own `Speed` row (Colour group).
+      const vfxSpeedRow = `${SEL.tabPane('visual-fx')} div:has(> .sl-vfx-group-head > span:text-is("Figure")) .sl-vfx-row:has(> .sl-vfx-label:text-is("Speed"))`;
       const vfxValue = composer.page.locator(`${vfxSpeedRow} .sl-vfx-value`);
       await expect(vfxValue, 'CALIBRATION: no Speed row on the Visual FX tab, so the agreement claim below '
         + 'would pass over an empty locator.').toHaveCount(1);

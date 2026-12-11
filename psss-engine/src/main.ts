@@ -4021,14 +4021,19 @@ async function init() {
     // Phase 58 `58.F` — the Mandala layer, under this frame's particles, at strength × (1 − the trail's survival) so its
     // steady brightness is Strength whatever the trail length (`mandala-layer.ts`). A BRANCH: off, nothing is drawn.
     if (currentMandala && fxStep !== 0) {
-      // the layer's OWN palette when it has one (a name without a table falls back to the figure's)
-      const ownLut = currentMandala.palette ? getPaletteLUT(currentMandala.palette) : null;
-      const palName = ownLut ? currentMandala.palette! : livePaletteSelection.name;
-      if (palName !== mandalaPaletteName) {
-        mandalaPaletteName = palName;
+      // the layer's OWN palette when it has one (a name without a table falls back to the figure's). ⚠️ Resolved only
+      // when the KEY changes: `getPaletteLUT` builds a fresh table per call, so testing the own name every frame
+      // allocated one per frame (performance round 2026-12-11).
+      const palKey = `${currentMandala.palette ?? ''}\u0000${livePaletteSelection.name}`;
+      if (palKey !== mandalaPaletteName) {
+        mandalaPaletteName = palKey;
+        const ownLut = currentMandala.palette ? getPaletteLUT(currentMandala.palette) : null;
+        const palName = ownLut ? currentMandala.palette! : livePaletteSelection.name;
         mandalaLayer.setPalette(palName, ownLut ?? (palName && palName !== 'none' && palName !== PALETTE_UNSET ? getPaletteLUT(palName) : null));
       }
+      perfHud?.begin('mandala');
       mandalaLayer.draw(currentMandala, fboState.width, fboState.height, frameTrailDecay, dt * 0.001 * speedFactor);
+      perfHud?.end('mandala');
     }
 
     /**
@@ -4323,7 +4328,9 @@ async function init() {
     }
     // Phase 58 `58.A` — UNWARPED exposure, step 2: exposure·k + this frame's deposits, after the last draw into the trail.
     if (currentExposure?.enabled) {
+      perfHud?.begin('exposure');   // timed with the look below (the HUD sums a section's pairs)
       longExposure.accumulate(particleTex(), exposureFrameSurvival, fboState.width, fboState.height);
+      perfHud?.end('exposure');
     }
     }   // Phase 55 — end of the frame's draws into the trail
 

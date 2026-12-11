@@ -55,6 +55,25 @@ export interface TestHook {
   effectsFollowSpeed: boolean;
   /** v8 Phase 50 — the links Connections drew last frame (0 while off). */
   connectionsDrawn: number;
+  /** Phase 57 — the Mixer's Compare A | B: this page's half and its frame-locked clock; `null` outside a compare. */
+  compare: { slot: string; running: boolean; paused: boolean; time: number; nominalMs: number;
+    lastFrameAbs: number; starts: number } | null;
+  /** Phase 57 — the Lab paused while a compare view runs. */
+  labSuspended: boolean;
+  /** Phase 58 — the Long Exposure block, with the statistics (`null` before the first reduction lands); `null` = off. */
+  exposure: { enabled: boolean; halfLife?: number; densityColour?: number; trailOnTop?: number;
+    stats: { floor: number; a: number; ref: number } | null } | null;
+  /** Phase 58 — Particle Light; `null` = off. */
+  particleLight: { mode: string; contrast: number; speed: number; scale: number; coupling?: number } | null;
+  /** Phase 58 — the Mandala layer; `null` = off. */
+  mandala: { strength: number; folds: number; scale: number; drift: number;
+    palette?: string; colourBy?: string; colourDrift?: number } | null;
+  /** Phase 58 — Paper & Ink; `null` = off. */
+  paperInk: { paper: string; ink: string; density: number } | null;
+  /** Phase 58 — the Angle colour mapping's folds and turn. */
+  angleColour: { folds?: number; turn?: number };
+  /** 2D Image Rotation — the rate (deg/s), the current angle, whether the enlarged layout is on, the view's share. */
+  imageRotation: { rate: number; angle: number; layout: boolean; viewScale: number };
 }
 
 /** ⚠️ **The authoritative key list, exported so the spec asserts the CONTRACT rather than re-typing it.**
@@ -65,6 +84,9 @@ export const TEST_HOOK_KEYS: ReadonlyArray<keyof TestHook> = [
   'bypassVisualFx', 'bypassMaterials', 'snapshotIsFrozen', 'presetName',
   'figureScale', 'symmetryFold', 'symmetryMirror', 'canvas', 'particleCount', 'lastFrameError',
   'fluidLevel', 'effectsFollowSpeed', 'connectionsDrawn',
+  // Phase 57 — Compare A | B; Phase 58 — light, time and field lines; 2D Image Rotation (reconciled 2026-12-11: the
+  // first full suite after both phases found all eight undeclared)
+  'compare', 'labSuspended', 'exposure', 'particleLight', 'mandala', 'paperInk', 'angleColour', 'imageRotation',
 ];
 
 /**
@@ -972,10 +994,22 @@ export class ComposerPage {
     await expect(row, 'CALIBRATION: Visual FX has no single row labelled `Rotation`. A label-only locator is '
       + 'used here because that pane has no per-section wrapper (see `vfxControl`), so the count clause is the '
       + 'only thing separating "one row" from "two rows and a positional pick".').toHaveCount(1);
-    const out = await row.locator('.sl-vfx-triplet-value').allTextContents();
-    expect(out, 'CALIBRATION: Visual FX\'s Rotation row does not hold three readouts. An oracle for a '
-      + 'three-axis subject must read all three planes.').toHaveLength(3);
-    return out.map((s) => s.trim());
+    /*
+     * ⚠️ **THE ROW HOLDS FOUR CELLS SINCE 2D IMAGE ROTATION (2026-12-10): X, Y, Z and `2D`** — the fourth turns the
+     * finished picture, not the figure, so it is not an axis of this oracle's subject. The three axes are read BY NAME
+     * (their inputs' `aria-label`), never by position, and the row is held to exactly those four cells so a fifth one
+     * fails here rather than shifting a positional pick.
+     */
+    const all = await row.locator('.sl-vfx-triplet-value').allTextContents();
+    expect(all, 'CALIBRATION: Visual FX\'s Rotation row does not hold four readouts (X, Y, Z and 2D). An oracle for a '
+      + 'three-axis subject must read all three planes, and know what else the row holds.').toHaveLength(4);
+    const out: string[] = [];
+    for (const ax of ['X', 'Y', 'Z']) {
+      const v = row.locator(`.sl-vfx-triplet-cell:has(input[aria-label="Rotation ${ax}"]) .sl-vfx-triplet-value`);
+      await expect(v, `CALIBRATION: no single readout under \`Rotation ${ax}\``).toHaveCount(1);
+      out.push(((await v.textContent()) ?? '').trim());
+    }
+    return out;
   }
 
   /**

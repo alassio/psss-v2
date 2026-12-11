@@ -433,9 +433,10 @@ readout appears in the top-left corner and updates twice a second:
 The readout only reads; it changes nothing, so it is safe to leave on while you try presets.
 
 **To measure a machine the same way every time, add `?reel=2`** instead, e.g. `index.html?reel=2`. It plays a
-fixed **performance test reel** of 29 presets chosen to cover every kind of cost — light and heavy figures, the
-moving Julia flows, flames and the 4-D figure, glowing splats, smoke, liquid, Neon Lines, Connections, curl noise and
-the field effects. **Click once** to go full screen (a browser window that already covers the whole screen needs no
+fixed **performance test reel** of 37 presets chosen to cover every kind of cost — light and heavy figures, the
+moving Julia flows, flames, the 4-D figure and the field lines, glowing splats, smoke, liquid, Neon Lines, Connections,
+curl noise, the field effects, and the light and time looks (Long Exposure, Particle Light, the Mandala, Cymatics,
+Paper & Ink). **Click once** to go full screen (a browser window that already covers the whole screen needs no
 click); measuring starts only in full screen, and a preset that passed before the click is measured on the next round. Each preset is
 held 16 seconds: the readout records the brief freeze as it appears, lets it settle for 10 seconds and measures it
 for 5. After the last one the reel stops, a text file named `psss-perf-…txt` is **downloaded**, and the same log is

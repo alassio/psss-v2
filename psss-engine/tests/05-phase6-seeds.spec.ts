@@ -436,8 +436,10 @@ test.describe('Phase 17.6 — calibration: spec 04\'s clauses must be able to FA
       // DIFFERENT elements. A one-sided count could not tell a correct scope from a lucky one.
       expect(await page.locator(`${SEL.tabPane('composer')} ${SHARED}`).count(),
         'CALIBRATION FAIL: the Composer pane does not hold exactly one Speed row.').toBe(1);
-      expect(await page.locator(`${SEL.tabPane('visual-fx')} ${SHARED}`).count(),
-        'CALIBRATION FAIL: the Visual FX pane does not hold exactly one Speed row — then 106n\'s cross-tab '
+      // ⚠️ Scoped to the FIGURE group (2026-12-11): Phase 58's Particle Light has its own `Speed` row (Colour group), so
+      // the pane holds two — the figure's is the one both handles write `speedFactor` through.
+      expect(await page.locator(`${SEL.tabPane('visual-fx')} div:has(> .sl-vfx-group-head > span:text-is("Figure")) ${SHARED}`).count(),
+        'CALIBRATION FAIL: the Visual FX Figure group does not hold exactly one Speed row — then 106n\'s cross-tab '
         + 'agreement clause is reading an empty locator, and an empty locator\'s `textContent()` is not a '
         + 'disagreement, it is nothing.').toBe(1);
 

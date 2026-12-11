@@ -11,7 +11,8 @@
  * Colours (owner): the figure's palette or its own, picked by the pattern, the angle or the radius, optionally flowing
  * through the palette (`colourDrift`) — `mandalaColourCoord` is the law, the shader its copy.
  *
- * ⚠️ Saves and restores every piece of GL state it touches: it runs between the particle target's bind and the draws.
+ * ⚠️ Saves and restores the GL state it touches, except the blend FUNCTION, which it leaves additive: it runs between the
+ * particle target's bind and the particle pass, which sets its own (see `draw()` — querying it cost a GPU round trip).
  */
 import { VIEW_REF } from '../core/view-ref.ts';   // 2D Image Rotation: the view, not the canvas
 import { compileProgram, releaseProgram } from '../core/gl-program.ts';
@@ -179,12 +180,17 @@ export class MandalaLayer {
       gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
       gl.bindVertexArray(null);
     }
+    /*
+     * ⚠️ **NO BLEND-FUNCTION / BLEND-EQUATION QUERIES** (performance round 2026-12-11). Those six `getParameter`s are each
+     * a synchronous round trip to the GPU process — measured 50–140 µs apiece in Edge on the Radeon 8060S, while the
+     * bindings, the viewport and `isEnabled` are answered from the browser's own cache (≤ 0.7 µs). Only cached state is
+     * saved. The equation is left at `FUNC_ADD`, the engine's GLOBAL invariant (`main.ts` asserts it; `depth-field.ts`
+     * restores it); the FUNCTION is left additive under a contract: the next draw sets its own — in `main.ts` nothing
+     * draws between this call and the particle pass's `blendFunc` (`exposurecheck` §G2 holds that).
+     */
     const saved = {
       prog: gl.getParameter(gl.CURRENT_PROGRAM) as WebGLProgram | null,
       blend: gl.isEnabled(gl.BLEND),
-      srcRgb: gl.getParameter(gl.BLEND_SRC_RGB) as number, dstRgb: gl.getParameter(gl.BLEND_DST_RGB) as number,
-      srcA: gl.getParameter(gl.BLEND_SRC_ALPHA) as number, dstA: gl.getParameter(gl.BLEND_DST_ALPHA) as number,
-      eqRgb: gl.getParameter(gl.BLEND_EQUATION_RGB) as number, eqA: gl.getParameter(gl.BLEND_EQUATION_ALPHA) as number,
       vao: gl.getParameter(gl.VERTEX_ARRAY_BINDING) as WebGLVertexArrayObject | null,
       active: gl.getParameter(gl.ACTIVE_TEXTURE) as number,
     };
@@ -212,8 +218,6 @@ export class MandalaLayer {
     gl.bindTexture(gl.TEXTURE_2D, null);
     gl.useProgram(saved.prog);
     if (saved.blend) gl.enable(gl.BLEND); else gl.disable(gl.BLEND);
-    gl.blendFuncSeparate(saved.srcRgb, saved.dstRgb, saved.srcA, saved.dstA);
-    gl.blendEquationSeparate(saved.eqRgb, saved.eqA);
     gl.bindVertexArray(saved.vao);
     gl.activeTexture(saved.active);
   }

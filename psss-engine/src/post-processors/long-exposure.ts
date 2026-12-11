@@ -392,15 +392,19 @@ export class LongExposure {
     for (let u = unit - 1; u >= 0; u--) { gl.activeTexture(gl.TEXTURE0 + u); gl.bindTexture(gl.TEXTURE_2D, null); }
   }
 
+  /*
+   * ⚠️ **ONLY CACHED STATE IS SAVED — NO BLEND-FUNCTION / EQUATION QUERIES** (performance round 2026-12-11). Each of
+   * those six `getParameter`s is a synchronous round trip to the GPU process (measured 50–140 µs apiece in Edge on the
+   * Radeon 8060S; bindings, viewport and `isEnabled` cost ≤ 0.7 µs), and `save()` runs three or four times a frame — the
+   * `exposure` section's CPU time was 2.8–6.7 ms. They were never needed: every pass here only DISABLES blending and
+   * never changes the function or the equation, so restoring the enabled flag restores everything it touched.
+   */
   private save(gl: WebGL2RenderingContext) {
     return {
       fbo: gl.getParameter(gl.FRAMEBUFFER_BINDING) as WebGLFramebuffer | null,
       vp: gl.getParameter(gl.VIEWPORT) as Int32Array,
       prog: gl.getParameter(gl.CURRENT_PROGRAM) as WebGLProgram | null,
       blend: gl.isEnabled(gl.BLEND),
-      srcRgb: gl.getParameter(gl.BLEND_SRC_RGB) as number, dstRgb: gl.getParameter(gl.BLEND_DST_RGB) as number,
-      srcA: gl.getParameter(gl.BLEND_SRC_ALPHA) as number, dstA: gl.getParameter(gl.BLEND_DST_ALPHA) as number,
-      eqRgb: gl.getParameter(gl.BLEND_EQUATION_RGB) as number, eqA: gl.getParameter(gl.BLEND_EQUATION_ALPHA) as number,
       vao: gl.getParameter(gl.VERTEX_ARRAY_BINDING) as WebGLVertexArrayObject | null,
       active: gl.getParameter(gl.ACTIVE_TEXTURE) as number,
     };
@@ -411,8 +415,6 @@ export class LongExposure {
     gl.viewport(s.vp[0]!, s.vp[1]!, s.vp[2]!, s.vp[3]!);
     gl.useProgram(s.prog);
     if (s.blend) gl.enable(gl.BLEND); else gl.disable(gl.BLEND);
-    gl.blendFuncSeparate(s.srcRgb, s.dstRgb, s.srcA, s.dstA);
-    gl.blendEquationSeparate(s.eqRgb, s.eqA);
     gl.bindVertexArray(s.vao);
     gl.activeTexture(s.active);
   }

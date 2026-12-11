@@ -138,5 +138,30 @@ console.log('\n=== F. the mandala layer (58.F) ===\n');
     JSON.stringify(n1));
 }
 
+console.log('\n=== G. no GPU round trips on the per-frame path (performance round 2026-12-11) ===\n');
+{
+  // ⚠️ A blend-function / equation `getParameter` is a SYNCHRONOUS round trip to the GPU process: measured 50–140 µs apiece in
+  // Edge on the Radeon 8060S (bindings, viewport, `isEnabled`: ≤ 0.7 µs). The exposure's `save()` ran six of them three or
+  // four times a frame (its CPU section read 2.8–6.7 ms); the mandala six once.
+  const { readFileSync } = await import('node:fs');
+  const src = (f) => readFileSync(new URL(`../src/${f}`, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
+  const BLENDQ = /getParameter\(\s*gl\.BLEND_(SRC|DST|EQUATION)/;
+  const files = ['post-processors/long-exposure.ts', 'post-processors/mandala-layer.ts'];
+  const hits = files.filter((f) => BLENDQ.test(src(f)));
+  chk('§G1 neither the exposure nor the mandala queries the blend function or equation (a GPU round trip each)', hits.length === 0, hits.join(', ') || 'none');
+  seed('§G1 sees a re-added blend query', BLENDQ.test(src(files[0]) + '\nconst x = gl.getParameter(gl.BLEND_SRC_RGB);'));
+  // The mandala leaves the blend FUNCTION additive on the contract that the next draw sets its own: in main.ts nothing may
+  // draw between `mandalaLayer.draw(` and the particle pass's `gl.blendFunc(`.
+  const main = src('main.ts');
+  const DRAW = /drawArrays|drawElements|\.render\(|renderOverlay\(|\.present\(|\.draw\(/;
+  const between = (m) => { const i = m.indexOf('mandalaLayer.draw('); const j = m.indexOf('gl.blendFunc(', i); return i < 0 || j < 0 ? null : m.slice(m.indexOf('\n', i), j); };
+  const gap = between(main);
+  chk('§G2 nothing draws between the mandala and the particle pass\'s own blendFunc (the contract that lets it skip the query)',
+    gap !== null && !DRAW.test(gap), gap === null ? 'anchors NOT FOUND' : `${gap.split('\n').length} lines between`);
+  const seeded = main.replace('mandalaLayer.draw(', 'mandalaLayer.draw(').replace(/(perfHud\?\.end\('mandala'\);)/, '$1\n      ribbonRenderer.render(state);');
+  seed('§G2 sees a draw inserted after the mandala', (() => { const g = between(seeded); return g !== null && DRAW.test(g); })());
+  chk('§G3 the mandala keeps the blend EQUATION at FUNC_ADD (the engine\'s global invariant)', /gl\.blendEquation\(gl\.FUNC_ADD\)/.test(src(files[1])));
+}
+
 console.log(`\n${fail ? 'FAIL' : 'PASS'}  exposurecheck: ${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

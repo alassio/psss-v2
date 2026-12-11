@@ -40,6 +40,12 @@ export const PERF_RUN_PRESETS: readonly string[] = [
   // 4-D figure, Fluid Feedback (the advection field and the level readback), Electric Discharge (its own pass and
   // buffers), Fluid Feedback on a flame, and Effects follow Speed (the re-timed trail).
   'Hopf Woven Net', 'Fluid Feedback Bloom Rain', 'Quader Discharge', 'Flame Grand Julian Marbled', 'Earth flowing in Space',
+  // Phase 58 (performance round 2026-12-11) — the cost classes it added: the float exposure with its statistics and 2D Image
+  // Rotation's enlarged canvas (a wave figure, and a flame), Particle Light's coupled oscillators (CPU, per particle), the
+  // Crowding channel (a screen grid per frame), the Mandala layer, the Cymatics warp style, Paper & Ink (its own present),
+  // and the field-line figure (RK4 traces).
+  'Dual Spiral Wind Long Exposure', 'Flame Coral Morph Long Exposure', 'Hopf Torus Flow Waves', 'Penta Spirals Crowding',
+  'Rose Mandala', 'Rose Cymatics', 'Dual Spiral Wind Paper & Ink', 'Field Lines Vortex Pair',
 ];
 const SWITCH_WINDOW_MS = 3000;
 const SETTLE_MS = 10_000;
@@ -56,7 +62,10 @@ export const PERF_RUN_STORAGE_KEY = 'psss-perf-run-last';
  */
 const MAX_ROUNDS = 3;
 // Phase 50 — `connections` (the link search and draw) is a section of its own, or its cost would sit unlogged.
-const SECTIONS = ['trail', 'figure', 'particles', 'lines', 'ribbons', 'connections', 'warp', 'discharge', 'glow', 'grade', 'present', 'tiles'];
+// Phase 58's sections APPENDED (performance round 2026-12-11): `main.ts` had timed `light`, `exposure` and `paper` since
+// v1.32.0, but a section missing here is never printed, so no log could show them; `mandala` is new.
+const SECTIONS = ['trail', 'figure', 'particles', 'lines', 'ribbons', 'connections', 'warp', 'discharge', 'glow', 'grade', 'present', 'tiles',
+  'light', 'exposure', 'mandala', 'paper'];
 
 export function perfTestReel(): Reel {
   return { name: 'Performance Test', presets: [...PERF_RUN_PRESETS], playMode: 'sequential', playSeconds: PERF_RUN_HOLD_SECONDS, transition: 'fade' };

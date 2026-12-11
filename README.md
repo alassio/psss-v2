@@ -1,8 +1,8 @@
 # PSSS V2 — new generation Particle Systems Screen Saver
 
-<!-- LATEST-RELEASE:BEGIN — generated from release-notes/v1.34.4.md; edit that file, never this block -->
-> **🆕 Latest release: [v1.34.4](https://github.com/alassio/psss-v2/releases/tag/v1.34.4)** — **Light, time and field lines: long exposures, light that moves by itself, mandalas, cymatics, ink on paper and a new figure type — plus a side-by-side compare in the Mixer.** Long Exposure lets the light a particle leaves last for seconds, so a figure paints veils and brush strokes; Particle Light makes the brightness ripple through the figure on its own; a Mandala can sit behind any figure, in colours of its own that flow; Cymatics gathers the trail onto the still lines of a vibrating plate; Paper & Ink turns the whole picture into a drawing; and the new **Field lines** figure draws the field lines of moving magnetic poles, charges and coronal loops. **Rotation 2D** turns the finished picture for the looks that fill the screen. The Mixer gains **Compare A | B**, the two decks running side by side on the same frames, and **R** now restarts the current preset.
-> [What's new, and the downloads →](https://github.com/alassio/psss-v2/releases/tag/v1.34.4)
+<!-- LATEST-RELEASE:BEGIN — generated from release-notes/v1.34.5.md; edit that file, never this block -->
+> **🆕 Latest release: [v1.34.5](https://github.com/alassio/psss-v2/releases/tag/v1.34.5)** — **Faster light-and-time looks, with nothing looking different.** Long Exposure no longer stalls the graphics card several times a frame: its own cost per frame drops from several milliseconds to a fraction of one, so the Long Exposure demos run at full frame rate and a flame under Long Exposure runs about three times as fast. The Mandala and Particle Light get cheaper too, and the performance test reel (`?reel=2`) now measures every new feature.
+> [What's new, and the downloads →](https://github.com/alassio/psss-v2/releases/tag/v1.34.5)
 <!-- LATEST-RELEASE:END -->
 
 [![A live frame from the PSSS V2 engine — click to run it in your browser](manual-images/hero.png)](https://alassio.github.io/psss-v2/)
@@ -140,7 +140,7 @@ Some URL parameters are useful while developing:
 | Parameter | What it does |
 |---|---|
 | `?reel=1` | Start the main reel immediately, full screen, with the UI hidden. `?reel=0` forces it off. |
-| `?reel=2` | Run the **performance test reel**: 29 presets covering every kind of cost, each measured for 5 s in full screen after a 10 s settle, then a log is downloaded and shown. Click once to go full screen. Implies `?perf=1`. |
+| `?reel=2` | Run the **performance test reel**: 37 presets covering every kind of cost, each measured for 5 s in full screen after a 10 s settle, then a log is downloaded and shown. Click once to go full screen. Implies `?perf=1`. |
 | `?screensaver=1` | Behave like the Windows screensaver: play, and quit on the first key press, click or mouse move. |
 | `?preset=<name>` | Start on a named preset instead of a random one, e.g. `?preset=Quader`. |
 | `?compare=1` | Used by the Mixer's **Compare A \| B**: the page runs as one half of the side-by-side view, waiting for its preset. Not for opening by hand. |
