@@ -298,12 +298,14 @@ export const CONTROL_TIPS: Record<string, string> = {
   // ⚠️ TRIMMED TO FIT THE 600-CHAR CEILING tipcheck §G ENFORCES, and the material that went is the
   // material the SECTION header already carries (why one driver feeds all three rows). The PRECONDITION
   // stayed, because it is the half a user cannot deduce from watching the control.
-  channelDriver: 'Which ordering the three rows below read, all three sharing this one choice. Along the '
-    + 'curve numbers the particles from one end of the figure to the other; Speed reads how fast each is '
-    + 'moving; Depth how near or far; Colour cycle where it sits in the colour sweep. Changing it alone '
-    + 'does nothing until a row below is turned up. ⚠️ Speed needs a figure that MOVES — at Speed zero '
-    + 'every particle has the same velocity, none, so the rows correctly do nothing. Along the curve '
-    + 'always works.',
+  // Phase 59 (`59.2`) re-cut it for Curvature: the driver list and the Speed warning compressed, the four
+  // curvature facts in (± Size Spread, the Depth Sz half, line-figures-only and why it hides, Neon/Ribbons).
+  channelDriver: 'Which ordering the three rows below read. Along the curve numbers particles end to end; '
+    + 'Speed how fast each moves; Depth how near or far; Colour cycle where it sits in the colour sweep; '
+    + 'Curvature how tightly the line bends: right thins the bends and keeps runs full, left is the brush '
+    + '(full at bends), Depth Sz up adds near-thick to the same law. Changing it alone does nothing until '
+    + 'a row below is turned up. ⚠️ Speed needs a MOVING figure; Curvature only on figures drawn as lines '
+    + '(elsewhere the order is not a line, so it hides) — and it also widens Neon Lines and Ribbons.',
   channelLight: 'Makes some particles brighter than others, picked by the Driver above. Centre is '
     + 'neutral. Right brightens the high end of the ordering and dims the low end; left swaps them, which '
     + 'is a different picture of the same ordering rather than less of it. This is the one to try first: '

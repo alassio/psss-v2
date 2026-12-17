@@ -1,8 +1,8 @@
 # PSSS V2 — new generation Particle Systems Screen Saver
 
-<!-- LATEST-RELEASE:BEGIN — generated from release-notes/v1.34.5.md; edit that file, never this block -->
-> **🆕 Latest release: [v1.34.5](https://github.com/alassio/psss-v2/releases/tag/v1.34.5)** — **Faster light-and-time looks, with nothing looking different.** Long Exposure no longer stalls the graphics card several times a frame: its own cost per frame drops from several milliseconds to a fraction of one, so the Long Exposure demos run at full frame rate and a flame under Long Exposure runs about three times as fast. The Mandala and Particle Light get cheaper too, and the performance test reel (`?reel=2`) now measures every new feature.
-> [What's new, and the downloads →](https://github.com/alassio/psss-v2/releases/tag/v1.34.5)
+<!-- LATEST-RELEASE:BEGIN — generated from release-notes/v1.35.0.md; edit that file, never this block -->
+> **🆕 Latest release: [v1.35.0](https://github.com/alassio/psss-v2/releases/tag/v1.35.0)** — **A line whose weight follows its own curve.** A new *Curvature* channel driver reads how tightly the curve bends at each point and writes that into particle size: with Size Spread up, long runs go thick and tight bends go thin, so the figure's own shape writes the line's weight — like pen pressure on paper. *Rose Pen Line* and *Field Lines Etching* ship as demos of it. Neon Lines and Ribbons now follow the size channel as well, so a band's width can vary along the line. The *Fourth coordinate (w)* channel driver, which could never be picked and was silently reset on load, is fixed.
+> [What's new, and the downloads →](https://github.com/alassio/psss-v2/releases/tag/v1.35.0)
 <!-- LATEST-RELEASE:END -->
 
 [![A live frame from the PSSS V2 engine — click to run it in your browser](manual-images/hero.png)](https://alassio.github.io/psss-v2/)

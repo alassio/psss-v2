@@ -43,6 +43,8 @@ import {
   TWIST_MAX_TURNS, TWIST_SNAP, BOX_FOLD_MAX_ITERATIONS, BOX_FOLD_DEFAULT_LIMIT, BOX_FOLD_MIN_LIMIT,
   BOX_FOLD_MIN_SCALE, BOX_FOLD_MAX_SCALE,
   CHANNEL_MAX, CHANNEL_SIZE_FLOOR, CHANNEL_LOG_SPAN,
+  // Phase 59 — the curvature driver's measured constants (see their headers in `deform-limits.ts`).
+  CURVE_CHORD_FRAC, CURVE_ARC_FRAC, CURVE_GAMMA, CURVE_REF_TAU_S, CURVE_BREAK_STEPS, CURVE_BREAK_FRAC,
   W_SCALE_MAX, W_VIEW_DISTANCE, W_MIN_DEN_FRACTION,
   W_WINDING_MAX,
   TAPER_MIN_FACTOR, TAPER_MAX, TAPER_SNAP, BEND_MARGIN, BEND_MAX_RATE, BEND_SNAP,
@@ -310,6 +312,227 @@ const FLAME_SIN_TAB = Float64Array.from({ length: 4096 }, (_, j) => Math.sin((2 
 /** `writeFlameColours`' per-call value tables (reused: one allocation, not one per frame). */
 let FLAME_LUT_SCRATCH = new Float64Array(1024);
 const FLAME_VAL_SCRATCH = new Float64Array(4096);
+
+/*
+ * Phase 59 (`59.1`) — **the on-screen curvature estimator: PURE, EXPORTED, and the checkers call it
+ * directly.** No generator state, no clock — the same `(pos, n, viewShort)` always gives the same `out`
+ * and the same median. The EMA reference (59.D4) is the CALLER's state: this function returns the frame's
+ * median κ and lets the caller smooth it. The module scratch buffers below are grow-only (invariant 7's
+ * shape, the `FLAME_LUT_SCRATCH` pattern one level up) and write-only between calls — workspace, not state.
+ *
+ * ⚠️ **OVER ARC LENGTH, NEVER A FIXED INDEX OFFSET (59.D3).** The algorithm is the p108b probe's
+ * (`p108b-stroke-width.py`), arc-length-exact where the probe converted with a
+ * median-step index offset: with 20 000 particles neighbours sit under a pixel apart, and the probe's first
+ * run (±3 points) beaded every stroke.
+ *  1. a strand BREAKS where a step is ≫ the median step or a point is non-finite (59.D7) — a break ends
+ *     both windows, and the curvature at a strand's end is HELD, never measured across the gap;
+ *  2. per strand, the circumcircle of three points ~CHORD apart ALONG the strand — ⚠️ the endpoints and
+ *     the averaging window are found by TWO POINTERS advancing over the cumulative arc length, NEVER by a
+ *     search: the whole estimator is O(N) — ≤ 2.5 ms per frame at 50 000, the RE-DERIVED budget
+ *     (`checks/strokecheck.mjs` §I; the original 0.5 ms estimate was a pre-implementation figure —
+ *     the re-derivation is in the Phase 59 record);
+ *  3. a moving average over ~ARC of arc (two pointers + a running sum);
+ *  4. the median of the frame's valid κ — a selection on a scratch copy, not a full sort — which the
+ *     caller EMA-smooths into the reference (59.D4).
+ * Returns the median, or NaN when the frame has nothing valid to measure (the caller then holds its
+ * previous reference or stays neutral — nothing measured, nothing referenced).
+ */
+/** Grow-only workspace for `curvatureField`: cumulative arc, raw κ, step lengths, median selection, strand heads/ends. */
+let curveArcScratch = new Float32Array(0);
+let curveWorkScratch = new Float32Array(0);
+let curveValsScratch = new Float32Array(0);
+let curveStepScratch = new Float32Array(0);
+let curveHeadScratch = new Int32Array(0);
+let curveEndScratch = new Int32Array(0);
+
+/**
+ * In-place three-way quickselect: the k-th smallest (0-based) of `vals[0..count-1]`, ⚠️ REORDERING `vals`.
+ * Three-way (Dutch flag) partitioning with a median-of-3 pivot: the held strand ends make runs of equal κ
+ * and a straight figure makes long sorted runs, under which a two-way partition degrades to O(N²).
+ */
+function quickSelect(vals: Float32Array, count: number, k: number): number {
+  let lo = 0, hi = count - 1;
+  for (;;) {
+    if (lo >= hi) return vals[lo]!;
+    const mid = (lo + hi) >> 1;
+    const p = vals[lo]!, q = vals[mid]!, r = vals[hi]!;
+    const pivot = p < q ? (r < p ? p : r < q ? r : q) : (r < q ? q : r < p ? r : p);
+    let lt = lo, i = lo, gt = hi;
+    while (i <= gt) {
+      const v = vals[i]!;
+      if (v < pivot) { const t = vals[lt]!; vals[lt] = v; vals[i] = t; lt++; i++; }
+      else if (v > pivot) { const t = vals[gt]!; vals[gt] = v; vals[i] = t; gt--; }
+      else i++;
+    }
+    if (k < lt) hi = lt - 1;
+    else if (k > gt) lo = gt + 1;
+    else return pivot;
+  }
+}
+
+/** The median of `vals[0..count-1]` (numpy's convention: an even count averages the two middles), by selection. ⚠️ REORDERS. */
+function medianSelection(vals: Float32Array, count: number): number {
+  if (count <= 0) return NaN;
+  if (count === 1) return vals[0]!;
+  const k1 = (count - 1) >> 1;
+  const m1 = quickSelect(vals, count, k1);
+  const m2 = (count >> 1) === k1 ? m1 : quickSelect(vals, count, count >> 1);
+  return (m1 + m2) / 2;
+}
+
+/**
+ * Phase 59 (`59.1`) — the per-particle smoothed on-screen curvature of the strand each particle sits on,
+ * in 1/px (screen space: `pos` is the projected `positions`, stride 3, x and y read). `viewShort` is the
+ * VIEW's short side — `min(w, h) · VIEW_REF.scale`, so every threshold is a fraction of the view and the
+ * estimate is the same at every screen size (59.D3). `out` receives one κ per particle (0 where nothing
+ * could be measured: a too-short strand, a held end, an excluded point — 0 reads as FULL weight downstream,
+ * 59.D5's "a straight run has κ → 0 and so d → 1").
+ */
+export function curvatureField(pos: Float32Array, n: number, viewShort: number, out: Float32Array): number {
+  if (n <= 0) return NaN;
+  if (curveArcScratch.length < n) curveArcScratch = new Float32Array(n);
+  if (curveWorkScratch.length < n) curveWorkScratch = new Float32Array(n);
+  if (curveValsScratch.length < n) curveValsScratch = new Float32Array(n);
+  if (curveStepScratch.length < n) curveStepScratch = new Float32Array(n);
+  if (curveHeadScratch.length < n) { curveHeadScratch = new Int32Array(n); curveEndScratch = new Int32Array(n); }
+  const arc = curveArcScratch, work = curveWorkScratch, vals = curveValsScratch, stepD = curveStepScratch;
+  const heads = curveHeadScratch, ends = curveEndScratch;
+  out.fill(0, 0, n);
+
+  /*
+   * 1. The steps — computed ONCE into `stepD` so the segmentation below reads them back instead of
+   * taking a second square root per point — and their median: the break threshold (59.D7). The probe's
+   * rule is `> max(8 × median step, a floor)`; the floor is a fraction of the VIEW (scale-free), the
+   * probe's was its absolute 6 px at 800². A frame with no finite step at all gets the probe's fallback
+   * median of 1.
+   *
+   * ⚠️ **`Math.sqrt(dx·dx + dy·dy)`, NEVER `Math.hypot`** — the deltas are screen pixels bounded by the
+   * cull sentinel (~10 000 px, so d² ≤ 4·10⁸ against float64's 1.8·10³⁰⁸: the overflow scaling hypot
+   * exists for can never trigger here), and that scaling is a slow path which also degrades on the
+   * sub-pixel steps a dense figure produces. Measured 2026-12-15 at the budget's 50 000: five hypots
+   * per point cost 4.1 ms a frame; the same passes in sqrt cost a third of that. NaN/Inf semantics are
+   * identical — a non-finite coordinate makes d non-finite either way.
+   */
+  let stepCount = 0;
+  for (let i = 0; i + 1 < n; i++) {
+    const dx = pos[(i + 1) * 3]! - pos[i * 3]!;
+    const dy = pos[(i + 1) * 3 + 1]! - pos[i * 3 + 1]!;
+    const d = Math.sqrt(dx * dx + dy * dy);
+    stepD[i] = d;
+    if (Number.isFinite(d)) vals[stepCount++] = d;
+  }
+  const medStep = stepCount > 0 ? medianSelection(vals, stepCount) : 1;
+  const breakAt = Math.max(CURVE_BREAK_STEPS * medStep, CURVE_BREAK_FRAC * viewShort);
+
+  /*
+   * 2. Strand segmentation + the cumulative arc length within each strand. A non-finite point belongs to
+   * NO strand (the probe's empty strand around it); a too-long step starts a new strand AT the farther
+   * point. ⚠️ Cull-sentinel particles are finite and sit ~10 000 px from the figure, so their steps break
+   * here by the same rule — no special case, and a run of culled particles measures as κ = 0 (never drawn).
+   */
+  let headCount = 0;
+  let a = -1, prev = -1;
+  for (let i = 0; i < n; i++) {
+    const x = pos[i * 3]!, y = pos[i * 3 + 1]!;
+    if (!Number.isFinite(x) || !Number.isFinite(y)) {
+      if (a >= 0) { heads[headCount] = a; ends[headCount++] = prev; a = -1; }
+      prev = -1;
+      continue;
+    }
+    if (a < 0) { a = i; arc[i] = 0; }
+    else {
+      // The step is read back from `stepD` when the previous point is the immediate neighbour (the common
+      // case); across a non-finite gap it is recomputed — `stepD` holds consecutive pairs only.
+      const d = prev === i - 1 ? stepD[i - 1]!
+        : Math.sqrt((x - pos[prev * 3]!) * (x - pos[prev * 3]!) + (y - pos[prev * 3 + 1]!) * (y - pos[prev * 3 + 1]!));
+      if (d > breakAt) {
+        heads[headCount] = a; ends[headCount++] = prev;   // 59.D7: the step is ≫ the median — break.
+        a = i; arc[i] = 0;
+      } else {
+        arc[i] = arc[prev]! + d;
+      }
+    }
+    prev = i;
+  }
+  if (a >= 0) { heads[headCount] = a; ends[headCount++] = prev; }
+
+  const chord = CURVE_CHORD_FRAC * viewShort;
+  const halfArc = CURVE_ARC_FRAC * viewShort * 0.5;
+  let count = 0;   // the positive κ the moving average below collects, across all strands
+
+  for (let s = 0; s < headCount; s++) {
+    const sa = heads[s]!, sb = ends[s]!;   // inclusive strand range [sa..sb]
+
+    /*
+     * 3. The circumcircle κ at every VALID centre, two pointers over the cumulative arc: `pR` is the first
+     * index whose arc is ≥ CHORD ahead of `i`, `pL` the last whose arc is ≥ CHORD behind. ⚠️ Both pointers
+     * only ever ADVANCE within a strand (the thresholds move monotonically with `i`) — that is the O(N).
+     * A centre with no endpoint on one side is skipped here and HELD below (59.D7), never measured across
+     * the gap — else every copy boundary of Arrange copies would spike thin.
+     */
+    let pL = sa, pR = sa;
+    let firstValid = -1, lastValid = -1;
+    for (let i = sa; i <= sb; i++) {
+      while (pR <= sb && arc[pR]! - arc[i]! < chord) pR++;
+      while (pL + 1 < i && arc[pL + 1]! <= arc[i]! - chord) pL++;
+      const okR = pR <= sb && arc[pR]! - arc[i]! >= chord;
+      const okL = pL < i && arc[i]! - arc[pL]! >= chord;
+      if (!okR || !okL) continue;
+      const ax = pos[pL * 3]!, ay = pos[pL * 3 + 1]!;
+      const bx = pos[i * 3]!, by = pos[i * 3 + 1]!;
+      const cx = pos[pR * 3]!, cy = pos[pR * 3 + 1]!;
+      const dx1 = bx - ax, dy1 = by - ay;   // A→B
+      const dx2 = cx - bx, dy2 = cy - by;   // B→C
+      // The probe's formula: κ = 2·|cross| / (ab·bc·ca), the circumcircle's own 4·Area/(a·b·c) halved.
+      // ⚠️ **The denominator is ONE square root of the product of the three SQUARED distances** —
+      // ab·bc·ca = √(ab²·bc²·ca²) — because three `hypot`s per centre were the budget's largest single
+      // cost (2026-12-15 measurement). The cross uses (B−A)×(C−A) = (B−A)×(B−C) (the A→B part cancels),
+      // so no third difference is formed, and C−A = −(A→B + B→C) squares away its sign. Bounds: a valid
+      // centre's triple spans ≤ CHORD of arc per side, and any step longer than the break rule ended the
+      // strand, so every side stays ≤ ~2·CHORD + one step and the product is far inside float64's range
+      // at every density the library draws.
+      const cross2 = Math.abs(dx1 * dy2 - dy1 * dx2);
+      const ex = dx1 + dx2, ey = dy1 + dy2;   // −(C−A); the sign drops out under the square
+      const s1 = dx1 * dx1 + dy1 * dy1;       // ab²
+      const s2 = dx2 * dx2 + dy2 * dy2;       // bc²
+      const s3 = ex * ex + ey * ey;           // ca²
+      work[i] = (2 * cross2) / Math.max(Math.sqrt(s1 * s2 * s3), 1e-9);
+      if (firstValid < 0) firstValid = i;
+      lastValid = i;
+    }
+    if (firstValid < 0) {
+      work.fill(0, sa, sb + 1);   // too short to measure anything: the probe leaves 0 (→ full weight).
+    } else {
+      const head = work[firstValid]!, tail = work[lastValid]!;
+      for (let i = sa; i < firstValid; i++) work[i] = head;          // 59.D7: held, never measured across.
+      for (let i = lastValid + 1; i <= sb; i++) work[i] = tail;
+    }
+
+    /*
+     * 4. The moving average over ~ARC of arc: `wL`/`wR` bound the window by arc distance from `i` (both
+     * only advance), and the mean rides a RUNNING SUM — never a rescan of the window, which at 50 000
+     * particles would be O(N · ARC/step). The window always contains `i` (its own arc distance is 0) and
+     * clamps to the strand's ends, the `mode='nearest'` parity of the probe's filter.
+     *
+     * 5. FUSED into this same loop — the frame's median κ, the figure's OWN typical curvature (59.D4),
+     * collects its positive values here instead of a second pass over `out`. ⚠️ `k > 0` is the whole
+     * test: every k is finite (a finite sum over a window of ≥ 1 member) and a NaN would fail `k > 0`
+     * anyway. A held end or a too-short strand measures 0, and 0 would drag the median down on a figure
+     * made mostly of straight runs — so only positives are collected. (`vals` held the steps; the
+     * selection is done with it, and the collection restarts it at 0.)
+     */
+    let wL = sa, wR = sa, sum = work[sa]!;
+    for (let i = sa; i <= sb; i++) {
+      while (wR < sb && arc[wR + 1]! - arc[i]! <= halfArc) { wR++; sum += work[wR]!; }
+      while (wL < wR && arc[wL]! < arc[i]! - halfArc) { sum -= work[wL]!; wL++; }
+      const k = sum / (wR - wL + 1);
+      out[i] = k;
+      if (k > 0) vals[count++] = k;
+    }
+  }
+
+  return count > 0 ? medianSelection(vals, count) : NaN;
+}
 
 export class LissajousGenerator implements Generator {
   readonly id = 'lissajous';
@@ -701,6 +924,15 @@ export class LissajousGenerator implements Generator {
   private channelLight = 0;
   /** Grow-only scratch for the packed `[sizeMul, alphaMul, lightMul]` triples. See `writeChannels`. */
   private channelScratch: Float32Array = new Float32Array(0);
+  /*
+   * Phase 59 — the curvature driver's state. `curvRef` is the EMA reference κ₀ (59.D4): the figure's own
+   * median κ, smoothed — NaN means "not yet seeded", and a fresh figure seeds on its first measurable
+   * frame (`init()` drops it to NaN: invariant 3, frame state dies with the data). `curvK`/`curvD` are
+   * grow-only scratch (invariant 7): the estimator's κ per wave particle, then the mapped d (59.D5).
+   */
+  private curvRef = NaN;
+  private curvK: Float32Array = new Float32Array(0);
+  private curvD: Float32Array = new Float32Array(0);
 
   /*
    * --- v8 31.4 (E132) the 4D rotation -------------------------------------------------------------
@@ -955,6 +1187,13 @@ export class LissajousGenerator implements Generator {
     this.limitSetRt = createLimitSetRuntime();
     this.flameRt = createFlameRuntime();
     this.figClock = 0;
+    /*
+     * Phase 59 — the curvature reference is FRAME STATE and dies with the data (invariant 3): NaN = not
+     * yet seeded, and the new figure's first measurable frame seeds it (59.D4's re-seed on a preset
+     * change). A carried-over κ₀ would weight the new figure by the OLD figure's typical curvature — the
+     * exact defect invariant 3 names, and the reason this line sits beside the other frame-state resets.
+     */
+    this.curvRef = NaN;
 
     // Fit the authored amplitudes to this canvas. The amplitudes themselves are NOT modified — the
     // factor is applied at projection time, so it can be recomputed on resize without accumulating.
@@ -1820,13 +2059,44 @@ export class LissajousGenerator implements Generator {
   }
 
   /** Phase 48 — does the live figure have this channel? The Lab's option filters read this (one predicate). */
-  figureFieldAvailable(ch: 'word' | 'scale' | 'flameColour' | 'fibre' | 'wCoord' | 'fieldLine' | 'fieldSource' | 'fieldStrength'): boolean {
+  figureFieldAvailable(ch: 'word' | 'scale' | 'flameColour' | 'fibre' | 'wCoord' | 'fieldLine' | 'fieldSource' | 'fieldStrength' | 'curvature'): boolean {
+    // Phase 59 — the curvature driver's availability (59.D6); the predicate below owns the rule.
+    if (ch === 'curvature') return this.curvatureAvailable();
     // Phase 58 — the field-line figure's channels.
     if (ch === 'fieldLine' || ch === 'fieldSource' || ch === 'fieldStrength') return this.figureType === 'fieldlines' && this.fieldLinesCfg !== null;
     // Phase 49 — the 4-D figure's channels.
     if (ch === 'fibre' || ch === 'wCoord') return this.figureType === 'fourd' && this.fourd !== null;
     if (ch === 'flameColour') return this.figureType === 'flame' && this.flame !== null;
     return this.figureType === 'limitset' && this.limitset !== null;
+  }
+
+  /**
+   * Phase 59 (`59.D6`) — can the curvature driver MEAN anything on the current figure? Meaningful where
+   * consecutive particles are consecutive points of a line: the wave figures, the self-similar curves and
+   * plants (a branch breaks the strand — 59.D7 ends the windows there, which is the feature working), the
+   * field lines, the 4-D fibres, the limit sets on ordered words, an attractor on the STRAND layout. NOT
+   * on a flame, an attractor cloud or On-the-set, or an escape-time field — their particle order is not a
+   * line, and there `writeChannels` falls back to `index` (the `33.D17` rule, resolved once outside the
+   * loop) and the picker HIDES the option unless it is the current driver.
+   *
+   * ⚠️ **The attractor branch mirrors the strand path's OWN gate in `update()`** (the `attractorState` +
+   * `strandLayout` + `STRAND_CAPABLE` conjunction), so availability and reality cannot disagree: when the
+   * strand path runs, the particles ARE an ordered line; when it does not, they are a cloud and the driver
+   * would measure noise.
+   */
+  curvatureAvailable(): boolean {
+    if (this.attractorBlend > 0) {
+      return this.attractorState !== null && this.strandLayout === 'strand'
+        && this.attractorParams !== null && STRAND_CAPABLE[this.attractorParams.type];
+    }
+    switch (this.figureType) {
+      case 'flame': return false;                     // the chaos game: the order is not a line.
+      case 'lsystem': return this.lsystem !== null;   // branches break the strand — 59.D7 handles them.
+      case 'limitset': return this.limitset !== null; // one continuous stroke through the set.
+      case 'fourd': return this.fourd !== null;       // the fibres.
+      case 'fieldlines': return this.fieldLinesCfg !== null;   // many open strands.
+      default: return true;                           // 'lissajous' waves (and the reserved 'attractor' at blend 0).
+    }
   }
 
   /** v8 Phase 41 — the growth clock (seconds since the preset was applied), for the UI and the checkers. */
@@ -2298,9 +2568,19 @@ export class LissajousGenerator implements Generator {
     if (driver === 'scale' && (!this.figLimitSetLive || this.figScale.length < n)) driver = 'index';
     if (driver === 'flameColour' && (!this.figFlameLive || this.figColour.length < n)) driver = 'index';
     if (driver === 'wCoord' && (!this.figFourDLive || this.figW.length < n)) driver = 'index';
+    /*
+     * Phase 59 (`59.D6`) — the same shape as `escape` above, and resolved ONCE outside the loop: the
+     * driver MEANS something only on an ordered figure. Anywhere else it would read a carried-over
+     * reference and stale zeros, so it falls back to `index` rather than drive the channels from nothing.
+     */
+    if (driver === 'curvature' && !this.curvatureAvailable()) driver = 'index';
 
     const aS = this.channelSize, aA = this.channelAlpha, aL = this.channelLight;
     const invN = n > 1 ? 1 / (n - 1) : 0;
+    // Phase 59 — the estimator runs ONCE per frame here: the driver's source is a whole-figure quantity
+    // (strand segmentation, medians, two-pointer windows), and the loop below reads the mapped d. Only
+    // when the driver IS curvature and it IS available — the fallback above resolved that once.
+    if (driver === 'curvature') this.curvatureChannels(n);
     for (let i = 0; i < n; i++) {
       let d: number;
       switch (driver) {
@@ -2313,6 +2593,7 @@ export class LissajousGenerator implements Generator {
         case 'scale': d = this.figScale[i]!; break;   // Phase 48 — the nesting depth, equalised
         case 'flameColour': d = this.figColour[i]!; break;
         case 'wCoord': d = this.figW[i]!; break;   // Phase 49 — normalised over the figure
+        case 'curvature': d = this.curvD[i]!; break;   // Phase 59 — pre-mapped by `curvatureChannels` (59.D5)
         case 'colourPhase': {
           // The colour law's own coordinate, in TURNS, for the red channel — the same quantity both
           // branches of `writeColourAt()` compute, so "the same colour" and "the same channel value"
@@ -2358,6 +2639,52 @@ export class LissajousGenerator implements Generator {
     // from a larger previous frame would otherwise survive here and resize part of the pool.
     for (let i = n * 3; i < need; i++) out[i] = 1;
     return out.subarray(0, need);
+  }
+
+  /**
+   * Phase 59 (`59.1`) — the curvature driver's per-frame work: run the estimator, smooth the reference
+   * (59.D4's EMA), map κ to the channel's d (59.D5). Nothing here runs unless the driver is `curvature`
+   * AND available — `writeChannels` resolved both once, outside the loop.
+   *
+   * ⚠️ **THE REFERENCE IS THE FIGURE'S OWN TYPICAL CURVATURE, AND THE LAW REDISTRIBUTES WEIGHT ALONG THE
+   * LINE — it does not rescale the figure** (59.D4): a dense figure (high median κ) is normalised by its
+   * own high median, not by an open line's low one. That is why a FIXED reference was rejected — it would
+   * thin the dense figures as a whole.
+   */
+  private curvatureChannels(n: number): void {
+    // 2D Image Rotation — the VIEW, not the enlarged canvas (59.1): the same figure estimates the same at
+    // every screen size, which is what makes every threshold in the estimator a fraction of `viewShort`.
+    const viewShort = Math.min(this.canvasWidth, this.canvasHeight) * VIEW_REF.scale;
+    if (this.curvK.length < n) { this.curvK = new Float32Array(n); this.curvD = new Float32Array(n); }
+    const med = curvatureField(this.positions, n, viewShort, this.curvK);
+    /*
+     * 59.D4 — the EMA: τ = 2 s against `fieldDt` (seconds, clamped at 0.1 like every other per-frame
+     * smoother here). A frame that measures nothing (no valid κ) LEAVES the reference untouched — it holds
+     * the last known typical curvature rather than jumping to a meaningless seed.
+     */
+    if (Number.isFinite(med) && med > 0) {
+      if (!(this.curvRef > 0)) this.curvRef = med;   // seed (NaN or non-positive: not yet seeded).
+      else this.curvRef += (med - this.curvRef) * (1 - Math.exp(-Math.max(0, this.fieldDt) / CURVE_REF_TAU_S));
+    }
+    const ref = this.curvRef;
+    const D = this.curvD, K = this.curvK;
+    if (!(ref > 0)) {
+      // No reference yet (nothing measured this frame, or ever): neutral — every particle at the law's midpoint.
+      D.fill(0.5, 0, n);
+      return;
+    }
+    const span2 = 2 * CHANNEL_LOG_SPAN;
+    for (let i = 0; i < n; i++) {
+      const k = K[i]!;
+      /*
+       * κ = 0 (a straight run, a held strand end, a too-short strand) is FULL weight — 59.D5's "a straight
+       * run has κ → 0 and so d → 1". The floor keeps the log's argument positive; the ratio is scale-free
+       * (both κ and κ₀ carry 1/px), so the mapping needs no viewShort of its own.
+       */
+      const ratio = k > 0 ? k / ref : 1e-9;
+      const d = 0.5 - CURVE_GAMMA * Math.log(ratio) / span2;
+      D[i] = d < 0 ? 0 : d > 1 ? 1 : d;
+    }
   }
 
   /** The live per-axis twist in turns per half-extent. Copied — callers must not alias the internal array. */

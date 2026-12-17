@@ -568,6 +568,10 @@ const INVENTED = {
   'Symmetry fold': 'reads `symmetryFold`, a numeric control — the chip is the feature being ON at all',
   'No material': 'an invented absence value', 'No palette': 'an invented absence value',
   'No film look': 'an invented absence value', 'No ribbons': 'an invented absence value',
+  // Phase 59 (`59.D12`) — the curvature chip. The Lab ships the DRIVER option as `Curvature`; the chip states
+  // the property a preset has with it on and an amount turned up, the way `Grows` names a curve whose Growth is on.
+  'Curve weight': 'the Lab ships the driver option `Curvature`; the chip names what the preset does with it — '
+    + 'its curve weights the particles, which no shipped label states',
 };
 const REQUIRED_SHIPPED = [
   'Translation Map', 'Buoyancy', 'Trail Decay', 'Curl Noise', 'Fluid Advection', 'Physarum Network',

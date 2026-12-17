@@ -1187,6 +1187,19 @@ zeros**, which is why the predicate is the attractor's type and its blend rather
 The same predicate decides whether the option is offered in the Lab at all, so the UI and the generator
 cannot disagree about whether it is usable.
 
+**Curvature is the driver that measures the figure's own curve**, and it is built differently from every
+driver above because it is a property of the strand, not of a particle. Once per frame the generator
+segments the particle order into strands — a break wherever a step exceeds the larger of eight times the
+median step and one per cent of the view's short side — and measures each point's curvature over **arc
+length**: the circumcircle of three points about one per cent of the view apart, averaged over about
+three and a half per cent of arc. The reference is the figure's OWN median curvature, an exponential
+moving average with a two-second time constant, re-seeded whenever the preset changes; the mapped value
+is `d = clamp(0.5 − 0.6·ln(κ/κ₀)/(2·ln 5), 0, 1)`, and the three channels read it like any driver's —
+positive amount makes the long runs heavy and the tight bends light. ⚠️ **The estimator runs on ordered
+figures only.** Anywhere else the driver resolves to the curve index once per frame, because a
+carried-over reference and stale zeros would drive the channels from nothing — the same shape of guard
+as the escape field's, and the same predicate decides the Lab's offer.
+
 > **No respawn distribution rescues a window that lies inside the set.** If every sampled point is a
 > member, nothing escapes, and the figure is a solid block. The attractor presets include specific
 > named windows — *Seahorse Valley*, *Elephant Valley*, *Mini-brot* and so on — precisely because the
@@ -2846,7 +2859,7 @@ they cross. On a dense 3-D figure these cues are therefore the **entire** front-
 can only be judged against each other: `Depth Sz` and `Depth Br` agree, `Color Sh` agrees, and `DoF`
 does not take a side. The nearest thing to occlusion is the per-particle **Opacity Spread** driven by
 **Depth** with a **negative** amount — the channel's law favours the far end for a positive amount — and
-it reaches the point and splat passes only — the ribbon and neon renderers do not read the channels (see their row in *A.4 Preconditions*).
+it reaches the point and splat passes only — the ribbon and neon renderers read the size channel alone (see their row in *A.4 Preconditions*).
 
 ### 5.8 Blending
 
@@ -5096,6 +5109,7 @@ Every one is optional; absent means off, and the engine then takes its ordinary 
 | `overlay.angleColour` | `folds` (1–12), `turn` (0–120 s) — read under `paletteMapping: 'angular'` |
 | `overlay.mandala` | `strength` (0–1), `folds` (5 / 7 / 9 / 11), `scale` (0.02–0.5), `drift` (0–1); optional `palette` (a palette name; absent = the figure's), `colourBy` (`angle` / `radius`; absent = the pattern), `colourDrift` (passes per minute, ±12; absent = still) |
 | `overlay.paperInk` | `paper` (`warm` / `white` / `grey`), `ink` (`blueblack` / `sepia` / `palette`), `density` (0.5–8) |
+| `overlay.channelDriver` / `channelSize` / `channelAlpha` / `channelLight` | the driver (`index`, `velocity`, `depth`, `colourPhase`, `escape`, `trap`, `basin`, `scale`, `flameColour`, `wCoord`, `curvature`) and the three amounts, ±1 with the centre neutral; the law is geometric — a ×25 spread at ±1 |
 | `overlay.imageRotation` | degrees per second, signed (±60); absent / 0 = off — the finished picture turned in the plane of the screen (§4.3) |
 | `generators.fieldLines` | `kind` (`dipoles` / `charges` / `corona` / `formula`), `count`, `lines` (4–64), `length` (0.5–4), `flow` (0–1), `motion` (`still` / `precess` / `orbit` / `breathe`), `motionRate` (0.01–0.5), `formula` (`saddle` / `vortexPair` / `limitCycle`) |
 | a chain layer's `cymatics` (style 13) | `strength` (0–1), `modes` (`low` / `mid` / `high`), `period` (4–60 s) |
@@ -6228,6 +6242,7 @@ fix.
 | **Colour Travels, in a preview tile** | the main view | the tile shows the mapping's colours standing still | expected: tiles carry no per-particle travel; judge it in the main view |
 | **Every Translation Map layer except Fluid Feedback** | an attractor **Blend** below 1 | at Blend 1.0 enabling *Wave Shift*, *Fractal Feedback* or any other layer changes **nothing**: the warp is faded by `1 − Blend`, to zero | type a Blend just below 1 (0.97) into its number field. *Fluid Feedback* is driven by the particles' own motion and is never faded |
 | **Driver: Orbit trap**, **Basin** | a Julia or Mandelbrot attractor on Cloud (Orbit trap), a Newton attractor (Basin) | Not offered; a stored one drives the rows **along the curve** instead | Pick a figure that has it. |
+| **Driver: Curvature** | a single ordered line — the figure's own curve, measured per frame | Not offered on an unordered figure; a stored one drives the rows **along the curve** instead | Pick a line figure. |
 
 > ⚠️ **A control this table says is inert may now be INVISIBLE instead, and the two symptoms need
 > different handling.** Visual FX, Materials and the Composer hide what is switched off: a section whose
@@ -6338,7 +6353,7 @@ fix.
 | **Palette `Map: Temperature`** | an active material | the whole figure is **one flat colour** (every particle reads LUT index 0) | select a material, or use a different mapping |
 | **Palette `Map: Depth`** | a non-flat pose | the whole figure is one colour | tilt the figure with `Angle`, or wait for `Rotation` to tilt it |
 | **Palette `Map: Particle index`, with no palette named** | — | **exactly nothing changes, and that is correct** — the colour is already the preset's own `colorBase`/`colorAmp` law, so the frame is bit-identical | **the one mapping that is not a texture lookup**: `paletteMappingToInt('index')` returns `PALETTE_MAPPING_OFF` and the colour is computed per particle on the CPU, which is why it is also the only mapping that reaches ribbons and neon lines. Name a palette to change the colours, or use the **Index Colour** panel's `Cycles`/`Drift` to change the law. The panel's **Source** row says which of the two you are looking at. |
-| **`Lightness` / `Size Spread` / `Opacity Spread`, on a ribbon or neon preset** | the three channels to reach every drawn thing | all three rows move and the frame does not change at all | **they reach the POINT and SPLAT passes only.** `ribbon-renderer.ts` and `neon-line-renderer.ts` contain no reference to `state.channels`, so a trajectory-drawn particle carries the neutral triple — the generator's half is correct (the published array spans 0.2–5.0 either way) and the renderer never reads it. ⚠️ **Measured on `Pipes Taper Comet` (`ribbonMode: 'hybrid'`): frozen at `Speed 0.01x` the ±1 extremes are identical to two decimals; with the ribbon row set to `Off` the same test gives 2.42 vs 7.30.** ⚠️ **And the live frame's churn EXCEEDS the signal — an unfrozen A/B moves by 8–13 of 255 and reads as the control working. Freeze before judging any per-particle row.** |
+| **`Lightness` / `Size Spread` / `Opacity Spread`, on a ribbon or neon preset** | the three channels to reach every drawn thing | **SIZE alone reaches them.** `ribbon-renderer.ts` and `neon-line-renderer.ts` multiply the packed size channel — per quad, per texel — so the band's width varies along the curve; Lightness and Opacity Spread move and the frame does not change, because those two renderers read size only (a ribbon is one continuous band: no per-particle marks to vary). ⚠️ **And the live frame's churn EXCEEDS the signal on Lightness and Opacity — an unfrozen A/B reads as the control working when it is not. Freeze before judging any per-particle row.** |
 | **Choosing a film look, expecting the `Palette` row to follow** | a look that **carries** a palette — 12 of the 15 do | on `Legacy`, `Legacy Graded` and `Cinematic` the two rows do not move | **correct.** Those three carry `Palette: none`, which means *this look makes no colour decision* — that is why they exist (grading judged without restyling colour), so they leave your palette, and the preset's own, exactly where it is. ⚠️ **`Customize` is the other case where the two rows do not move, and for a different reason: it adopts nothing at all.** It is an edit mode, not a colour decision — the values it opens are a copy of the look already live — so switching to it changes nothing that renders and leaves the preset's selection alone, whether the look it was seeded from carries a palette or abstains. |
 | **The whole `Index Colour` sub-panel, missing** | the **resolved** mapping to be `index` | the four rows are not inert, they are **not shown** | **check the resolved mapping, not the `Map` row** — the mapping has two sources and the row shows the RESOLVED one, so a film look selecting `index` opens this panel with no action of yours; before 21.4g the row read `From film look` in that state, which is the confusion the single control removed. |
 | **`Drift` at 0 on every channel** | a non-zero Drift on at least one channel | the **Cycle** row prints no period — it prints a sentence instead | ⚠️ **correct, and the reason the row exists in two halves**: with no drift each particle keeps one fixed colour forever, so there is no period to print, and `Infinity`/`0`/`—` would each read as a value. `Radar` is the library's example. A **flat** channel is a *different* inertness and is named by the Ramp strip, not here |

@@ -213,6 +213,53 @@ export const CHANNEL_STEP = 0.01;
  */
 export const CHANNEL_SIZE_FLOOR = 0.05;
 
+/*
+ * Phase 59 (`59.1`) — the CURVATURE driver's constants. Every one is the p108b probe's measured value
+ * (`p108b-stroke-width.py`, recordings of 2026-12-13), rescaled where the probe used
+ * an absolute pixel count at 800² and the engine must be scale-free (59.D3: "the result is the same at
+ * every screen size"). The consumer is `curvatureField()` in `generators/lissajous.ts`.
+ */
+
+/**
+ * `59.D3` — the CHORD: the circumcircle estimate spans ~1 % of the view's short side along the strand (8 px
+ * at 800², the probe's value). ⚠️ Below this the estimate beads: the probe's first run used a fixed ±3
+ * POINT offset and beaded every stroke, because with 20 000 particles neighbours sit under a pixel apart —
+ * the span is in ARC LENGTH, never in index offsets.
+ */
+export const CURVE_CHORD_FRAC = 0.01;
+
+/** `59.D3` — the ARC: the moving average smooths the circumcircle κ over ~3.5 % of arc (28 px at 800², the probe's window). */
+export const CURVE_ARC_FRAC = 0.035;
+
+/**
+ * `59.D5` — the exponent γ: at Size Spread 1 the size is exactly `(κ₀/κ)^0.6`, the probe's law C. It rides
+ * the channel law's own geometric span (`CHANNEL_LOG_SPAN`), so the reachable spread stays the law's [1/5, 5]
+ * and amount 0 stays bit-exact — the probe clamped to [0.35, 2.6] of its own base width instead.
+ */
+export const CURVE_GAMMA = 0.6;
+
+/**
+ * `59.D4` — the reference's EMA time constant: 2 s. The probe normalised over the whole recording (a fixed
+ * k0 per figure); a live engine must track a moving figure without shimmering, and 2 s is long enough to
+ * kill the frame-to-frame jitter of a per-frame median while short enough to re-fit a new pose within a
+ * couple of seconds. Re-seeded on a preset change (`init()` drops it — invariant 3).
+ */
+export const CURVE_REF_TAU_S = 2;
+
+/**
+ * `59.D7` — the strand-break rule's step multiple: a step > 8 × the frame's median step breaks the strand
+ * (the probe's `strands()`: copies, strand ends and perspective teleports all sit far above the median).
+ * A break ends BOTH windows; the curvature at a strand's end is held, never measured across the gap.
+ */
+export const CURVE_BREAK_STEPS = 8;
+
+/**
+ * `59.D7` — the strand-break rule's absolute floor: 1 % of the view's short side. The probe hardcoded 6 px
+ * at 800² (0.75 %); 1 % is the scale-free form of the same guard, so a slow figure on a small view still
+ * breaks where the picture breaks.
+ */
+export const CURVE_BREAK_FRAC = 0.01;
+
 /** `31.2` — the three channel readouts. `Off` at 0, where the whole computation is skipped. */
 export function fmtChannelAmount(a: number): string {
   if (a === 0) return 'Off';
@@ -239,7 +286,13 @@ export function fmtChannelAmount(a: number): string {
  * `tsc` will stop you; this list is where you then add the value.
  */
 export const CHANNEL_DRIVERS: readonly ChannelDriver[] =
-  ['index', 'velocity', 'depth', 'colourPhase', 'escape', 'trap', 'basin', 'scale', 'flameColour'];
+  ['index', 'velocity', 'depth', 'colourPhase', 'escape', 'trap', 'basin', 'scale', 'flameColour', 'wCoord', 'curvature'];
+/*
+ * Phase 59 (`59.D10`) — `'wCoord'` was ADDED here in the same sitting: Phase 49 put it in the union and the
+ * labels record but not in this list, so the picker was built from a hand-typed subset of its own union (the
+ * exact failure this list's header names) and a preset storing `'wCoord'` was silently reset to `'index'` on
+ * load by `main.ts`'s validation. `strokecheck` now holds the list against the union in BOTH directions.
+ */
 
 /*
  * ⚠️⚠️ **DROPPED FEATURE, RECORD ONLY — THERE IS NO EXPORT UNDER THIS COMMENT AND THAT IS DELIBERATE.**

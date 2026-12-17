@@ -33,7 +33,16 @@
  */
 export type ChannelDriver = 'index' | 'velocity' | 'depth' | 'colourPhase' | 'escape' | 'trap' | 'basin' | 'scale' | 'flameColour'
   // Phase 49 (`49.D25`) — the fourth coordinate after rotation, of a 4-D figure.
-  | 'wCoord';
+  | 'wCoord'
+  /*
+   * Phase 59 (`59.D2`) — the ON-SCREEN CURVATURE of the strand a particle sits on: an ordered figure's own
+   * line quality, estimated per frame from this frame's SCREEN positions over arc length (`59.D3`, never
+   * analytic — what the eye sees is the projected curve after every operator). Meaningful only where
+   * consecutive particles are consecutive points of a line; anywhere else the generator falls back to
+   * `'index'` (resolved ONCE outside the loop, the `escape` shape) and the picker hides the option
+   * (`33.D17`'s rule, `59.D6`).
+   */
+  | 'curvature';
 
 export interface GeneratorState {
   positions: Float32Array;

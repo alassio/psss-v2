@@ -1281,17 +1281,19 @@ particle's size, brightness and solidity individually.
 
 | Control | What it does |
 |---|---|
-| **Driver** | Which ordering the three rows below read: *Along the curve*, *Speed*, *Depth*, *Colour cycle* — and, on a fractal, *Escape time (distance from the set)*, *Orbit trap* (Julia and Mandelbrot) and *Basin (which root)* (Newton). All three share this one choice, so the same particles end up large, bright and solid together |
+| **Driver** | Which ordering the three rows below read: *Along the curve*, *Speed*, *Depth*, *Colour cycle* — and, on a single ordered line, *Curvature (how tightly the curve bends at that point)*; on a fractal, *Escape time (distance from the set)*, *Orbit trap* (Julia and Mandelbrot) and *Basin (which root)* (Newton). All three share this one choice, so the same particles end up large, bright and solid together |
 | **Lightness** | Makes some particles brighter than others. Centre is neutral; right brightens the high end of the ordering, left swaps them |
 | **Size Spread** | Makes some particles bigger than others. At the extremes the smallest nearly vanish while the largest double |
 | **Opacity Spread** | Makes some particles more solid than others. Clearest on a preset with a visible trail or a material |
 
-> ⚠️ **THESE THREE ROWS ONLY REACH THE PARTICLE PASSES — they do nothing while Ribbon Rendering or Neon
-> Lines is drawing.** A ribbon and a neon line are drawn by their own renderers, which do not read these
-> three values, so on a preset whose **Ribbon Rendering → Mode** is anything but *Off* (or whose **Neon
-> Lines** are on) all three sliders move and the frame does not change. **Set that Mode to *Off* first.**
-> `Pipes Taper Comet` is the preset this is easiest to meet it on; `Pipes Taper Bend Spread` is the one
-> built to show the rows working — with its ribbon already off for exactly that reason.
+> ⚠️ **LIGHTNESS AND OPACITY SPREAD ONLY REACH THE PARTICLE PASSES — they do nothing while Ribbon
+> Rendering or Neon Lines is drawing.** Those two renderers draw the SIZE channel, and only size: a
+> ribbon and a neon line are one continuous band, so Size Spread varies the band's width along the
+> curve there, but a band has no per-particle marks for Lightness or Opacity Spread to vary. On a preset
+> whose **Ribbon Rendering → Mode** is anything but *Off* (or whose **Neon Lines** are on), set that
+> Mode to *Off* first if you want the other two rows to show. `Pipes Taper Comet` is the preset this is
+> easiest to meet it on; `Pipes Taper Bend Spread` is the one built to show the rows working — with its
+> ribbon already off for exactly that reason.
 
 > **Try Lightness first.** At the size of a particle the eye reads brightness far better than it reads
 > colour, so this is the row most likely to show. Size Spread is the one that most changes the *shape* of
@@ -1307,18 +1309,25 @@ particle's size, brightness and solidity individually.
 > **Speed needs a figure that moves.** At Speed zero every particle has the same velocity — none — so these
 > rows correctly do nothing. *Along the curve* always works.
 
-> ⚠️ **The fifth Driver is not always in the list, and that is deliberate.** *Escape time* reads how
-> quickly each particle's point left the Julia or Mandelbrot set it is sitting in, so it only means
-> anything while such an attractor is actually running — see **Attractor**. On any other preset the
-> option is **not offered at all**, which is why the dropdown is four items long most of the time and
-> five on a fractal. The one exception: if a preset was saved using it, the option stays visible on that
-> preset even where it has no data, so the dropdown never shows you a different driver from the one the
-> preset carries.
+> ⚠️ **THE DRIVER LIST IS NOT THE SAME ON EVERY PRESET, AND THAT IS DELIBERATE.** Each extra option
+> reads a quantity the figure has to actually have: *Curvature* means something only on a single ordered
+> line (a flame or a cloud has no curve to bend), *Escape time* only while a Julia or Mandelbrot
+> attractor is actually running — see **Attractor** — and *Orbit trap* and *Basin* likewise. Where the
+> quantity is absent the option is **not offered at all**, so the dropdown is shorter on some presets
+> than on others. The one exception: if a preset was saved using an option, that option stays visible on
+> that preset even where it has no data, so the dropdown never shows you a different driver from the
+> one the preset carries.
 
 > **Escape time is the driver that paints the fractal's own structure**, because the quantity it reads is
 > the thing the picture is made of: distance from the set. The bands come out as size, brightness or
 > solidity instead of only as position. `Black Hole Relief`, `Mandelbrot Seahorse Bands` and
 > `Mandelbrot River Glow` ship as worked examples, at the end of the library list.
+
+> **A line that follows its curve.** *Curvature* reads how tightly the curve bends at each point, so with
+> Size Spread to the right the long runs of a curve go thick and the tight bends go thin — the line's own
+> shape writes its weight. On a neon line or a ribbon the same channel varies the band's width along the
+> curve. `Rose Pen Line` and `Field Lines Etching` ship as worked examples, at the
+> end of the library list.
 
 > **With Size Spread on, the pixel estimate beside Particle Size reports the SMALLEST particle.** There is
 > no longer a single size, and the smallest is the one number you can reason about.
@@ -4342,9 +4351,10 @@ brightening the figure along its own length tells your eye which end is which wh
 > **`Quader Hyperspin` ships as the worked example** for this recipe — one change from `Quader`, so
 > loading the parent and the demo in turn shows exactly what the operator contributes.
 > **`Pipes Taper Bend Spread` does the same for the Per-Particle rows**, hosted on `Pipes` because that
-> is where all four Drivers
+> is where all five Drivers
 > actually vary — and with **Ribbon Rendering switched off**, because a ribbon draws the path as one
-> continuous band and a band has no per-particle marks for these rows to vary.
+> continuous band: it varies its width with the size channel, but a band has no per-particle marks for
+> Lightness or Opacity Spread to vary.
 
 > **Every demo preset sits at the very END of the library list**, so scroll to the bottom of the grid to
 > find all of them together rather than hunting for each one beside its parent.

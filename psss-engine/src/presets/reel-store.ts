@@ -705,6 +705,8 @@ export const BUILT_IN_REELS: readonly Reel[] = [
       'Field Lines Vortex Pair',
       'Rose Cymatics',
       'Dual Spiral Wind Cymatics',
+      'Rose Pen Line',
+      'Field Lines Etching',
       'Black Hole & Nebula',
       'Artist gone Mad',
       'Cosmic Maelstrom',

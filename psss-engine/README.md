@@ -351,6 +351,7 @@ and are run on their own. Each checker's header states what it guards and why.
 | `lightcheck.mjs` | Particle Light: local coupling never locks the whole figure, reproducible light, the view-space patterns, the multiplier, the stored block's normalisation. | |
 | `viewrefcheck.mjs` | 2D Image Rotation's view reference: every figure lands on the same view pixels on the enlarged canvas (booting with the rotation on and switching it on), the identity when off, the refit on a turned view. | |
 | `fieldlinecheck.mjs` | The field-line figure: lines tangent to their field, the dipole field divergence-free, finite everywhere, strand order, the glide, the slicing. | |
+| `strokecheck.mjs` | The Curvature stroke-width driver: the circle measures 1/r, the d-field is density- and scale-free, strand breaks never spike, the reference lags the median and re-seeds on a preset change, unordered figures fall back bit-identically, the gate is the identity, the driver list agrees both ways, the frame fits its budget, the texel wiring. | |
 | `democheck.mjs` | *Browser.* Each demo preset shows the feature it exists for. |
 | `uicheck.mjs` | *Browser.* The Lab's tabs mount, group and gate correctly. |
 
@@ -397,6 +398,7 @@ plants defects to prove that the matching spec can fail.
 | `18-program-cache.spec.ts` | The shader program cache in a real WebGL2 context: a reused program comes back with every uniform at zero, exclusively, within its bound, and walking presets reuses programs. |
 | `19-mixer-compare.spec.ts` | The Mixer's Compare A \| B in a real browser: the button's disabled reason, the two frame-locked halves (identical pictures for one preset, different for two), Space, R, Esc and a click. |
 | `20-light-and-time.spec.ts` | Phase 58 in a real browser: the long exposure (both modes), Particle Light, the new mappings, the mandala, paper and ink, a field-line figure and the Cymatics style, each on its demo, live and measured on screen. |
+| `21-stroke-width.spec.ts` | Phase 59 in a real browser: the two curvature demos boot clean and lit, the demo's page round-trips the driver through the picker, and the picker's availability rule holds on a flame and a wave figure. |
 | `composer-fixture.ts` | Shared selectors, labels and the test-hook types the specs use. |
 | `tsconfig.json` | The specs' compiler settings, for `npm run check:specs`. |
 

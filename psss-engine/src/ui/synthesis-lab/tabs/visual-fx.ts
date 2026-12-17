@@ -176,6 +176,8 @@ const CHANNEL_DRIVER_LABELS: Record<ChannelDriver, string> = {
   flameColour: 'Flame colour',
   // Phase 49 — hidden unless the figure is a 4-D figure or it is the stored value.
   wCoord: 'Fourth coordinate (w)',
+  // Phase 59 (`59.D6`) — hidden like the escape drivers unless the figure is an ordered line (or it is the stored value).
+  curvature: 'Curvature',
 };
 
 /*
@@ -1373,7 +1375,7 @@ export interface VisualFxControls {
   setFlame(config: FlameConfig | null): void;
   getLimitSetWordCount(): number;
   getLimitSetMu(): [number, number] | null;
-  figureFieldAvailable(ch: 'word' | 'scale' | 'flameColour' | 'fibre' | 'wCoord' | 'fieldLine' | 'fieldSource' | 'fieldStrength'): boolean;
+  figureFieldAvailable(ch: 'word' | 'scale' | 'flameColour' | 'fibre' | 'wCoord' | 'fieldLine' | 'fieldSource' | 'fieldStrength' | 'curvature'): boolean;
   /**
    * `generators.waveSpeed` — how fast the figure's modulators sweep. ⚠️ **NOT `WaveConfig.speed`**, which is
    * required by the type, interpolated by the Mixer, and read by nothing (invariant 13 if it were exposed).
@@ -4612,7 +4614,9 @@ export class VisualFxTab implements TabModule {
         .filter(d => (d !== 'trap' && d !== 'basin')
           || this.controls.attractorFieldAvailable(d)
           || this.controls.getChannels().driver === d)
-        .filter(d => (d !== 'scale' && d !== 'flameColour' && d !== 'wCoord')
+        // Phase 59 — `curvature` joins the same rule (59.D6): offered only where the figure is an ordered
+        // line — or when it IS the stored value, so a loaded preset never reads a different driver than it carries.
+        .filter(d => (d !== 'scale' && d !== 'flameColour' && d !== 'wCoord' && d !== 'curvature')
           || this.controls.figureFieldAvailable(d)
           || this.controls.getChannels().driver === d)
         .map(d => [d, CHANNEL_DRIVER_LABELS[d]] as [string, string]),

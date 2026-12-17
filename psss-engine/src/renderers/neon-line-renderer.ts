@@ -17,6 +17,10 @@ import { TrajectoryPalette } from './trajectory-palette.ts';
  * the quad itself. **Every rule the CPU path applied is applied in the shader, unchanged**: the frozen skip, the
  * adaptive teleport skip (its threshold is still computed on the CPU from the same history and passed in), the
  * perpendicular, the alpha ramp, the per-end colour, the edge coordinate. The fragment shader is untouched.
+ * Phase 59 (`59.D8`) adds ONE multiply the CPU path never applied: the particle's SIZE multiplier, written
+ * per sample into the second texel's free `z` (the texel was already uploaded, always 0 — so no extra
+ * bandwidth) and read back here to scale `uHalfWidth`. Absent channels write 1, and `x * 1.0` is exact in
+ * IEEE arithmetic, so every pre-59 frame is bit-identical (§J).
  * The CPU version is kept in a private probe directory (not published) for the pixel comparison that licensed the change.
  */
 
@@ -35,7 +39,8 @@ out float vAlpha;
 out float vEdge;
 const int TRAIL = 8;
 const int TEX_W = 2048;
-// One history sample is two texels: (x, y, r, g) and (b, frozen, 0, 0).
+// One history sample is two texels: (x, y, r, g) and (b, frozen, sizeMul, 0) — sizeMul is the
+// particle's SIZE multiplier (59.D8), in the second texel's free z; w stays 0.
 void fetchSample(int i, int k, out vec4 t0, out vec4 t1) {
   int t = 2 * i;
   int row = k * uPlaneRows + t / TEX_W;
@@ -68,7 +73,19 @@ void main() {
   // Strip order: 0 = A left, 1 = A right, 2 = B left, 3 = B right. Left is +n with edge -1.
   bool atB = gl_VertexID >= 2;
   bool left = gl_VertexID == 0 || gl_VertexID == 2;
-  vec2 p = (atB ? b0.xy : a0.xy) + n * (left ? uHalfWidth : -uHalfWidth);
+  /*
+   * 59.D8 — the SIZE multiplier. Each sample's second texel carries the particle's size multiplier in its
+   * FREE z (written per sample on the CPU; w stays 0), so both ends hold their own end's value and a vertex
+   * takes its own end's: the half width interpolates linearly along the segment, and at every sample
+   * junction the shared texel is one end of each of the two segments that meet there — the width is
+   * continuous along the trail, no seam at a segment boundary. Both ends are the SAME particle's samples.
+   * ⚠️ A written 0 reads as 1: the texel was 0 before this phase, and 0 would collapse the quad to a line.
+   * At a written 1 the multiply is exact (x * 1.0 == x), so pre-59 quads are bit-identical (§J).
+   */
+  float mulA = a1.z == 0.0 ? 1.0 : a1.z;
+  float mulB = b1.z == 0.0 ? 1.0 : b1.z;
+  float hw = uHalfWidth * (atB ? mulB : mulA);
+  vec2 p = (atB ? b0.xy : a0.xy) + n * (left ? hw : -hw);
   vColor = atB ? vec3(b0.z, b0.w, b1.x) : vec3(a0.z, a0.w, a1.x);
   vAlpha = (float(seg) / float(TRAIL - 1)) * 0.8;
   vEdge = left ? -1.0 : 1.0;
@@ -106,7 +123,12 @@ const SEGMENTS_PER_PARTICLE = TRAIL_LENGTH - 1;
  * guaranteed `MAX_TEXTURE_SIZE` floor of 2048; even, so a sample's two texels never straddle a row.
  */
 const TEX_W = 2048;
-/** Floats per history sample in the CPU mirror: two RGBA texels, `[x, y, r, g]` + `[b, frozen, 0, 0]`. */
+/**
+ * Floats per history sample in the CPU mirror: two RGBA texels, `[x, y, r, g]` + `[b, frozen, sizeMul, 0]`.
+ * The second texel's z (float 6) carries the particle's SIZE multiplier — 59.D8; z and w were historically
+ * 0 and are the sample's only free components. The count itself does not change: the write rides floats
+ * this layout already uploads.
+ */
 const SAMPLE_FLOATS = 8;
 /** The texture unit the history is bound to — a high one, so no other pass's unit-0 assumption is touched. */
 const HIST_UNIT = 7;
@@ -374,6 +396,11 @@ export class NeonLineRenderer implements Renderer {
     // sub-state (main.ts's ribbon-hybrid path) can still carry a frozen mask.
     const frozen = state.frozen;
 
+    // 59.D8 — the packed per-particle channels (`31.2`): `[sizeMul, alphaMul, lightMul]` per slot, length
+    // `count * 3` covering the tail blocks. Resolved ONCE. SIZE ONLY: Opacity / Lightness stay
+    // point/splat-only. ABSENT is the neutral gate — every multiplier 1, which is what a written 1 reproduces.
+    const channels = state.channels;
+
     // PER-SLOT history, robust to a changing count: only the DELTA is touched — existing slots keep their
     // history across a count change, new slots are seeded, and surplus slots are dropped. (Rebuilding the whole
     // history on every count change made trails impossible while a variable-length spark block was live.)
@@ -402,6 +429,11 @@ export class NeonLineRenderer implements Renderer {
       hist[o + 3] = rgb.g;
       hist[o + 4] = rgb.b;
       hist[o + 5] = frozen && frozen[i] === 1 ? 1 : 0;
+      // 59.D8 — the SIZE multiplier into the second texel's free z (w stays 0). This RIDES the existing
+      // per-sample upload — the texel was already uploaded, always 0 — so neon costs no extra bandwidth.
+      // A short or absent array reads 1 (the channels' own neutral gate); a written 0 is the shader's
+      // to defend (it reads a 0 as 1), which also covers any texel this code never wrote.
+      hist[o + 6] = channels !== undefined ? (channels[i * 3] ?? 1) : 1;
     };
 
     // Grow: seed a new slot's whole ring with its current sample, so it starts as a zero-length trail rather

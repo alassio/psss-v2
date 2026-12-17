@@ -1259,6 +1259,13 @@ export const OVERLAY_RULES = {
     group: 'shape', law: { kind: 'snap' },
     mutate: {
       kind: 'categorical',
+      /*
+       * Phase 59 (`59.D11`) — the member list is DELIBERATELY NOT THE WHOLE UNION: the figure-specific drivers
+       * (`escape`, `trap`, `basin`, `scale`, `flameColour`, `wCoord`, and `curvature` since Phase 59) mean
+       * something only on the figure that provides them, and a random press cannot guarantee that — so they
+       * stay out of the list, the same way they stay out of the picker's default offering. The four listed are
+       * the always-available ones; the Randomiser is UNCHANGED by Phase 59 and picks no new member.
+       */
       members: 'ChannelDriver in core/interfaces.ts — index | velocity | depth | colourPhase',
     },
     scale: { kind: 'categorical' },

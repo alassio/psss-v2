@@ -4239,6 +4239,9 @@ async function init() {
        * all and *vanished whenever neon was enabled*. Skipping the sparks too would re-make it.
        */
       perfHud?.begin('lines');
+      // 59.D8 — `state` IS the handoff: it carries the packed per-particle channels (`state.channels`,
+      // `31.2`), and neon reads ONLY the size multiplier from them (Opacity / Lightness stay
+      // point/splat-only). Absent = neutral 1 — the renderer's rule, not a branch here.
       if (!dyeHidesFigure()) neonLineRenderer.render(state, target);
       perfHud?.end('lines');
       // Neon draws trail geometry ONLY — never a single particle. Sparks therefore had no draw path
@@ -4251,6 +4254,8 @@ async function init() {
       // v8 28.5 — the ribbon pass is the curve's trajectory, so a hidden curve skips it. See the neon
       // branch above for why the spark draws below must survive this.
       perfHud?.begin('ribbons');
+      // 59.D8 — same handoff as the neon branch above: `state.channels` reaches the quad builder, which
+      // reads ONLY the size multiplier (Opacity / Lightness stay point/splat-only; absent = neutral 1).
       if (!dyeHidesFigure()) ribbonRenderer.render(state, target);
       perfHud?.end('ribbons');
 

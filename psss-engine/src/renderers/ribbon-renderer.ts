@@ -163,7 +163,7 @@ export class RibbonRenderer implements Renderer {
 
     this.updateHistory(state);
 
-    const { vertices, indices, indexCount } = this.buildRibbonGeometry();
+    const { vertices, indices, indexCount } = this.buildRibbonGeometry(state.channels);
     if (indexCount === 0) return;
 
     gl.useProgram(this.program);
@@ -444,7 +444,7 @@ export class RibbonRenderer implements Renderer {
     return Math.min(ceiling, Math.max(screenBound, motionBound));
   }
 
-  private buildRibbonGeometry(): { vertices: Float32Array; indices: Uint32Array; indexCount: number } {
+  private buildRibbonGeometry(channels: Float32Array | undefined): { vertices: Float32Array; indices: Uint32Array; indexCount: number } {
     const ribbonCount = this.ribbonIndices.length;
     const trailLen = this.historyLength;
 
@@ -481,6 +481,17 @@ export class RibbonRenderer implements Renderer {
 
     for (let ri = 0; ri < ribbonCount; ri++) {
       const trail = this.history[ri]!;
+
+      /*
+       * 59.D8 — the SIZE multiplier, the same packed channels the point pass reads (`31.2`:
+       * `[sizeMul, alphaMul, lightMul]` per slot, length `count * 3`). SIZE ONLY: Opacity / Lightness
+       * stay point/splat-only. ABSENT (or short) is the neutral gate: 1. One ribbon is ONE particle's
+       * whole trail, so one multiplier per ribbon scales every sample's half width. The builder is
+       * shared by all three modes (hybrid / streaks / adaptive differ only in selection and trail
+       * length), so this one multiply covers them all.
+       */
+      const pi = this.ribbonIndices[ri]!;
+      const sizeMul = channels !== undefined ? (channels[pi * 3] ?? 1) : 1;
 
       for (let t = 0; t < trailLen; t++) {
         const ringIdx = (this.historyHead + t) % trailLen;
@@ -525,7 +536,10 @@ export class RibbonRenderer implements Renderer {
         const densityScale = Math.sqrt(1000 / Math.max(1, this.lastParticleCount));
         const modeScale = this.mode === 'streaks' ? 0.2 : 1.0;
         const effectiveWidth = this.ribbonWidth * modeScale * densityScale;
-        const width = effectiveWidth * (t / (trailLen - 1));
+        // × sizeMul (59.D8): the per-quad multiply, LAST so the pre-59 product is the untouched
+        // left-associative operand; at 1 it is exact ((x * 1.0) == x), at 2 it doubles the half width
+        // exactly (IEEE multiplication by 2 is exact, short of overflow).
+        const width = effectiveWidth * (t / (trailLen - 1)) * sizeMul;
 
         // Left vertex
         vertices[vertIdx++] = pt.x + nx * width;

@@ -134,6 +134,8 @@ export type BooleanFacetKey =
   | 'tm:mandala'
   // Phase 58 (`58.H`) — paper and ink.
   | 'particles:paperInk'
+  // Phase 59 (`59.D12`) — Curve weight: the curvature driver with a channel amount turned up.
+  | 'particles:curveWeight'
   // 4. MOTION & FIELDS
   | 'motion:curlNoise' | 'motion:cohesion' | 'motion:fluidAdvection' | 'motion:physarum'
   | 'motion:liquidField' | 'motion:dye' | 'motion:forceField' | 'motion:forceGate'
@@ -695,6 +697,14 @@ const PARTICLES_GROUP: FacetGroup = {
     bool('particles:symmetry3d', '3-D Symmetry',
       'Presets that repeat the figure in 3-D around the centre — on a ring, a sphere or a solid.',
       (r) => (r.ov.sym3dLayout ?? 'off') !== 'off'),
+    // Phase 59 (`59.D12`) — the coverage rule: every feature gets a chip. Live = the driver is Curvature AND
+    // at least one amount is off centre — the predicate reads the ACTIVATION scalar, 22's rule: a preset
+    // carrying the driver with every amount at 0 weights nothing, exactly like a fold of 1 is no fold.
+    bool('particles:curveWeight', 'Curve weight',
+      'Presets that weight particles by how tightly their line bends — the driver is Curvature and at least '
+      + 'one of Size, Opacity or Lightness Spread is off centre.',
+      (r) => r.ov.channelDriver === 'curvature'
+        && ((r.ov.channelSize ?? 0) !== 0 || (r.ov.channelAlpha ?? 0) !== 0 || (r.ov.channelLight ?? 0) !== 0)),
   ],
 };
 
