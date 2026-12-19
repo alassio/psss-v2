@@ -843,6 +843,8 @@ export interface UnifiedPreset {
     fourd?: FourDConfig;
     /** Phase 58 (`58.I`) — the field-line figure block (dormant blocks are kept). */
     fieldLines?: import('../generators/fieldlines/config.ts').FieldLinesConfig;
+    /** Phase 60 (`60.A`) — the string-art figure block (dormant blocks are kept). */
+    chords?: import('../generators/chords/config.ts').ChordsConfig;
   };
   // A REQUIRED `fields: { active: string[] }` block sat here and was deleted on 2026-08-10 (triage G8).
   // It was written at 14 sites — `migration.ts` synthesised `{ active: [] }` for every legacy preset and

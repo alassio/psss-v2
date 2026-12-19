@@ -2016,7 +2016,8 @@
 /* ---- v8 Phase 45 — the exact Particle Number field and the Arrange copies panel ----------------------------
 
    The field REPLACES the slider's readout on its two rows: the readout stays in the DOM (`syncControl` finds it as
-   the range input's next sibling) and is hidden here, so one number is shown once. */
+   the range input's next sibling) and is hidden here, so one number is shown once. Phase 60's Dots field on the
+   String art row reuses the same modifier for the same reason — the rule is the ROW's, not the quantity's. */
 .sl-vfx-slider-wrap--count > .sl-vfx-value {
   display: none;
 }

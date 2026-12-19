@@ -1368,6 +1368,9 @@ export interface VisualFxControls {
   /** Phase 58 — the field-line figure block. */
   getFieldLines(): import('../../../generators/fieldlines/config.ts').FieldLinesConfig | null;
   setFieldLines(c: import('../../../generators/fieldlines/config.ts').FieldLinesConfig | null): void;
+  /** Phase 60 — the string-art figure block. */
+  getChords(): import('../../../generators/chords/config.ts').ChordsConfig | null;
+  setChords(c: import('../../../generators/chords/config.ts').ChordsConfig | null): void;
   setFourD(config: FourDConfig | null): void;
   getLimitSet(): LimitSetConfig | null;
   setLimitSet(config: LimitSetConfig | null): void;
@@ -1375,7 +1378,7 @@ export interface VisualFxControls {
   setFlame(config: FlameConfig | null): void;
   getLimitSetWordCount(): number;
   getLimitSetMu(): [number, number] | null;
-  figureFieldAvailable(ch: 'word' | 'scale' | 'flameColour' | 'fibre' | 'wCoord' | 'fieldLine' | 'fieldSource' | 'fieldStrength' | 'curvature'): boolean;
+  figureFieldAvailable(ch: 'word' | 'scale' | 'flameColour' | 'fibre' | 'wCoord' | 'fieldLine' | 'fieldSource' | 'fieldStrength' | 'chordStart' | 'chordLength' | 'curvature'): boolean;
   /**
    * `generators.waveSpeed` — how fast the figure's modulators sweep. ⚠️ **NOT `WaveConfig.speed`**, which is
    * required by the type, interpolated by the Mixer, and read by nothing (invariant 13 if it were exposed).
@@ -6052,7 +6055,12 @@ export class VisualFxTab implements TabModule {
     return PALETTE_MAPPING_ORDER
       .filter(m => {
         if (m === 'word' || m === 'scale' || m === 'flameColour' || m === 'fibre' || m === 'wCoord'
-          || m === 'fieldLine' || m === 'fieldSource' || m === 'fieldStrength') {
+          || m === 'fieldLine' || m === 'fieldSource' || m === 'fieldStrength'
+          // Phase 60 — the string-art figure's own channels: the SAME rule (offered where
+          // the figure has them, never concealed when the mapping is the one in force — it then degrades to
+          // Depth, which reads honestly). 60.A shipped the chord pair ungated here while the labels' comment
+          // claimed the gating; both pairs are gated now.
+          || m === 'chordStart' || m === 'chordLength') {
           return this.controls.figureFieldAvailable(m) || this.controls.getPaletteSelection().mapping === m;
         }
         const ch = m === 'escape' ? 'escape' : (m === 'trapPoint' || m === 'trapAxis') ? 'trap'

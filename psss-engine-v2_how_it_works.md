@@ -84,6 +84,9 @@ substantially the original mathematics. The full account is
     - [1.8.5 Colour](#185-colour)
     - [1.8.6 Genomes](#186-genomes)
     - [1.8.7 Reading `.flame` and `.flam3` files](#187-reading-flame-and-flam3-files)
+  - [1.10 Field-line figures](#110-field-line-figures)
+    - [The double-slit kind](#the-double-slit-kind)
+  - [1.11 String art](#111-string-art)
 - [2. Stage 2 — Field Systems That Move Particles](#2-stage-2--field-systems-that-move-particles)
   - [2.1 Curl noise](#21-curl-noise)
   - [2.2 Cohesion](#22-cohesion)
@@ -167,6 +170,8 @@ substantially the original mathematics. The full account is
   - [9.6 Side-by-side compare](#96-side-by-side-compare)
 - [10. The Export and Import Formats](#10-the-export-and-import-formats)
   - [10.1 Four artefacts, three formats](#101-four-artefacts-three-formats)
+  - [10.1a Blocks a preset may carry from the long-exposure, light, field-line and image-rotation features](#101a-blocks-a-preset-may-carry-from-the-long-exposure-light-field-line-and-image-rotation-features)
+  - [10.1b Blocks a preset may carry for string art](#101b-blocks-a-preset-may-carry-for-string-art)
   - [10.2 The five blocks](#102-the-five-blocks)
   - [10.3 The wave table is `[wave][axis]`](#103-the-wave-table-is-waveaxis)
   - [10.4 A complete real example](#104-a-complete-real-example)
@@ -199,7 +204,7 @@ substantially the original mathematics. The full account is
 - [Appendix A — Catalogues](#appendix-a--catalogues)
   - [A.1 The thirty-five attractor presets](#a1-the-thirty-five-attractor-presets)
   - [A.2 The material parameter set, by pipeline stage](#a2-the-material-parameter-set-by-pipeline-stage)
-  - [A.3 The six field systems at a glance](#a3-the-six-field-systems-at-a-glance)
+  - [A.3 The six field systems at a glance](#a3-the-seven-field-systems-at-a-glance)
   - [A.4 Preconditions — what each control needs in order to do anything](#a4-preconditions--what-each-control-needs-in-order-to-do-anything)
 
 ---
@@ -212,7 +217,7 @@ particles into pixels; the last four operate on the **image** and no longer know
 | Stage | What it produces | Runs on | Edited in |
 |---|---|---|---|
 | 1 Positions | a model-space position per particle | CPU | **Composer** (figure type, and either the wave slots or the curve rows); Visual FX → **Figure** (Framing & Timing, Curve Basis, Deformation, Attractor) |
-| 2 Fields | that position, nudged | CPU + GPU | Visual FX → **Fields** (all six sections); **Materials** → Fire (buoyancy) |
+| 2 Fields | that position, nudged | CPU + GPU | Visual FX → **Fields** (all seven sections); **Materials** → Fire (buoyancy) |
 | 3 Colour | an RGB value per particle | CPU | Visual FX → **Colour** (Colour Palette); **Materials** (ramps) |
 | 4 Transform | a screen-space position and a depth | CPU | Visual FX → **Figure** (Rotation, Figure Scale) |
 | 5 Draw | pixels in an HDR buffer | GPU | Visual FX → **Particles** (Render Mode) and **Colour** (the Film Look particle controls); **Materials** |
@@ -1994,7 +1999,7 @@ depth.
 
 ### 1.10 Field-line figures
 
-A figure type whose particles lie on the **field lines** of a few sources (`generators/fieldlines/`). Four kinds:
+A figure type whose particles lie on the **field lines** of a few sources (`generators/fieldlines/`). Five kinds:
 
 | Kind | Field | Lines |
 |---|---|---|
@@ -2002,8 +2007,9 @@ A figure type whose particles lie on the **field lines** of a few sources (`gene
 | Charges (2–6, alternating sign) | `E = Σ q r̂/|r|²` | leave the positive charges, end on the negative ones |
 | Corona (4–24) | small dipoles on a sphere of radius 0.62, tangential moments | short arches off the surface |
 | Formula | saddle, vortex pair, limit cycle (bounded 3-D extensions) | seeded on a sphere of radius 0.85 |
+| Double slit (2–6) | the guidance velocity `Im(ψ′/ψ)` of a sum of Gaussian packets (below) | the Bohmian paths themselves — one seed per strand, seeded from `\|ψ₀\|²`, and they never cross |
 
-Each line is integrated with RK4 along the **normalised** field (constant arc-length steps of 0.02), from a seed on a small
+For the four field kinds, each line is integrated with RK4 along the **normalised** field (constant arc-length steps of 0.02), from a seed on a small
 sphere around its source, and ends inside another source, outside the bound (1.8) or at its length. Every seed yields a
 line, however short, and the particle budget is shared **equally per line**, so a particle keeps its line from one pose to
 the next; neighbouring indices are neighbouring points on a line (strand order). **Motion** (precess, orbit, breathe) moves
@@ -2013,6 +2019,108 @@ glide from one pose to the next — the glide toward a pose begins only once it 
 downstream treats it like a curve. Three colour channels: the line, the source it left, and the field strength
 (log-normalised).
 
+#### The double-slit kind
+
+The fifth kind draws the **Bohmian paths** behind a double slit or a grating — the trajectories the quantum particle takes through the
+slits, bending into the fringe channels. The wave function is a sum of free Gaussian packets (ħ = m = 1), one per slit, all at rest:
+
+```
+  ψ(x, t) = Σⱼ exp(−(x − cⱼ)² / (4·width²·σ)) / √(width·σ)          σ = 1 + i·t / (2·width²)
+
+  cⱼ = (j − (slits−1)/2)·gap          the slits, symmetric about 0 — Slits 2 (a double slit) to 6 (a grating)
+```
+
+The **guidance velocity** — the velocity a Bohmian path follows — is `Im(ψ′/ψ)`, with the derivative analytic: the common factor `√(width·σ)`
+cancels in the ratio, so with `S = Σⱼ exp(−(x − cⱼ)²/W)` and `W = 4·width² + 2·i·t`, the velocity is `Im(S′/S)` — one evaluation of the
+packet sum per RK4 stage. ψ is left unnormalised: paths, draws and the strength channel are invariant under the constant factor.
+**Paths never cross** — the flow is one-dimensional and single-valued, so the sorted transverse order of the seeds is preserved at every
+time; a crossing would need two velocities at one point.
+
+Seeds are drawn from the **initial density `|ψ₀|²`** by inverse-CDF quadrature through a deterministic PRNG — the same parameters give the
+same seeds, so a breathing glide keeps every strand its own — and each path is integrated with RK4 over the time window (twice the Length).
+Geometry: time runs along the strand's long axis (x ∈ [−1, 1]), the transverse coordinate maps to y (divided by the fan's own reach),
+z = 0 — flat, and the figure's 3-D Rotation applies on top. The strands are shaped exactly like the field lines', so the same layout, the
+same three channels and the same *Flow* apply: the strength channel carries `|ψ|²` at the point — the interference the strand passes
+through — and the source channel the slit the seed came from.
+
+> ⚠️ **A node — a zero of ψ — is where `Im(ψ′/ψ)` is 0/0 and the phase is cancellation noise.** Two guards hold every step: the velocity
+> never exceeds a cap (so no step moves further than cap·dt), and a strand STOPS before `|ψ|²` falls under a floor — a path never enters
+> a node. Every seed yields a strand, however short: a stopped strand keeps its slot.
+
+**Gap and width breathe**, both on the engine's breathing convention — `base + depth·sin(2π·t/rate)`, the rate a period in seconds, the
+base returned exactly at depth 0. A breath builds the NEXT pose in slices (one slice of the strands per frame, the same six-frame slicing
+as every field-line pose) and the particles **glide** to it: the per-frame hop stays under the field lines' own glide bound — 5 % of the
+figure's extent — so a breath never steps. The **growing front** lights the paths outward from the slits over *Front* seconds through the
+figure's brightness output (§3.5): a particle lights by its arc position along the strand, dark beyond the front, a soft edge over 8 % of
+a strand's arc, restarting every *Front* seconds — never by moving particles; 0 is off (the neutral 1 everywhere). There are no sources
+here, so the field kinds' *Motion* modes (precess, orbit, breathe) have nothing to move — the kind moves by *Flow*, the two breathings
+and the front.
+
+**Cost:** a whole pose is held to 120 ms at the largest geometry (6 slits × 64 strands × window 8), built in slices of at most 8 ms — one
+slice of the strands per frame.
+
+### 1.11 String art
+
+The figure type `chords` (`generators/chords/`): a **times table of straight chords** on a base curve. The base carries `Dots` evenly
+spaced points (50–1000, default 400); dot `i` is joined to the base point `k·i` positions along it — mod `Dots`, the classic times table
+— and the multiplier `k` glides or tours. On a circle the envelopes of the times table are the cardioid (k = 2), the nephroid (k = 3) and
+the lacework of the other multipliers.
+
+**The bases.** Six, each a closed curve `b(s)`, `s ∈ [0, 1)`, parameterised **by arc length** so the dots are evenly spaced whatever the
+base:
+
+| Base | The curve | Its own field |
+|---|---|---|
+| Circle | the unit circle — exact (an angle is arc length on a unit circle) | — |
+| Polygon | the perimeter walked by arc length, corners exact | Sides (3–8) |
+| Ellipse | sampled once into an arc-length table, read by interpolation | Aspect (0.25–1; 1 = a circle) |
+| Rose | `r = cos(pθ)` over `θ ∈ [0, 2π)`, arc-length table | Petals (p = 2–7) |
+| Seam | the tennis-ball curve on the unit sphere — longitude `2πs`, latitude `seamAmp·sin(2πs·lobes)`; the chords run through the ball, 3-D string sculptures | Lobes (1–6) and amplitude (0.1–1) |
+| Lantern | a stack of latitude rings — each ring its own times table, `k` offset by 0.25 per ring; the ring dots split from `Dots` by circumference (∝ radius), at least 3 a ring | Rings (3–16) |
+
+The rose is the traversal parameterisation: for odd `p` the curve retraces its petals — a property of `r = cos(pθ)`, not a defect — and
+the dots are even along the traversal, which is what the chord construction reads. The circle and the polygon are exact; the ellipse, the
+rose and the seam are sampled into a 4096-point arc-length table — far finer than the dot spacing, so the interpolation error is
+negligible.
+
+**The chord construction.** The chord from dot `i` runs to the base point at parameter `(k·i/Dots) mod 1` — interpolated along the base,
+**never rounded to a dot** — so a non-integer `k` flows the envelope instead of jumping it. On the unit circle the `k = 2` family is
+exactly tangent to a cardioid: the chord from `e^{iθ}` to `e^{2iθ}` lies on the line `x·cos(3θ/2) + y·sin(3θ/2) = cos(θ/2)`, and solving
+it with its θ-derivative gives the envelope
+
+```
+  E(θ) = ⅓·(2·e^{iθ} + e^{2iθ})
+```
+
+a cardioid with its single cusp at θ = π (E = −⅓) and its apex at E(0) = 1; measured from the cusp, `r = ⅔·(1 + cos ψ)`. Every chord of
+the family touches the cardioid at exactly one point, one third of the way from its start dot.
+
+**The two motions**, both on the figure's clock, so they follow Speed:
+
+- *Glide* — `k` sweeps smoothly between *k min* and *k max* and back over *Period*, a cosine ease there and back:
+  `k(t) = kMin + (kMax − kMin)·½·(1 − cos(2π·t/Period))`.
+- *Tour* — `k` visits the integer shapes in a list (default 2, 3, 4, 5, 7, 9), lingering *Dwell* seconds on each, then easing to the next
+  with a smoothstep over the remaining half-dwell (one step = 1.5 × Dwell). The list wraps from the last entry to the first through the
+  same ease, so a wrap is a glide, never a jump.
+
+**The particle split.** Particles per chord are proportional to the chord's length, so every chord carries the same brightness per unit
+length — short chords would otherwise glow brighter and the envelope would vanish. Each chord gets at least 2 particles when the budget
+allows it (the guarantee is tried at 2, then 1, then 0 — the budget wins when it cannot honour both), and the split sums EXACTLY to the
+preset's Particle Number: the largest-remainder rule fixes the rounding in one sort, deterministic, ties to the lower index.
+
+**Ordered strands.** The chords are generated sorted by start index, and each chord's particles run from its start dot to its end point:
+the index never retraces — within a chord every step advances — so neighbouring indices are neighbouring points, and Ribbons, Neon Lines
+and Connections read the strands as they read the field lines'. The index is not one closed loop: it runs chord by chord over many open
+chords, so the figure is an open one — its two sweep ends are genuinely apart, which is what Connections' *Skip Own Strand* (an index gap
+along the figure) reads linearly.
+
+Two colour channels come with it: the chord's start parameter along the base (`chordStart`) and its length normalised by the longest
+(`chordLength`) — palette mappings (§3.2). Like the field lines, the figure fills the curve's buffer slot, so every operator downstream
+treats it like a curve.
+
+**Cost:** the frame is held to 0.5 ms at 20 000 particles and 400 dots — the split is one sort over the chords, never a per-particle
+assignment.
+
 ## 2. Stage 2 — Field Systems That Move Particles
 
 Six field systems can push particles around after stage 1 has placed them. They are mathematically
@@ -2020,7 +2128,7 @@ very different, and they are worth understanding together because of one shared 
 
 > ⚠️ **ALL SIX TERMINATE IN A SINGLE OUTPUT CHANNEL: a smooth positional offset added to the
 > particle's position.** None of them can change a particle's colour, size, lifetime or draw order.
-> That is why a seventh field would add little, while a new *output channel* would add a great deal —
+> That is why adding another field would add little, while a new *output channel* would add a great deal —
 > and why two fields at once tend to fight rather than compose.
 
 ### 2.1 Curl noise
@@ -2442,6 +2550,13 @@ light (`core/particle-light.ts`), after projection:
 - *Ripple*, *Interference*: `½(1 + cos(k|p − s| − ωt))` from one orbiting source, or the mean of two.
 
 The patterns are fixed in view space, so a turning figure turns through them; the light runs on the figure's clock.
+
+**The figure's own brightness output — `figureLight`.** A figure may publish a per-particle lightness multiplier (1 = untouched)
+alongside its positions; it is multiplied into the packed lightness channel at the SAME site, after the same projection, on the
+figure's clock. One figure publishes it: the double slit's growing front, dark beyond the front with a soft edge
+(§1.10). Like every lightness channel it reaches the point and splat passes only, and it
+covers the wave population only — the multiply stops at the figure's own particles, and the extra populations (§1.5) keep the neutral 1.
+A figure that publishes nothing leaves the lightness channel exactly as it was: absent means untouched, never dark.
 
 ## 4. Stage 4 — 3D Transform and Projection
 
@@ -5111,10 +5226,24 @@ Every one is optional; absent means off, and the engine then takes its ordinary 
 | `overlay.paperInk` | `paper` (`warm` / `white` / `grey`), `ink` (`blueblack` / `sepia` / `palette`), `density` (0.5–8) |
 | `overlay.channelDriver` / `channelSize` / `channelAlpha` / `channelLight` | the driver (`index`, `velocity`, `depth`, `colourPhase`, `escape`, `trap`, `basin`, `scale`, `flameColour`, `wCoord`, `curvature`) and the three amounts, ±1 with the centre neutral; the law is geometric — a ×25 spread at ±1 |
 | `overlay.imageRotation` | degrees per second, signed (±60); absent / 0 = off — the finished picture turned in the plane of the screen (§4.3) |
-| `generators.fieldLines` | `kind` (`dipoles` / `charges` / `corona` / `formula`), `count`, `lines` (4–64), `length` (0.5–4), `flow` (0–1), `motion` (`still` / `precess` / `orbit` / `breathe`), `motionRate` (0.01–0.5), `formula` (`saddle` / `vortexPair` / `limitCycle`) |
+| `generators.fieldLines` | `kind` (`dipoles` / `charges` / `corona` / `formula` / `slits`), `count`, `lines` (4–64), `length` (0.5–4), `flow` (0–1), `motion` (`still` / `precess` / `orbit` / `breathe`), `motionRate` (0.01–0.5), `formula` (`saddle` / `vortexPair` / `limitCycle`) — and, while the kind is `slits`, the eight slit fields: `slits` (2–6), `gap` (0–50), `width` (0.01–10), `gapBreath` (0–5) and `gapBreathRate` (2–120 s), `widthBreath` (0–1) and `widthBreathRate` (2–120 s), `front` (0–120 s; 0 = off) |
 | a chain layer's `cymatics` (style 13) | `strength` (0–1), `modes` (`low` / `mid` / `high`), `period` (4–60 s) |
 
 New palette mappings: `crowding`, `angular`, `fieldLine`, `fieldSource`, `fieldStrength`. New figure type: `fieldlines`.
+
+### 10.1b Blocks a preset may carry for string art
+
+Every one is optional; absent means the ordinary path — the figure type's own defaults for the generators block.
+Like every other figure block each is preserved when the figure type is switched away from it (§10.2), and every field is
+read back clamped to its range, an unknown word falling back to its default.
+
+| Block | Fields |
+|---|---|
+| `generators.chords` | `base` (`circle` / `ellipse` / `polygon` / `rose` / `seam` / `lantern`), `dots` (50–1000), the base's own field — `aspect` (0.25–1) · `sides` (3–8) · `petals` (2–7) · `lobes` (1–6) + `seamAmp` (0.1–1) · `rings` (3–16), `motion` (`glide` / `tour`), `kMin` / `kMax` (1.5–24; `kMax` ≥ `kMin`), `period` (4–120 s), `tour` (integers 2–24 in author order; `k = 1` is dropped — it degenerates every chord to a point), `dwell` (0.25–10 s) |
+The double slit's eight fields ride `generators.fieldLines` (§10.1a). In the Mixer the categorical choices snap at the halfway point —
+the base, the motion, the tour list — the whole-number fields round, and the continuous ones blend.
+The palette mappings `chordStart` and `chordLength` are values of
+`overlay.paletteMapping`; the figure type `chords` is a value of `generators.type`.
 
 ### 10.2 The five blocks
 

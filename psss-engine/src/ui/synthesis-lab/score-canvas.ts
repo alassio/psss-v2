@@ -41,7 +41,10 @@ import { resolveFourD } from '../../generators/fourd/config.ts';
 import { createFourDRuntime, stepFourD } from '../../generators/fourd/figure.ts';
 import { normaliseFieldLines, type FieldLinesConfig } from '../../generators/fieldlines/config.ts';
 import { traceLines } from '../../generators/fieldlines/fields.ts';
-import { layLines } from '../../generators/fieldlines/figure.ts';
+import { traceSlits } from '../../generators/fieldlines/slits.ts';
+import { layLines, slitParamsAt } from '../../generators/fieldlines/figure.ts';
+import { normaliseChords, type ChordsConfig } from '../../generators/chords/config.ts';
+import { ChordsFigure } from '../../generators/chords/figure.ts';
 // ⚠️⚠️ v8 `36.12` — these three are SAFE here and the reason is the rule this file's header states:
 // `composercheck` imports this module under bare Node, which strips types only. All three import
 // NOTHING at runtime and contain no `enum` and no constructor parameter property, so the chain stays
@@ -565,7 +568,30 @@ export function computeFlameScore(cfg: FlameConfig, plane: ScorePlane): ScoreRes
  */
 export function computeFieldLinesScore(cfg: FieldLinesConfig, plane: ScorePlane): ScoreResult {
   const c = { ...normaliseFieldLines(cfg), motion: 'still' as const };
-  const { pos, n } = iteratedPoints(`fieldlines|${JSON.stringify(c)}`, () => layLines(traceLines(c, 0).lines, ITERATED_SCORE_POINTS, 0).pos.slice());
+  const { pos, n } = iteratedPoints(`fieldlines|${JSON.stringify(c)}`, () => {
+    // Phase 60 (`60.D21`) — the double-slit kind's paths ARE the figure: the Score samples the slits' strands
+    // through the SAME parameters the figure builds (`slitParamsAt`; at t = 0 the breathing sits on its base,
+    // sin 0 = 0), dots like every other iterated Score.
+    const p = slitParamsAt(c, 0);
+    if (p) return layLines(traceSlits(p).strands, ITERATED_SCORE_POINTS, 0).pos.slice();
+    return layLines(traceLines(c, 0).lines, ITERATED_SCORE_POINTS, 0).pos.slice();
+  });
+  return projectIterated(pos, n, plane, true);
+}
+
+/**
+ * Phase 60 (`60.A`) — a string-art figure's Score: **the base and a few chords** (the spec's words), at the figure's
+ * opening multiplier (t = 0 — the motion is the Lab's), through the engine's own figure (`sampleScore` — the same
+ * builder as `frame`, so the diagram can never disagree with the figure). The chords are MANY OPEN strands, so the
+ * points are DOTS like every other iterated Score.
+ */
+export function computeChordsScore(cfg: ChordsConfig, plane: ScorePlane): ScoreResult {
+  const c = normaliseChords(cfg);
+  const { pos, n } = iteratedPoints(`chords|${JSON.stringify(c)}`, () => {
+    const fig = new ChordsFigure();
+    fig.configure(c, 0);
+    return fig.sampleScore(256, 16, 7);
+  });
   return projectIterated(pos, n, plane, true);
 }
 

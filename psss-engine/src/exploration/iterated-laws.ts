@@ -22,6 +22,7 @@ import { sphereRadiusLimit } from '../generators/limitset/groups.ts';
 import { resolveFlame } from '../generators/flame/config.ts';
 import { FOURD_RANGES, resolveFourD } from '../generators/fourd/config.ts';
 import { normaliseFieldLines, type FieldLinesConfig } from '../generators/fieldlines/config.ts';
+import { normaliseChords, type ChordsConfig } from '../generators/chords/config.ts';
 import { fromHandles, lerpGenome, toHandles } from '../generators/flame/genome.ts';
 
 const LS_CATEGORICAL = new Set(['kind', 'spheres', 'motion', 'route', 'depth']);
@@ -155,12 +156,20 @@ export function mixFieldLines(a: FieldLinesConfig, b: FieldLinesConfig, t: numbe
     kind: near.kind, motion: near.motion, formula: near.formula, count: near.count,
     lines: Math.round(lerp(ra.lines, rb.lines)), length: lerp(ra.length, rb.length),
     flow: lerp(ra.flow, rb.flow), motionRate: lerp(ra.motionRate, rb.motionRate),
+    // Phase 60 (`60.D21`, `60.D23`) — the double-slit fields: the slit count rounds (a structural count, like the
+    // line count); the gap, the packet width, the breathings and the front blend; the rates blend (seconds).
+    slits: Math.round(lerp(ra.slits, rb.slits)),
+    gap: lerp(ra.gap, rb.gap), width: lerp(ra.width, rb.width),
+    gapBreath: lerp(ra.gapBreath, rb.gapBreath), gapBreathRate: lerp(ra.gapBreathRate, rb.gapBreathRate),
+    widthBreath: lerp(ra.widthBreath, rb.widthBreath), widthBreathRate: lerp(ra.widthBreathRate, rb.widthBreathRate),
+    front: lerp(ra.front, rb.front),
   });
 }
 
 /**
  * Phase 58 — the Randomiser's and Evolution's jitter: a VARIANT of the same field (nothing categorical rolls): the line
- * count, length, flow and motion rate move within their ranges.
+ * count, length, flow and motion rate move within their ranges. Phase 60 (`60.D21`) — and the double-slit fields (the
+ * slit count never rolls: it is categorical like the kind).
  */
 export function jitterFieldLines(c: FieldLinesConfig, sigma: number, gauss: () => number): void {
   const r = normaliseFieldLines(c);
@@ -170,6 +179,60 @@ export function jitterFieldLines(c: FieldLinesConfig, sigma: number, gauss: () =
     length: r.length * (1 + 0.5 * sigma * gauss()),
     flow: Math.max(0, r.flow + 0.1 * sigma * gauss()),
     motionRate: r.motionRate * (1 + 0.5 * sigma * gauss()),
+    gap: r.gap * (1 + 0.5 * sigma * gauss()),
+    width: r.width * (1 + 0.5 * sigma * gauss()),
+    gapBreath: r.gapBreath * (1 + 0.5 * sigma * gauss()),
+    gapBreathRate: r.gapBreathRate * (1 + 0.5 * sigma * gauss()),
+    widthBreath: r.widthBreath * (1 + 0.5 * sigma * gauss()),
+    widthBreathRate: r.widthBreathRate * (1 + 0.5 * sigma * gauss()),
+    front: Math.max(0, r.front + 0.1 * sigma * gauss()),
+  });
+  Object.assign(c, next);
+}
+
+/**
+ * Phase 60 (`60.A`, `60.D23`) — the string-art figure's Mixer law: the categorical keys (base, motion, the tour) switch
+ * at the midpoint; the dot count and the structural counts round; the k range, the period, the dwell, the aspect and
+ * the seam amplitude blend. Both sides normalised first, so a blend never writes a value the engine would not run.
+ */
+export function mixChords(a: ChordsConfig, b: ChordsConfig, t: number): ChordsConfig {
+  if (t <= 0) return structuredClone(a);
+  if (t >= 1) return structuredClone(b);
+  const ra = normaliseChords(a), rb = normaliseChords(b);
+  const near = t < 0.5 ? ra : rb;
+  const lerp = (x: number, y: number): number => x + (y - x) * t;
+  const round = (x: number, y: number): number => Math.round(lerp(x, y));
+  return normaliseChords({
+    base: near.base, motion: near.motion, tour: [...near.tour],
+    dots: round(ra.dots, rb.dots),
+    aspect: lerp(ra.aspect, rb.aspect),
+    sides: round(ra.sides, rb.sides),
+    petals: round(ra.petals, rb.petals),
+    lobes: round(ra.lobes, rb.lobes),
+    seamAmp: lerp(ra.seamAmp, rb.seamAmp),
+    rings: round(ra.rings, rb.rings),
+    kMin: lerp(ra.kMin, rb.kMin),
+    kMax: lerp(ra.kMax, rb.kMax),
+    period: lerp(ra.period, rb.period),
+    dwell: lerp(ra.dwell, rb.dwell),
+  });
+}
+
+/**
+ * Phase 60 — the Randomiser's and Evolution's jitter: a VARIANT of the same figure (nothing categorical rolls): the
+ * dot count, the k range, the period, the dwell, the aspect and the seam amplitude move within their ranges.
+ */
+export function jitterChords(c: ChordsConfig, sigma: number, gauss: () => number): void {
+  const r = normaliseChords(c);
+  const next = normaliseChords({
+    ...r,
+    dots: Math.round(r.dots * (1 + 0.5 * sigma * gauss())),
+    kMin: r.kMin * (1 + 0.5 * sigma * gauss()),
+    kMax: r.kMax * (1 + 0.5 * sigma * gauss()),
+    period: r.period * (1 + 0.5 * sigma * gauss()),
+    dwell: r.dwell * (1 + 0.5 * sigma * gauss()),
+    aspect: r.aspect * (1 + 0.25 * sigma * gauss()),
+    seamAmp: r.seamAmp * (1 + 0.5 * sigma * gauss()),
   });
   Object.assign(c, next);
 }

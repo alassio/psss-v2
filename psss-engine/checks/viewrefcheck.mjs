@@ -58,6 +58,7 @@ function run(p, size, via, tamper) {
     particleCount: p.generators.particleCount ?? 500,
     ...(p.generators.lsystem !== undefined ? { lsystem: p.generators.lsystem } : {}),
     ...(p.generators.fieldLines !== undefined ? { fieldLines: p.generators.fieldLines } : {}),
+    ...(p.generators.chords !== undefined ? { chords: p.generators.chords } : {}),   // Phase 60
     waves: p.generators.waves ?? [], waveSpeed: p.generators.waveSpeed ?? 0.05,
     rotation: p.generators.rotation ?? [0, 0, 0], angle: p.generators.angle ?? [0, 0, 0],
     colorBase: p.generators.colorBase ?? [128, 128, 128], colorAmp: p.generators.colorAmp ?? [128, 128, 128],

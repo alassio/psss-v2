@@ -150,6 +150,15 @@ technical manual.
 | `config.ts` | A field-line figure's defaults, ranges and clamps: the field kinds, the formula fields, the motions. | §1 |
 | `fields.ts` | The sources of each field kind at a time, the field they make, and the lines traced through it from seeds around each source. | §1 |
 | `figure.ts` | The field-line figure at a time: the lines laid into the particle budget, the flow along them, and the glide between poses traced in slices. | §1 |
+| `slits.ts` | The wavefunction behind the double slit: \|ψ\|² seeds, the guidance velocity of summed Gaussian packets, RK4 tracing with a node floor. | |
+
+### `src/generators/chords/` — the string-art figure
+
+| File | What it is | Where documented |
+|---|---|---|
+| `config.ts` | A string-art figure's defaults, ranges and clamps: the six bases, the two motions, the k range and the tour list. | |
+| `bases.ts` | The base curves — circle, ellipse, polygon and rose, exact or by arc-length table — and the sphere bases (the seam, the lantern's rings) with their dot shares. | |
+| `figure.ts` | The string-art figure at a time: the times table's chords laid into the particle budget by length, the k laws (glide, tour), and the Score's sample. | |
 
 ### `src/crystal/` — frozen crystals
 
@@ -352,6 +361,7 @@ and are run on their own. Each checker's header states what it guards and why.
 | `viewrefcheck.mjs` | 2D Image Rotation's view reference: every figure lands on the same view pixels on the enlarged canvas (booting with the rotation on and switching it on), the identity when off, the refit on a turned view. | |
 | `fieldlinecheck.mjs` | The field-line figure: lines tangent to their field, the dipole field divergence-free, finite everywhere, strand order, the glide, the slicing. | |
 | `strokecheck.mjs` | The Curvature stroke-width driver: the circle measures 1/r, the d-field is density- and scale-free, strand breaks never spike, the reference lags the median and re-seeds on a preset change, unordered figures fall back bit-identically, the gate is the identity, the driver list agrees both ways, the frame fits its budget, the texel wiring. | |
+| `familycheck.mjs` | The string-art figure: the k=2 chord family tangent to its cardioid envelope, the figure's particles on their chords, brightness per unit length uniform, strand order, the k laws continuous, the sphere bases' dots on the sphere, the frame fits its budget, the stored block's normalisation. | |
 | `democheck.mjs` | *Browser.* Each demo preset shows the feature it exists for. |
 | `uicheck.mjs` | *Browser.* The Lab's tabs mount, group and gate correctly. |
 
@@ -399,6 +409,7 @@ plants defects to prove that the matching spec can fail.
 | `19-mixer-compare.spec.ts` | The Mixer's Compare A \| B in a real browser: the button's disabled reason, the two frame-locked halves (identical pictures for one preset, different for two), Space, R, Esc and a click. |
 | `20-light-and-time.spec.ts` | Phase 58 in a real browser: the long exposure (both modes), Particle Light, the new mappings, the mandala, paper and ink, a field-line figure and the Cymatics style, each on its demo, live and measured on screen. |
 | `21-stroke-width.spec.ts` | Phase 59 in a real browser: the two curvature demos boot clean and lit, the demo's page round-trips the driver through the picker, and the picker's availability rule holds on a flame and a wave figure. |
+| `22-figure-families.spec.ts` | Phase 60 in a real browser: the figure-family demos (string art, double slit) boot clean and lit, and a string-art preview tile is built. |
 | `composer-fixture.ts` | Shared selectors, labels and the test-hook types the specs use. |
 | `tsconfig.json` | The specs' compiler settings, for `npm run check:specs`. |
 

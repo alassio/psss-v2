@@ -162,6 +162,8 @@ export type BooleanFacetKey =
   | 'figure:limitset' | 'figure:flame'
   // Phase 49 (`49.5`) — the 4-D figure type.
   | 'figure:fourd' | 'figure:fieldlines'
+  // Phase 60 (`60.A`, `60.D24`) — the string-art figure type.
+  | 'figure:chords'
   // Phase 56 (`56.C2`) — an arrangement of copies (Phase 45, DETECTED), the wave basis's Sharpness (33/34), Grow (34).
   | 'figure:copies' | 'figure:sharpness' | 'figure:grow'
   // 8. COLOUR & GRADE — Phase 56 (`56.C2`): Colour Travels (Phase 51), read through the generator's own gate.
@@ -709,7 +711,7 @@ const PARTICLES_GROUP: FacetGroup = {
 };
 
 /**
- * **4. `MOTION & FIELDS`** — the six field systems plus the force pass. ⚠️ **Every one of these has a
+ * **4. `MOTION & FIELDS`** — the seven field systems plus the force pass. ⚠️ **Every one of these has a
  * DIFFERENT activation scalar** (`enabled`, `blend`, `strength`), which is `22.D4`'s point stated as data.
  */
 const MOTION_GROUP: FacetGroup = {
@@ -988,6 +990,11 @@ const FIGURE_GROUP: FacetGroup = {
     bool('figure:fieldlines', 'Field lines',
       'Presets whose figure is the field lines of moving poles, charges, a corona or a formula field.',
       (r) => r.figureType === 'fieldlines'),
+    // Phase 60 (`60.A`) — the string-art figure type.
+    bool('figure:chords', 'String art',
+      'Presets whose figure is a times table of straight chords on a base curve — the envelopes are the cardioid, '
+      + 'the nephroid, the lacework.',
+      (r) => r.figureType === 'chords'),
         // v8 Phase 41 (`41.S7`) — the growing curves: every plant demo and the two non-plant growth demos.
     bool('figure:copies', 'Copies',
       'Wave figures arranged as copies of one figure (Arrange copies in the Composer) — detected from the waves themselves, as the Composer does.',

@@ -1,8 +1,8 @@
 # PSSS V2 — new generation Particle Systems Screen Saver
 
-<!-- LATEST-RELEASE:BEGIN — generated from release-notes/v1.35.0.md; edit that file, never this block -->
-> **🆕 Latest release: [v1.35.0](https://github.com/alassio/psss-v2/releases/tag/v1.35.0)** — **A line whose weight follows its own curve.** A new *Curvature* channel driver reads how tightly the curve bends at each point and writes that into particle size: with Size Spread up, long runs go thick and tight bends go thin, so the figure's own shape writes the line's weight — like pen pressure on paper. *Rose Pen Line* and *Field Lines Etching* ship as demos of it. Neon Lines and Ribbons now follow the size channel as well, so a band's width can vary along the line. The *Fourth coordinate (w)* channel driver, which could never be picked and was silently reset on load, is fixed.
-> [What's new, and the downloads →](https://github.com/alassio/psss-v2/releases/tag/v1.35.0)
+<!-- LATEST-RELEASE:BEGIN — generated from release-notes/v1.36.0.md; edit that file, never this block -->
+> **🆕 Latest release: [v1.36.0](https://github.com/alassio/psss-v2/releases/tag/v1.36.0)** — **Two new kinds of moving figure, and nine new presets at the end of the library.** *String art* draws the classic times-table lacework: straight chords joined across evenly spaced dots on a circle, an ellipse, a polygon, a rose or a sphere figure — one multiplier joins the dot at position *i* to the point *k·i*, and it glides between multipliers or tours through a list of them. The *Field lines* figure gains the *Double slit* kind: the quantum paths behind two or more slits, fanning into the fringe pattern, never crossing, with the slit gap and the packet width breathing and a front of light sweeping outward. *Heart to Lace*, *Times Table Tour*, *String Sculpture*, *Double Slit* and *Grating Breath* ship as demos of the two kinds; *Chuba Chubs I*, *Chuba Chubs II*, *Mad Artist* and *Psychedelic* join them at the end of the list.
+> [What's new, and the downloads →](https://github.com/alassio/psss-v2/releases/tag/v1.36.0)
 <!-- LATEST-RELEASE:END -->
 
 [![A live frame from the PSSS V2 engine — click to run it in your browser](manual-images/hero.png)](https://alassio.github.io/psss-v2/)

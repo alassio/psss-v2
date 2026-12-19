@@ -42,7 +42,7 @@ export interface FigureTypeEntry {
   /** One line, shown beside the dropdown so the choice explains itself (`36.11`). */
   readonly description: string;
   /** Which `generators` block holds this type's parameters (`36.2`). */
-  readonly configKey: 'waves' | 'attractor' | 'lsystem' | 'limitset' | 'flame' | 'fourd' | 'fieldLines';
+  readonly configKey: 'waves' | 'attractor' | 'lsystem' | 'limitset' | 'flame' | 'fourd' | 'fieldLines' | 'chords';
   /** Offered in the picker? ⚠️ `'attractor'` is reserved and NOT selectable — see below. */
   readonly selectable: boolean;
   readonly motion: FigureMotion;
@@ -117,6 +117,17 @@ export const FIGURE_TYPES: readonly FigureTypeEntry[] = [
     description: 'The field lines of a few magnetic poles, electric charges, a corona of small poles or a formula field — '
       + 'invisible forces drawn as the figure, moving as their sources move.',
     configKey: 'fieldLines',
+    selectable: true,
+    motion: 'intrinsic',
+    closed: false,
+  },
+  // Phase 60 (`60.A`) — string art: the index runs chord by chord over MANY open chords, so `closed` is false.
+  {
+    key: 'chords',
+    label: 'String art',
+    description: 'A times table of straight chords on a circle, an ellipse, a polygon, a rose or a sphere — '
+      + 'their envelopes are the cardioid, the nephroid and the lacework; the multiplier glides or tours.',
+    configKey: 'chords',
     selectable: true,
     motion: 'intrinsic',
     closed: false,

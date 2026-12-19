@@ -46,6 +46,9 @@ export const PERF_RUN_PRESETS: readonly string[] = [
   // and the field-line figure (RK4 traces).
   'Dual Spiral Wind Long Exposure', 'Flame Coral Morph Long Exposure', 'Hopf Torus Flow Waves', 'Penta Spirals Crowding',
   'Rose Mandala', 'Rose Cymatics', 'Dual Spiral Wind Paper & Ink', 'Field Lines Vortex Pair',
+  // Phase 60 — the new figure families, one demo per feature (60.D22): string art (the chords' k glide)
+  // and the double slit. Appended at the END: earlier logs stay comparable.
+  'Heart to Lace', 'Double Slit',
 ];
 const SWITCH_WINDOW_MS = 3000;
 const SETTLE_MS = 10_000;

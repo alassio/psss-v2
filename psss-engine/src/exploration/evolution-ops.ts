@@ -110,6 +110,9 @@ export function crossoverPresets(
     // Phase 58 — and the field-line figure block.
     if (src.generators.fieldLines !== undefined) result.generators.fieldLines = deepCopy(src.generators.fieldLines);
     else delete result.generators.fieldLines;
+    // Phase 60 — and the string-art figure block.
+    if (src.generators.chords !== undefined) result.generators.chords = deepCopy(src.generators.chords);
+    else delete result.generators.chords;
   }
 
   const maxWaves = Math.max(a.generators.waves.length, b.generators.waves.length);

@@ -557,7 +557,7 @@ const INVENTED = {
     + '`Invert Gate` — under the force section and never names the feature itself. `CLAUDE.md`\'s subsystem '
     + 'table calls it the force gate; a chip needs the noun the four controls share',
   Populations: 'the group heading (22.D13); the Lab has no section by this name',
-  'Motion & Fields': 'a group heading spanning six subsystems that ship as separate sections',
+  'Motion & Fields': 'a group heading spanning seven subsystems that ship as separate sections',
   'Particles & Trails': 'a group heading', 'Colour & Grade': 'a group heading',
   Surfaces: 'a group heading', Figure: 'a group heading',
   'Chain of 2+': 'a structural property of the chain, not a control',
@@ -670,7 +670,25 @@ const CEILING_EXCEPTIONS = {
     + 'is a real activation scalar, resolved from two sources, and every other TransMap facet sits under 11%',
 };
 const ceilingGate = (c) => BOOLEAN_KEYS.filter((k) => (c.get(k) ?? 0) / N > CEILING && !(k in CEILING_EXCEPTIONS));
-const floorGate = (c) => BOOLEAN_KEYS.filter((k) => (c.get(k) ?? 0) === 0);
+/**
+ * ⚠️ **A boolean facet may be empty only as a COMMISSION — a gap the phase is already committed to closing,
+ * naming its own step** (coveragecheck's owner decision, 2026-09-18: rather than run `verify` red for the
+ * length of a phase, or leave the floor unasserted). A commissioned facet that starts matching presets
+ * FAILS — the receipt is the deletion of the row. Adding an entry is a decision, not a maintenance step.
+ */
+const FLOOR_COMMISSIONS = {
+  // ⚠️ **The Phase 60 commissions WERE DISCHARGED BY THE 60.E DEMOS ON 2026-12-18, AS DESIGNED.**
+  // `60.A` figure:chords and `60.C` figure:orbits: the String-art and orbits demos author the chips, which
+  // made the rows STALE — a FAILURE in this section — so the rows were deleted in the 60.E edit (the receipt).
+  // The `60.B` pair (figure:vortex + motion:vortexStir) went with the FEATURE — owner 2026-12-18 removed the
+  // vortex ink figure and the vortex stir field; the `60.C` orbits figure went with its own on 2026-12-19. The
+  // mechanism stays for future phases: a commission that cannot go stale is a TODO the checker can never collect.
+};
+const floorGate = (c) => BOOLEAN_KEYS.filter((k) => (c.get(k) ?? 0) === 0 && !(k in FLOOR_COMMISSIONS));
+const staleFloor = (c) => Object.keys(FLOOR_COMMISSIONS).filter((k) => (c.get(k) ?? 0) > 0);
+const malformedFloor = Object.entries(FLOOR_COMMISSIONS)
+  .filter(([k, v]) => !BOOLEAN_KEYS.includes(k) || !v.step || !v.reason || v.reason.trim().length < 20)
+  .map(([k]) => k);
 
 const PARTITIONS = ['material', 'mode', 'ribbon', 'trailDecay', 'liveWaves', 'flat3d', 'winding', 'aspect',
   'palette', 'mapping', 'filmLook'];
@@ -701,11 +719,25 @@ chk(`no boolean facet exceeds ${Math.round(CEILING * 100)}% of the library, bar 
   ceilingGate(counts).length === 0,
   `over the ceiling: ${JSON.stringify(ceilingGate(counts).map((k) => `${FACET_LABELS[k]} ${cnt(k)}/${N}`))}. `
   + '⚠️ This is what a presence test looks like. Read it as a claim about the PREDICATE first');
-chk('every boolean facet matches at least one preset',
+chk('every boolean facet matches at least one preset, bar the FLOOR_COMMISSIONS',
   floorGate(counts).length === 0,
   `empty: ${JSON.stringify(floorGate(counts).map((k) => FACET_LABELS[k]))}. ⚠️ Either the field path is wrong `
-  + '(the plural `crystals` class) or no preset uses the feature — the second needs a declared reason, and the '
-  + 'first is the defect this clause exists for');
+  + '(the plural `crystals` class) or no preset uses the feature — the second is a COMMISSION in '
+  + '`FLOOR_COMMISSIONS` (step + reason; the row is deleted when a carrier lands), and the first is the defect '
+  + 'this clause exists for');
+chk('no FLOOR_COMMISSION is stale — a commissioned facet that now matches presets must have its row deleted (the receipt)',
+  staleFloor(counts).length === 0, `stale: ${JSON.stringify(staleFloor(counts))}`);
+chk('every FLOOR_COMMISSION names a boolean facet, a step, and a reason of at least 20 characters',
+  malformedFloor.length === 0, `malformed: ${JSON.stringify(malformedFloor)}`);
+// ⚠️ Calibrated (rules §2): a commission over a facet that IS covered is stale; a malformed entry is caught.
+seed('...calibrated: a FLOOR_COMMISSION over a covered facet is stale',
+  Object.keys({ ...FLOOR_COMMISSIONS, 'tm:enabled': { step: '99.9', reason: 'a commission that cannot go stale is a TODO the checker can never collect' } })
+    .filter((k) => (counts.get(k) ?? 0) > 0).length,
+  'tm:enabled matches presets, so the fixture entry must be reported stale');
+seed('...calibrated: a malformed FLOOR_COMMISSION (unknown key, no step, short reason) is caught',
+  Object.entries({ ...FLOOR_COMMISSIONS, 'figure:nope': { step: '', reason: 'short' } })
+    .filter(([k, v]) => !BOOLEAN_KEYS.includes(k) || !v.step || !v.reason || v.reason.trim().length < 20).length,
+  'the fixture entry must be reported malformed');
 chk(`all ${PARTITIONS.length} partitioning enumerations sum to exactly ${N}`,
   partitionGate(counts).length === 0,
   `not a partition: ${JSON.stringify(partitionGate(counts).map((id) => `${id}=${sumOf(counts, id)}`))}. ⚠️ A `

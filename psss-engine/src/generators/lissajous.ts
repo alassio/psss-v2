@@ -1,6 +1,8 @@
 import { VIEW_REF } from '../core/view-ref.ts';   // 2D Image Rotation: the view, not the canvas
 import { FieldLinesFigure } from './fieldlines/figure.ts';
 import type { FieldLinesConfig } from './fieldlines/config.ts';
+import { ChordsFigure } from './chords/figure.ts';
+import type { ChordsConfig } from './chords/config.ts';
 import type { Generator, GeneratorState, GeneratorConfig, CanvasSize,  AttractorParams, WaveConfig,
   ChannelDriver, FigureType, LSystemConfig, LimitSetConfig, FlameConfig, FourDConfig } from '../core/interfaces.ts';
 import {
@@ -284,7 +286,7 @@ export function juliaSettingsExport(s: JuliaFrameSettings): Partial<OverlayState
 }
 
 /** Phase 47 (`47.6`) — the palette mappings that sample `GeneratorState.fields`, and which channel each reads. */
-export const FIELD_MAPPING_CHANNEL: Partial<Record<PaletteMapping, 'escape' | 'trap' | 'basin' | 'branch' | 'angle' | 'word' | 'scale' | 'flameColour' | 'fibre' | 'wCoord' | 'crowding' | 'angular' | 'fieldLine' | 'fieldSource' | 'fieldStrength'>> = {
+export const FIELD_MAPPING_CHANNEL: Partial<Record<PaletteMapping, 'escape' | 'trap' | 'basin' | 'branch' | 'angle' | 'word' | 'scale' | 'flameColour' | 'fibre' | 'wCoord' | 'crowding' | 'angular' | 'fieldLine' | 'fieldSource' | 'fieldStrength' | 'chordStart' | 'chordLength'>> = {
   escape: 'escape', trapPoint: 'trap', trapAxis: 'trap', basin: 'basin', branch: 'branch', escapeAngle: 'angle',
   // Phase 48 — the iterated-map figures' own channels (`48.5`).
   word: 'word', scale: 'scale', flameColour: 'flameColour',
@@ -294,6 +296,8 @@ export const FIELD_MAPPING_CHANNEL: Partial<Record<PaletteMapping, 'escape' | 't
   crowding: 'crowding', angular: 'angular',
   // Phase 58 (`58.D23`) — the field-line figure's own channels.
   fieldLine: 'fieldLine', fieldSource: 'fieldSource', fieldStrength: 'fieldStrength',
+  // Phase 60 (`60.D8`) — the string-art figure's own channels: where a chord starts, and how long it is.
+  chordStart: 'chordStart', chordLength: 'chordLength',
 };
 
 /** v8 Phase 37 — the strand settings `setAttractorStrand` takes and `getAttractorStrand` reads back. */
@@ -1183,7 +1187,9 @@ export class LissajousGenerator implements Generator {
     this.flame = config.flame ?? null;
     this.fourd = config.fourd ?? null;
     this.fieldLinesCfg = config.fieldLines ?? null;   // Phase 58
+    this.chordsCfg = config.chords ?? null;   // Phase 60 (`60.A`) — the dormant block is adopted too
     this.fieldLinesRt.reset();
+    this.chordsRt.reset();
     this.limitSetRt = createLimitSetRuntime();
     this.flameRt = createFlameRuntime();
     this.figClock = 0;
@@ -2037,9 +2043,25 @@ export class LissajousGenerator implements Generator {
   private fieldLinesCfg: FieldLinesConfig | null = null;
   private readonly fieldLinesRt = new FieldLinesFigure();
   private figFieldLinesLive = false;
+  /** Phase 60 (`60.D21`) — the double slit's growing front is running: `figLight` carries the sweep, published as
+   * `GeneratorState.figureLight` (60.D5). */
+  private figSlitFrontLive = false;
   private figLine: Float32Array = new Float32Array(0);
   private figSource: Float32Array = new Float32Array(0);
   private figStrength: Float32Array = new Float32Array(0);
+
+  /** Phase 60 (`60.A`) — the string-art figure block (`null`: none); a no-op while another type is live. */
+  setChords(config: ChordsConfig | null): void {
+    this.chordsCfg = config;
+  }
+  private chordsCfg: ChordsConfig | null = null;
+  private readonly chordsRt = new ChordsFigure();
+  private figChordsLive = false;
+  private figChordStart: Float32Array = new Float32Array(0);
+  private figChordLength: Float32Array = new Float32Array(0);
+
+  /** Phase 60 (`60.D5`) — the figure's own lightness multiplier (the slit front); published as `GeneratorState.figureLight`. */
+  private figLight: Float32Array = new Float32Array(0);
 
   /** Phase 48 — the live limit set's word count at its current depth (the readout), or 0. */
   getLimitSetWordCount(): number {
@@ -2059,9 +2081,11 @@ export class LissajousGenerator implements Generator {
   }
 
   /** Phase 48 — does the live figure have this channel? The Lab's option filters read this (one predicate). */
-  figureFieldAvailable(ch: 'word' | 'scale' | 'flameColour' | 'fibre' | 'wCoord' | 'fieldLine' | 'fieldSource' | 'fieldStrength' | 'curvature'): boolean {
+  figureFieldAvailable(ch: 'word' | 'scale' | 'flameColour' | 'fibre' | 'wCoord' | 'fieldLine' | 'fieldSource' | 'fieldStrength' | 'chordStart' | 'chordLength' | 'curvature'): boolean {
     // Phase 59 — the curvature driver's availability (59.D6); the predicate below owns the rule.
     if (ch === 'curvature') return this.curvatureAvailable();
+    // Phase 60 — the string-art figure's channels.
+    if (ch === 'chordStart' || ch === 'chordLength') return this.figureType === 'chords' && this.chordsCfg !== null;
     // Phase 58 — the field-line figure's channels.
     if (ch === 'fieldLine' || ch === 'fieldSource' || ch === 'fieldStrength') return this.figureType === 'fieldlines' && this.fieldLinesCfg !== null;
     // Phase 49 — the 4-D figure's channels.
@@ -2095,6 +2119,7 @@ export class LissajousGenerator implements Generator {
       case 'limitset': return this.limitset !== null; // one continuous stroke through the set.
       case 'fourd': return this.fourd !== null;       // the fibres.
       case 'fieldlines': return this.fieldLinesCfg !== null;   // many open strands.
+      case 'chords': return this.chordsCfg !== null;           // the index runs chord by chord — an ordered strand (60.D9).
       default: return true;                           // 'lissajous' waves (and the reserved 'attractor' at blend 0).
     }
   }
@@ -3213,6 +3238,8 @@ export class LissajousGenerator implements Generator {
     this.figFlameLive = false;
     this.figFourDLive = false;
     this.figFieldLinesLive = false;
+    this.figSlitFrontLive = false;
+    this.figChordsLive = false;
     if (lsysPts === null && this.figureType === 'limitset' && this.limitset !== null) {
       const res = stepLimitSet(this.limitSetRt, resolveLimitSet(this.limitset).cfg, this.figClock, Math.max(0, dt) / 1000, this.particleCount);
       lsysPts = res.pos; lsysFit = LSYSTEM_DESIGN_FRACTION * Math.min(this.designW, this.designH);
@@ -3247,9 +3274,25 @@ export class LissajousGenerator implements Generator {
       lsysPts = o.pos; lsysFit = LSYSTEM_DESIGN_FRACTION * Math.min(this.designW, this.designH);
       this.figLine = o.line; this.figSource = o.source; this.figStrength = o.strength;
       this.figFieldLinesLive = true;
+      if (this.fieldLinesCfg.kind === 'slits' && this.fieldLinesCfg.front > 0) {
+        this.figLight = o.light;   // the growing front's sweep — published as `GeneratorState.figureLight` (60.D5; shared)
+        this.figSlitFrontLive = true;
+      }
+      this.figClock += Math.min(Math.max(dt, 0), 100) / 1000;
+    } else if (lsysPts === null && this.figureType === 'chords' && this.chordsCfg !== null) {
+      /*
+       * Phase 60 (`60.A`) — the string art: the times table's chords into the curve's slot like the iterated-map
+       * figures (`chords/figure.ts`), the particle index running chord by chord (60.D9). On `dt`, i.e. on Speed.
+       */
+      this.chordsRt.configure(this.chordsCfg, this.particleCount);
+      this.chordsRt.frame(Math.min(Math.max(dt, 0), 100) / 1000);
+      const oc = this.chordsRt.out;
+      lsysPts = oc.pos; lsysFit = LSYSTEM_DESIGN_FRACTION * Math.min(this.designW, this.designH);
+      this.figChordStart = oc.start; this.figChordLength = oc.length;
+      this.figChordsLive = true;
       this.figClock += Math.min(Math.max(dt, 0), 100) / 1000;
     }
-    if (this.figLimitSetLive || this.figFlameLive || this.figFourDLive || this.figFieldLinesLive) this.taperLive = false;
+    if (this.figLimitSetLive || this.figFlameLive || this.figFourDLive || this.figFieldLinesLive || this.figChordsLive) this.taperLive = false;
 
     // v8 CPU pass (C) — the wave sum for the WHOLE figure at once (`sumWaveAxesBulk`: a rotation recurrence instead of
     // nine `Math.sin` per particle, re-anchored every 32). The Score keeps the exact per-particle `sumWaveAxes`.
@@ -3573,6 +3616,7 @@ export class LissajousGenerator implements Generator {
         this.positions[i * 3 + 1]! += this.physarumOffsetY[i]!;
       }
     }
+
 
     // v8 Phase 8b.2 — cluster force field: live particles react to the frozen structure.
     //
@@ -4073,8 +4117,8 @@ export class LissajousGenerator implements Generator {
     // a property of the FIGURE: the symmetry axis tumbles with `angle`/`rotationSpeed`, so the result
     // reads as a 3D symmetric solid seen from a moving viewpoint rather than as a post-effect. It also
     // means it composes with everything upstream for free — the five positional-nudge field systems
-    // (physarum, buoyancy, cluster force, TransMap force, curl noise) and the attractor blend all get
-    // symmetrised, and the crystal pool nucleates on the folded figure because `modelPos` is snapshotted
+    // (physarum, buoyancy, cluster force, TransMap force, curl noise) and the attractor blend all
+    // get symmetrised, and the crystal pool nucleates on the folded figure because `modelPos` is snapshotted
     // a few lines below this.
     //
     // `z` is deliberately UNTOUCHED. The operator is a plane point group; folding z as well would
@@ -4403,8 +4447,8 @@ export class LissajousGenerator implements Generator {
     // published as screen coordinates, so it can only run downstream of the perspective projection.
     //
     // ⚠️ **This is the ONE stage in `update()` that does not touch `this.positions` at all.** Cohesion,
-    // buoyancy, physarum, curl noise and the force field are five displacements of the WAVE figure; this adds
-    // a SECOND POPULATION beside it. That is the whole point of relationship (B) — the curve stays a pure
+    // buoyancy, physarum, curl noise and the force field are five displacements of the WAVE figure;
+    // this adds a SECOND POPULATION beside it. That is the whole point of relationship (B) — the curve stays a pure
     // Lissajous figure and the liquid is what responds to it — and it is why the block is a plain `update()`
     // with no offset loop underneath.
     //
@@ -4762,6 +4806,13 @@ export class LissajousGenerator implements Generator {
     // Phase 47 — the field channel, only while the mapping asks for it and the figure has it (`GeneratorState.fields`).
     const fields = this.publishedField();
     if (fields) state.fields = fields;
+    /*
+     * Phase 60 (`60.D5`) — the figure BRIGHTNESS output, published only while the double-slit figure is
+     * live: absent means the pre-60 path verbatim (the same gate contract `channels` and `fields` carry). Only
+     * the WAVE population carries it — the figure owns the wave particles — and `main.ts` multiplies it into the
+     * packed lightness channel where Particle Light's multiplier is, reading the neutral 1 past its length.
+     */
+    if (this.figSlitFrontLive && this.figLight.length > 0) state.figureLight = this.figLight;
     if (temps) state.temperatures = temps;
     // v8 15.5. Published only when the pool holds something, so with the feature off the field is absent and
     // every consumer takes its pre-15.5 path — the same contract `crystalCount` has.
@@ -5296,6 +5347,9 @@ export class LissajousGenerator implements Generator {
     if (fch === 'fieldLine') return this.figFieldLinesLive ? this.figLine : null;
     if (fch === 'fieldSource') return this.figFieldLinesLive ? this.figSource : null;
     if (fch === 'fieldStrength') return this.figFieldLinesLive ? this.figStrength : null;
+    // Phase 60 — the string-art figure's channels.
+    if (fch === 'chordStart') return this.figChordsLive ? this.figChordStart : null;
+    if (fch === 'chordLength') return this.figChordsLive ? this.figChordLength : null;
     if (fch === 'word') return this.figLimitSetLive ? this.figWord : null;
     if (fch === 'scale') return this.figLimitSetLive ? this.figScale : null;
     if (fch === 'flameColour') return this.figFlameLive ? this.figColour : null;

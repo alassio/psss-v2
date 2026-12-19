@@ -919,10 +919,10 @@ export const HEADER_TIPS: Record<string, string> = {
     + 'everything above and read the frame as an image, which is why a kaleidoscope here gives flat '
     + 'ghosts pinned to the viewport while Deformation gives a solid that tumbles.',
   'Fields': 'Simulations that run over time and act on the particles — cohesion, a liquid pool, the '
-    + 'dye field, fluid advection, curl noise and a Physarum network. Five of the six end in the same '
-    + 'place, a smooth nudge to each particle position, so they layer rather than conflict; the dye is '
-    + 'the exception and colours instead of pushing. Last and collapsed because these are the least '
-    + 'used controls in the engine — most presets leave every one of them off.',
+    + 'dye field, fluid advection, curl noise and a Physarum network. Five of the six '
+    + 'end in the same place, a smooth nudge to each particle position, so they layer rather than '
+    + 'conflict; the dye is the exception and colours instead of pushing. Last and collapsed because '
+    + 'these are the least used controls in the engine — most presets leave every one of them off.',
   'Framing & Timing': 'How big and how fast: the size of the figure in the frame, the speed of everything '
     + 'that moves, how many particles draw it, and its rotational symmetry. Reach for these before styling.',
   /*
@@ -2220,8 +2220,9 @@ export const TAB_TIPS: Record<string, string> = {
   // Phase 58 (`58.I`) — the field-line figure.
   'composer.fieldLines': 'The field lines of a few sources drawn as the figure: magnetic poles (loops from pole to pole), '
     + 'electric charges (fans from the positive to the negative ones), a corona of small poles on a sphere (arching '
-    + 'loops), or a formula field. As the sources move, every line moves with them.',
-  'composer.flnKind': 'Which field: magnetic poles, electric charges, a corona of small poles on a sphere, or a named formula.',
+    + 'loops), a formula field, or the Double slit kind’s quantum paths. As the sources move, every line moves with them.',
+  'composer.flnKind': 'Which field: magnetic poles, electric charges, a corona of small poles on a sphere, a named formula, '
+    + 'or a double slit / grating (the quantum paths behind the slits).',
   'composer.flnFormula': 'The formula field: a saddle (lines stretched one way, squeezed the other), a vortex pair (two '
     + 'whirls turning opposite ways), or a limit cycle (lines spiralling onto a ring).',
   'composer.flnCount': 'How many sources: poles, charges (they alternate positive and negative), or the small poles of the corona.',
@@ -2231,6 +2232,39 @@ export const TAB_TIPS: Record<string, string> = {
   'composer.flnMotion': 'How the sources move: Precess turns each pole’s axis, Orbit moves the sources round each other, '
     + 'Breathe changes their spacing and strength. It follows Speed.',
   'composer.flnMotionRate': 'Cycles per second of the motion.',
+  // Phase 60 (`60.D21`) — the double slit kind.
+  'composer.flnSlits': 'How many slits the wave leaves through: 2 (a double slit) to 6 (a grating).',
+  'composer.flnGap': 'The spacing of the adjacent slits — they sit symmetrically about the centre.',
+  'composer.flnWidth': 'The width of the wave packet leaving each slit — narrower packets spread faster and show more fringes.',
+  'composer.flnGapBreathDepth': 'How far the gap swings from its value, in spacing units (0 = off — the value stays exact).',
+  'composer.flnGapBreathSeconds': 'One full gap-breathing cycle, in seconds.',
+  'composer.flnWidthBreathDepth': 'How far the packet width swings from its value (0 = off — the value stays exact).',
+  'composer.flnWidthBreathSeconds': 'One full width-breathing cycle, in seconds.',
+  'composer.flnFront': 'A growing front: the paths light up outward from the slits over this many seconds, then restart '
+    + '(0 = off). The front is light only — it never moves the particles.',
+  // Phase 60 (`60.A`) — the string-art figure.
+  'composer.chords': 'A times table of straight chords on a base curve: the dot at position i is joined to the point '
+    + 'k·i along the base, so one number — the multiplier k — draws the whole figure. On a circle k = 2 traces the '
+    + 'cardioid’s envelope, k = 3 the nephroid’s, and between them the lacework. It follows Speed.',
+  'composer.chordsBase': 'The curve the dots sit on: a circle, an ellipse, a polygon, a rose, or one of the two sphere '
+    + 'figures — the seam (a tennis-ball curve) and the lantern (latitude rings). The base’s own row appears below it.',
+  'composer.chordsDots': 'How many dots the chords join, from 50 to 1000. More dots draw finer lacework from the '
+    + 'same multiplier.',
+  'composer.chordsAspect': 'How squashed the ellipse is: 1 is a circle, lower is flatter.',
+  'composer.chordsSides': 'How many sides the polygon has — its dots are spaced evenly along the perimeter.',
+  'composer.chordsPetals': 'How many petals the rose curve has.',
+  'composer.chordsLobes': 'How many latitude lobes the seam curve has — its dots still sit on the sphere.',
+  'composer.chordsSeamAmp': 'How deep the seam’s lobes dip toward the pole.',
+  'composer.chordsRings': 'How many latitude rings the lantern has — the dots are shared between the rings in '
+    + 'proportion to their circumference.',
+  'composer.chordsMotion': 'How the multiplier k moves: Glide sweeps it between k min and k max and back; Tour stops '
+    + 'on the integers of the tour list and lingers on each. It follows Speed.',
+  'composer.chordsKMin': 'The lowest multiplier the Glide sweep reaches.',
+  'composer.chordsKMax': 'The highest multiplier the Glide sweep reaches (never below k min).',
+  'composer.chordsPeriod': 'Seconds the Glide sweep takes for one there-and-back.',
+  'composer.chordsTour': 'The integer multipliers the Tour stops on, comma-separated, in order. Anything unparseable '
+    + 'is dropped; an empty list falls back to 2, 3, 4, 5, 7, 9.',
+  'composer.chordsDwell': 'Seconds the Tour lingers on each multiplier before easing to the next.',
   'composer.fourd': 'A figure in four dimensions, turned in 4-D and projected into the view: a Hopf fibration — circles filling the sphere of four dimensions, every two of them linked once. 4D Spin in Visual FX sets its orientation.',
   'composer.fdProjection': 'How the fourth dimension is brought into the view. Stereographic keeps circles circles; Perspective shrinks what is far along the fourth direction.',
   'composer.fdPattern': 'Which circles are drawn: one torus of circles, several nested tori, a spiral of circles, or a few single rings.',

@@ -105,7 +105,9 @@ export class TrajectoryPalette {
       || this.mapping === 'word' || this.mapping === 'scale' || this.mapping === 'flameColour'
       // Phase 58 — Crowding and Angle reach the point pass only too (rules §8 *Render modes*).
       || this.mapping === 'crowding' || this.mapping === 'angular'
-      || this.mapping === 'fieldLine' || this.mapping === 'fieldSource' || this.mapping === 'fieldStrength') coord = depth;
+      || this.mapping === 'fieldLine' || this.mapping === 'fieldSource' || this.mapping === 'fieldStrength'
+      // Phase 60 — the string-art figure's own channels reach the point pass only too.
+      || this.mapping === 'chordStart' || this.mapping === 'chordLength') coord = depth;
     else coord = velocity;
 
     // The GL texture is CLAMP_TO_EDGE, so clamping the coord reproduces its edge behaviour. Written as

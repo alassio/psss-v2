@@ -112,7 +112,7 @@ import { sliderMul } from '../../../exploration/slider-mappings.ts';
 import { ROT_STEP, rotationToPos, posToRotation, fmtRotationRpm } from '../../../core/rotation-track.ts';
 import { TAB_TIPS, PRODUCTION_SYMBOL_TIPS } from '../tooltips.ts';
 import { makeCollapsible } from '../collapsible.ts';
-import { computeCurveScore, computeLimitSetScore, computeFlameScore, computeFourDScore, computeFieldLinesScore } from '../score-canvas.ts';
+import { computeCurveScore, computeLimitSetScore, computeFlameScore, computeFourDScore, computeFieldLinesScore, computeChordsScore } from '../score-canvas.ts';
 // Phase 48 (`48.6`) — the iterated-map bodies.
 import { MuMap } from '../mu-map.ts';
 import { LIMIT_SET_DEFAULTS, resolveLimitSet, depthRange } from '../../../generators/limitset/config.ts';
@@ -124,6 +124,7 @@ import { FOURD_DEFAULTS, FOURD_RANGES, resolveFourD } from '../../../generators/
 import { fibreTotal } from '../../../generators/fourd/hopf.ts';
 import { FOURD_ROUTES } from '../../../generators/fourd/routes.ts';
 import { FIELD_LINES_DEFAULTS, COUNT_RANGE, normaliseFieldLines, type FieldLinesConfig } from '../../../generators/fieldlines/config.ts';
+import { CHORDS_DEFAULTS, normaliseChords, type ChordsConfig } from '../../../generators/chords/config.ts';
 import { defaultFlame, resolveFlame, FLAME_MAX_TRANSFORMS, FLAME_MIN_TRANSFORMS, FLAME_MAX_REFILL } from '../../../generators/flame/config.ts';
 import { PREPARED_GENOMES, DESIGNED_GENOMES, ARTIST_PREPARED, GENOME_BY_KEY, GENOME_ROUTES, type PreparedGenome } from '../../../generators/flame/prepared.ts';
 import { gradientPalette } from '../../../presets/palettes.ts';
@@ -553,6 +554,9 @@ export class ComposerTab implements TabModule {
   /** v8 `45.B2` — the exact Particle Number field on the Framing row (rebuilt with it, cleared with it). */
   private countField: HTMLInputElement | null = null;
 
+  /** Phase 60 — the exact Dots field on the String art row; the count field's shape (rebuilt with it, cleared with it). */
+  private dotsField: HTMLInputElement | null = null;
+
   /**
    * v8 Phase 45 — **Arrange copies.** ⚠️⚠️ **THE PANEL STORES NOTHING IN THE PRESET**: an arrangement is ordinary
    * Detail values plus a particle count, RECOGNISED by `detectCopies` on every `sync()`. `copiesSettings` is only
@@ -805,8 +809,9 @@ export class ComposerTab implements TabModule {
     this.framingSliders = [];
     this.framingChecks = [];
     this.symmetryMirrorRow = null;
-    // v8 Phase 45 — the count field and the copies panel live in sections `render()` rebuilds.
+    // v8 Phase 45 — the count field, the copies panel and (Phase 60) the Dots field live in sections `render()` rebuilds.
     this.countField = null;
+    this.dotsField = null;
     this.copiesUi = null;
     /*
      * ⚠️ **v8 16.18: BOTH FLAGS ARE SWITCHED OFF, WHICH IS THE OPPOSITE DECISION FROM THE FRAMING CONTROLS ABOVE
@@ -1062,7 +1067,7 @@ export class ComposerTab implements TabModule {
   private bodyStale(): boolean {
     if (this.liveFigureType() !== this.builtType) return true;
     // Phase 48 — an iterated figure's rows depend on its kind / motion / transform count.
-    if (this.builtType === 'limitset' || this.builtType === 'flame' || this.builtType === 'fourd' || this.builtType === 'fieldlines') return this.iteratedBodyKey() !== this.builtRule;
+    if (this.builtType === 'limitset' || this.builtType === 'flame' || this.builtType === 'fourd' || this.builtType === 'fieldlines' || this.builtType === 'chords') return this.iteratedBodyKey() !== this.builtRule;
     return this.builtType === 'lsystem' && curveBodyKey(this.liveLSystem()) !== this.builtRule;
   }
   /** v8 `39.C3` — whether the generator editor shows its Lift column (a view choice, never stored). */
@@ -1095,8 +1100,9 @@ export class ComposerTab implements TabModule {
     this.framingSliders = [];
     this.framingChecks = [];
     this.symmetryMirrorRow = null;
-    // v8 Phase 45 — the count field and the copies panel live in sections `render()` rebuilds.
+    // v8 Phase 45 — the count field, the copies panel and (Phase 60) the Dots field live in sections `render()` rebuilds.
     this.countField = null;
+    this.dotsField = null;
     this.copiesUi = null;
     // ⚠️ **v8 16.18: cleared here for the same reason, and the ENGINE FLAGS ARE NOT TOUCHED** — a rebuild of the
     // DOM is not a statement about the bypass, and clearing the flags here would have a preset change silently
@@ -1143,6 +1149,9 @@ export class ComposerTab implements TabModule {
         + 'else in the Lab decorates. Hover any header or control for what it does.';
     } else if (this.liveFigureType() === 'fieldlines') {
       desc.textContent = 'The figure itself — the field lines of a few magnetic poles, electric charges or a formula field, '
+        + 'which everything else in the Lab decorates. Hover any header or control for what it does.';
+    } else if (this.liveFigureType() === 'chords') {
+      desc.textContent = 'The figure itself — a times table of straight chords on a base curve, '
         + 'which everything else in the Lab decorates. Hover any header or control for what it does.';
     } else if (this.liveFigureType() === 'fourd') {
       desc.textContent = 'The figure itself — a figure in four dimensions, turned in 4-D and projected into the view, '
@@ -1286,6 +1295,7 @@ export class ComposerTab implements TabModule {
     else if (this.builtType === 'flame') el.appendChild(this.buildFlameSection());
     else if (this.builtType === 'fourd') el.appendChild(this.buildFourDSection());
     else if (this.builtType === 'fieldlines') el.appendChild(this.buildFieldLinesSection());
+    else if (this.builtType === 'chords') el.appendChild(this.buildChordsSection());
     else for (let w = 0; w < MAX_WAVES; w++) el.appendChild(this.buildSlotSection(w));
 
     // ⚠️ **NO FOOTER: THE `Figure-wide` SECTION WAS DELETED WITH ITS ONE ROW (owner, 2026-09-10).** The slot
@@ -1812,6 +1822,7 @@ export class ComposerTab implements TabModule {
       : this.liveFigureType() === 'flame' ? [['now', 'the flame']]
       : this.liveFigureType() === 'fourd' ? [['now', 'the 4-D figure, projected']]
       : this.liveFigureType() === 'fieldlines' ? [['now', 'the field lines']]
+      : this.liveFigureType() === 'chords' ? [['now', 'the base and a few chords']]
       : [['now', 'now'], ['size', 'size extreme (Pulse)'], ['winding', 'winding extreme (Wobble)']];
     for (const [cls, text] of keys) {
       const key = document.createElement('span');
@@ -3723,6 +3734,11 @@ export class ComposerTab implements TabModule {
       if (c.input.checked !== next) c.input.checked = next;
     }
     if (this.countField) syncParticleCountField(this.countField, () => this.controls.getParticleCount());
+    // Phase 60 — the exact Dots field follows the engine (a slider drag, a preset), never while it has focus.
+    if (this.dotsField && document.activeElement !== this.dotsField) {
+      const dots = String(normaliseChords(this.liveChords()).dots);
+      if (this.dotsField.value !== dots) this.dotsField.value = dots;
+    }
     this.syncFramingVisibility();
     this.syncCopiesPanel();
 
@@ -3945,6 +3961,15 @@ export class ComposerTab implements TabModule {
       for (const pane of this.panes) {
         if (pane.slot !== null) continue;
         drawScore(pane.canvas, computeFieldLinesScore(fl, pane.plane));
+      }
+      return;
+    }
+    // Phase 60 — and the string-art figure, the same way.
+    if (this.liveFigureType() === 'chords') {
+      const ch = this.liveChords();
+      for (const pane of this.panes) {
+        if (pane.slot !== null) continue;
+        drawScore(pane.canvas, computeChordsScore(ch, pane.plane));
       }
       return;
     }
@@ -4221,6 +4246,7 @@ export class ComposerTab implements TabModule {
         || (live !== 'flame' && p.generators.flame !== undefined)
         || (live !== 'fourd' && p.generators.fourd !== undefined)
         || (live !== 'fieldlines' && p.generators.fieldLines !== undefined)
+        || (live !== 'chords' && p.generators.chords !== undefined)
         || (!waveLive && p.generators.waves.some((w) => w.axes.some(
           (a) => a.am.base !== 0 || a.fm.base !== 0))));
       this.dormantNoticeEl.style.display = hasDormant ? '' : 'none';
@@ -4260,6 +4286,11 @@ export class ComposerTab implements TabModule {
     if (next === 'fieldlines' && p.generators.fieldLines === undefined) {
       p.generators.fieldLines = structuredClone(FIELD_LINES_DEFAULTS);
       this.controls.setFieldLines(p.generators.fieldLines);
+    }
+    // Phase 60 — and for the string-art figure.
+    if (next === 'chords' && p.generators.chords === undefined) {
+      p.generators.chords = structuredClone(CHORDS_DEFAULTS);
+      this.controls.setChords(p.generators.chords);
     }
     // Phase 49 — and for the 4-D figure.
     if (next === 'fourd' && p.generators.fourd === undefined) {
@@ -4339,6 +4370,11 @@ export class ComposerTab implements TabModule {
     if (t === 'fieldlines') {
       const c = normaliseFieldLines(this.liveFieldLines());
       return `${c.kind}|${c.motion}`;
+    }
+    if (t === 'chords') {
+      // The rows that exist depend on the base (its own row) and on the motion (glide's k rows vs the tour's list).
+      const c = normaliseChords(this.liveChords());
+      return `${c.base}|${c.motion}`;
     }
     if (t === 'fourd') {
       const c = resolveFourD(this.liveFourD());
@@ -4465,12 +4501,29 @@ export class ComposerTab implements TabModule {
     const cfg = normaliseFieldLines(this.liveFieldLines());
     const L = (): FieldLinesConfig => normaliseFieldLines(this.liveFieldLines());
     sec.appendChild(this.iterSelectRow('Field', TAB_TIPS['composer.flnKind']!,
-      [['dipoles', 'Magnetic poles'], ['charges', 'Electric charges'], ['corona', 'Corona'], ['formula', 'Formula']], cfg.kind,
+      [['dipoles', 'Magnetic poles'], ['charges', 'Electric charges'], ['corona', 'Corona'], ['formula', 'Formula'], ['slits', 'Double slit']], cfg.kind,
       (v) => this.patchFieldLines((x) => { x.kind = v as FieldLinesConfig['kind']; x.count = COUNT_RANGE[x.kind][0] === COUNT_RANGE[x.kind][1] ? 1 : Math.max(COUNT_RANGE[x.kind][0], Math.min(COUNT_RANGE[x.kind][1], x.count)); })).row);
     if (cfg.kind === 'formula') {
       sec.appendChild(this.iterSelectRow('Formula', TAB_TIPS['composer.flnFormula']!,
         [['saddle', 'Saddle'], ['vortexPair', 'Vortex pair'], ['limitCycle', 'Limit cycle']], cfg.formula,
         (v) => this.patchFieldLines((x) => { x.formula = v as FieldLinesConfig['formula']; })).row);
+    } else if (cfg.kind === 'slits') {
+      /*
+       * Phase 60 (`60.D21`) — the double slit's own rows, inside the kind's branch exactly like the Formula row's
+       * rule: a row for a kind that is not live would be invariant 25's inert control. `Slits` 2–6, `Gap`, `Width`.
+       */
+      sec.appendChild(this.framingRow('Slits', TAB_TIPS['composer.flnSlits']!, {
+        min: 2, max: 6, step: 1, get: () => L().slits, set: (v) => this.patchFieldLines((x) => { x.slits = Math.round(v); }),
+        fmt: (v) => String(Math.round(v)),
+      }));
+      sec.appendChild(this.framingRow('Gap', TAB_TIPS['composer.flnGap']!, {
+        min: 0, max: 50, step: 0.25, get: () => L().gap, set: (v) => this.patchFieldLines((x) => { x.gap = v; }),
+        fmt: (v) => v.toFixed(2),
+      }));
+      sec.appendChild(this.framingRow('Width', TAB_TIPS['composer.flnWidth']!, {
+        min: 0.01, max: 10, step: 0.01, get: () => L().width, set: (v) => this.patchFieldLines((x) => { x.width = v; }),
+        fmt: (v) => v.toFixed(2),
+      }));
     } else {
       const [lo, hi] = COUNT_RANGE[cfg.kind];
       sec.appendChild(this.framingRow('Sources', TAB_TIPS['composer.flnCount']!, {
@@ -4490,14 +4543,222 @@ export class ComposerTab implements TabModule {
       min: 0, max: 1, step: 0.0078125, get: () => L().flow, set: (v) => this.patchFieldLines((x) => { x.flow = v; }),
       fmt: (v) => v.toFixed(3),
     }));
+    if (cfg.kind === 'slits') {
+      /*
+       * Phase 60 (`60.D21`) — the kind's remaining rows: the two breathings (one row each, the amount and its
+       * period in seconds — the `34.4` convention, the Pulse/Wobble row's shape) and the growing front. The MOTION
+       * row is NOT here: the slits have no sources for it to move (`sourcesAt`/`fieldAt` never run for the kind —
+       * invariant 25, the Formula row's own rule), the kind's motions being exactly these rows plus Flow above.
+       */
+      sec.appendChild(this.flnBreathRow('Gap breathing', TAB_TIPS['composer.flnGapBreathDepth']!, TAB_TIPS['composer.flnGapBreathSeconds']!,
+        L().gapBreath, L().gapBreathRate, 0, 5, 0.05,
+        (v) => this.patchFieldLines((x) => { x.gapBreath = v; }), (v) => this.patchFieldLines((x) => { x.gapBreathRate = v; })));
+      sec.appendChild(this.flnBreathRow('Width breathing', TAB_TIPS['composer.flnWidthBreathDepth']!, TAB_TIPS['composer.flnWidthBreathSeconds']!,
+        L().widthBreath, L().widthBreathRate, 0, 1, 0.01,
+        (v) => this.patchFieldLines((x) => { x.widthBreath = v; }), (v) => this.patchFieldLines((x) => { x.widthBreathRate = v; })));
+      sec.appendChild(this.framingRow('Front', TAB_TIPS['composer.flnFront']!, {
+        min: 0, max: 120, step: 0.5, get: () => L().front, set: (v) => this.patchFieldLines((x) => { x.front = v; }),
+        fmt: (v) => (v === 0 ? 'off' : `${v.toFixed(1)} s`),
+      }));
+    } else {
+      sec.appendChild(this.subTitleEl('Motion'));
+      sec.appendChild(this.iterSelectRow('Motion', TAB_TIPS['composer.flnMotion']!,
+        [['still', 'Still'], ['precess', 'Precess'], ['orbit', 'Orbit'], ['breathe', 'Breathe']], cfg.motion,
+        (v) => this.patchFieldLines((x) => { x.motion = v as FieldLinesConfig['motion']; })).row);
+      if (cfg.motion !== 'still') {
+        sec.appendChild(this.framingRow('Motion Rate', TAB_TIPS['composer.flnMotionRate']!, {
+          min: 0.01, max: 0.5, step: 0.00390625, get: () => L().motionRate, set: (v) => this.patchFieldLines((x) => { x.motionRate = v; }),
+          fmt: (v) => `${v.toFixed(3)} /s`,
+        }));
+      }
+    }
+    return sec;
+  }
+
+  /**
+   * One double-slit breathing row (Phase 60 `60.D21`): the amount and its period in SECONDS on ONE row, the unit
+   * chip naming each — the Pulse/Wobble row's shape (16.12: one quantity, one row, the unit distinguishes) holding
+   * the `34.4` convention's own quantities (depth absolute — 0 exact; rate a period in seconds). The tips arrive
+   * as TEXT: the KEY stays a literal subscript at its own call site (`tipcheck` §H — a key through a variable is
+   * invisible to any text scan, the bypass pair's rule above).
+   */
+  private flnBreathRow(word: string, depthTip: string, secTip: string, depth: number, seconds: number,
+    dMin: number, dMax: number, dStep: number, setDepth: (v: number) => void, setSeconds: (v: number) => void): HTMLElement {
+    const row = document.createElement('div');
+    row.className = 'sl-slider-row sl-composer-breathe-row';
+    const lab = document.createElement('div');
+    lab.className = 'sl-slider-label';
+    lab.textContent = `${word} (abs · s)`;
+    lab.title = depthTip;
+    row.appendChild(lab);
+    const mk = (value: number, step: number, min: number, max: number, tip: string, unitText: string, aria: string, set: (v: number) => void): void => {
+      const group = document.createElement('span');
+      group.className = 'sl-composer-breathe';
+      const input = document.createElement('input');
+      input.type = 'number';
+      input.className = 'sl-composer-num sl-composer-breathe-num';
+      input.step = String(step);
+      input.min = String(min);
+      input.max = String(max);
+      input.value = String(value);
+      input.title = tip;
+      input.setAttribute('aria-label', `Field lines ${lab.textContent} ${aria}`);
+      const unit = document.createElement('span');
+      unit.className = 'sl-composer-breathe-unit';
+      unit.textContent = unitText;
+      unit.title = tip;
+      input.addEventListener('change', () => set(Math.min(max, Math.max(min, Number(input.value) || 0))));
+      group.appendChild(input);
+      group.appendChild(unit);
+      row.appendChild(group);
+    };
+    mk(depth, dStep, dMin, dMax, depthTip, 'abs', 'depth', setDepth);
+    mk(seconds, 0.5, 2, 120, secTip, 's', 'seconds', setSeconds);
+    return row;
+  }
+
+  private liveChords(): ChordsConfig {
+    return this.controls.getChords() ?? structuredClone(CHORDS_DEFAULTS);
+  }
+
+  private patchChords(patch: (c: ChordsConfig) => void): void {
+    const c = structuredClone(normaliseChords(this.liveChords()));
+    patch(c);
+    const next = normaliseChords(c);
+    const p = this.state?.workingPreset;
+    if (!p) return;
+    p.generators.chords = next;
+    this.controls.setChords(next);
+    this.sync();
+  }
+
+  private buildChordsSection(): HTMLElement {
+    const sec = document.createElement('div');
+    sec.className = 'sl-section';
+    const title = document.createElement('div');
+    title.className = 'sl-section-title';
+    title.textContent = 'String art';
+    title.title = TAB_TIPS['composer.chords']!;
+    sec.appendChild(title);
+    const cfg = normaliseChords(this.liveChords());
+    const L = (): ChordsConfig => normaliseChords(this.liveChords());
+    sec.appendChild(this.iterSelectRow('Base', TAB_TIPS['composer.chordsBase']!,
+      [['circle', 'Circle'], ['ellipse', 'Ellipse'], ['polygon', 'Polygon'], ['rose', 'Rose'], ['seam', 'Seam (3-D)'], ['lantern', 'Lantern (3-D)']],
+      cfg.base, (v) => this.patchChords((x) => { x.base = v as ChordsConfig['base']; })).row);
+    const dotsRow = this.framingRow('Dots', TAB_TIPS['composer.chordsDots']!, {
+      min: 50, max: 1000, step: 1, get: () => L().dots, set: (v) => this.patchChords((x) => { x.dots = Math.round(v); }),
+      fmt: (v) => String(Math.round(v)),
+    });
+    /*
+     * Phase 60 — the EXACT FIELD beside the slider, the Particle Number row's own shape (`45.B2`): the field
+     * REPLACES the slider's readout (the wrap modifier hides it — one number is shown once), every key is
+     * stopPropagation()ed so the document shortcuts never see digits typed here, and after a commit the field is
+     * rewritten from what the engine now runs — `normaliseChords` clamps to 50–1000, so a typed 5000 comes back
+     * as 1000 and a typed 10 as 50 (the μ fields' rule).
+     */
+    const dotsWrap = dotsRow.querySelector<HTMLElement>('.sl-vfx-slider-wrap')!;
+    dotsWrap.classList.add('sl-vfx-slider-wrap--count');
+    const dotsInput = document.createElement('input');
+    dotsInput.type = 'number';
+    dotsInput.className = 'sl-vfx-count';
+    dotsInput.min = '50';
+    dotsInput.max = '1000';
+    dotsInput.step = '1';
+    dotsInput.title = TAB_TIPS['composer.chordsDots']!;
+    dotsInput.setAttribute('aria-label', 'Dots, exact');
+    dotsInput.value = String(cfg.dots);
+    dotsInput.addEventListener('keydown', (e) => e.stopPropagation());
+    dotsInput.addEventListener('change', () => {
+      const raw = Number(dotsInput.value);
+      if (Number.isFinite(raw) && dotsInput.value.trim() !== '') {
+        this.patchChords((x) => { x.dots = Math.round(raw); });
+      }
+      dotsInput.value = String(normaliseChords(this.liveChords()).dots);
+    });
+    dotsWrap.appendChild(dotsInput);
+    this.dotsField = dotsInput;
+    sec.appendChild(dotsRow);
+    /*
+     * The base's OWN row — one, by base (the spec's row list). ⚠️ A row for a base that is not live would be
+     * invariant 25's inert control, so each sits inside its base's branch (the field lines' Formula row's rule).
+     */
+    if (cfg.base === 'ellipse') {
+      sec.appendChild(this.framingRow('Aspect', TAB_TIPS['composer.chordsAspect']!, {
+        min: 0.25, max: 1, step: 0.0078125, get: () => L().aspect, set: (v) => this.patchChords((x) => { x.aspect = v; }),
+        fmt: (v) => v.toFixed(2),
+      }));
+    } else if (cfg.base === 'polygon') {
+      sec.appendChild(this.framingRow('Sides', TAB_TIPS['composer.chordsSides']!, {
+        min: 3, max: 8, step: 1, get: () => L().sides, set: (v) => this.patchChords((x) => { x.sides = Math.round(v); }),
+        fmt: (v) => String(Math.round(v)),
+      }));
+    } else if (cfg.base === 'rose') {
+      sec.appendChild(this.framingRow('Petals', TAB_TIPS['composer.chordsPetals']!, {
+        min: 2, max: 7, step: 1, get: () => L().petals, set: (v) => this.patchChords((x) => { x.petals = Math.round(v); }),
+        fmt: (v) => String(Math.round(v)),
+      }));
+    } else if (cfg.base === 'seam') {
+      sec.appendChild(this.framingRow('Lobes', TAB_TIPS['composer.chordsLobes']!, {
+        min: 1, max: 6, step: 1, get: () => L().lobes, set: (v) => this.patchChords((x) => { x.lobes = Math.round(v); }),
+        fmt: (v) => String(Math.round(v)),
+      }));
+      sec.appendChild(this.framingRow('Amplitude', TAB_TIPS['composer.chordsSeamAmp']!, {
+        min: 0.1, max: 1, step: 0.0078125, get: () => L().seamAmp, set: (v) => this.patchChords((x) => { x.seamAmp = v; }),
+        fmt: (v) => v.toFixed(2),
+      }));
+    } else if (cfg.base === 'lantern') {
+      sec.appendChild(this.framingRow('Rings', TAB_TIPS['composer.chordsRings']!, {
+        min: 3, max: 16, step: 1, get: () => L().rings, set: (v) => this.patchChords((x) => { x.rings = Math.round(v); }),
+        fmt: (v) => String(Math.round(v)),
+      }));
+    }
     sec.appendChild(this.subTitleEl('Motion'));
-    sec.appendChild(this.iterSelectRow('Motion', TAB_TIPS['composer.flnMotion']!,
-      [['still', 'Still'], ['precess', 'Precess'], ['orbit', 'Orbit'], ['breathe', 'Breathe']], cfg.motion,
-      (v) => this.patchFieldLines((x) => { x.motion = v as FieldLinesConfig['motion']; })).row);
-    if (cfg.motion !== 'still') {
-      sec.appendChild(this.framingRow('Motion Rate', TAB_TIPS['composer.flnMotionRate']!, {
-        min: 0.01, max: 0.5, step: 0.00390625, get: () => L().motionRate, set: (v) => this.patchFieldLines((x) => { x.motionRate = v; }),
-        fmt: (v) => `${v.toFixed(3)} /s`,
+    sec.appendChild(this.iterSelectRow('Motion', TAB_TIPS['composer.chordsMotion']!,
+      [['glide', 'Glide'], ['tour', 'Tour']], cfg.motion,
+      (v) => this.patchChords((x) => { x.motion = v as ChordsConfig['motion']; })).row);
+    if (cfg.motion === 'glide') {
+      sec.appendChild(this.framingRow('k min', TAB_TIPS['composer.chordsKMin']!, {
+        min: 1.5, max: 24, step: 0.0625, get: () => L().kMin, set: (v) => this.patchChords((x) => { x.kMin = v; }),
+        fmt: (v) => v.toFixed(2),
+      }));
+      sec.appendChild(this.framingRow('k max', TAB_TIPS['composer.chordsKMax']!, {
+        min: 1.5, max: 24, step: 0.0625, get: () => L().kMax, set: (v) => this.patchChords((x) => { x.kMax = v; }),
+        fmt: (v) => v.toFixed(2),
+      }));
+      sec.appendChild(this.framingRow('Period', TAB_TIPS['composer.chordsPeriod']!, {
+        min: 4, max: 120, step: 0.25, get: () => L().period, set: (v) => this.patchChords((x) => { x.period = v; }),
+        fmt: (v) => `${v.toFixed(1)} s`,
+      }));
+    } else {
+      /*
+       * The tour list: a TEXT row — the first in the Lab (every numeric control is a range, but a LIST is not a
+       * number). Comma-separated integers; `normaliseChords` filters, so nothing unrunnable reaches the engine, and
+       * after a commit the field is rewritten from what the engine now runs (the μ fields' rule).
+       */
+      const row = document.createElement('div');
+      row.className = 'sl-vfx-row';
+      row.title = TAB_TIPS['composer.chordsTour']!;
+      const lab = document.createElement('span');
+      lab.className = 'sl-vfx-label';
+      lab.textContent = 'Tour list';
+      row.appendChild(lab);
+      const input = document.createElement('input');
+      input.type = 'text';
+      input.className = 'sl-input';
+      input.value = cfg.tour.join(', ');
+      input.title = TAB_TIPS['composer.chordsTour']!;
+      input.setAttribute('aria-label', 'Tour list');
+      input.style.width = '9em';
+      input.addEventListener('change', () => {
+        const parts = input.value.split(',').map((s) => Number(s.trim())).filter((v) => Number.isInteger(v));
+        this.patchChords((x) => { x.tour = parts.length > 0 ? parts : []; });
+        input.value = normaliseChords(this.liveChords()).tour.join(', ');
+      });
+      row.appendChild(input);
+      sec.appendChild(row);
+      sec.appendChild(this.framingRow('Dwell', TAB_TIPS['composer.chordsDwell']!, {
+        min: 0.25, max: 10, step: 0.03125, get: () => L().dwell, set: (v) => this.patchChords((x) => { x.dwell = v; }),
+        fmt: (v) => `${v.toFixed(2)} s`,
       }));
     }
     return sec;

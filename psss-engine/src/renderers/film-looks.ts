@@ -111,7 +111,9 @@ export type PaletteMapping = 'depth' | 'phase' | 'velocity' | 'temperature' | 'p
   // screen centre, n-fold and turning): two more channels of mapping 6, available on EVERY figure.
   | 'crowding' | 'angular'
   // Phase 58 (`58.D23`) — the field-line figure: which line, which source it left, how strong the field is there.
-  | 'fieldLine' | 'fieldSource' | 'fieldStrength';
+  | 'fieldLine' | 'fieldSource' | 'fieldStrength'
+  // Phase 60 (`60.D8`) — the string-art figure: where a chord starts along its base curve, and how long it is.
+  | 'chordStart' | 'chordLength';
 
 /**
  * The int handed to `uPaletteMapping` when no LUT mapping is in effect.
@@ -146,6 +148,7 @@ export function paletteMappingToInt(m: PaletteMapping): number {
     case 'word': case 'scale': case 'flameColour': case 'fibre': case 'wCoord': return PALETTE_MAPPING_FIELD;
     case 'crowding': case 'angular': return PALETTE_MAPPING_FIELD;   // Phase 58
     case 'fieldLine': case 'fieldSource': case 'fieldStrength': return PALETTE_MAPPING_FIELD;   // Phase 58
+    case 'chordStart': case 'chordLength': return PALETTE_MAPPING_FIELD;   // Phase 60
   }
 }
 

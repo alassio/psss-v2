@@ -1,4 +1,5 @@
-import { jitterFieldLines, jitterFlame, jitterFourD, jitterLimitSet } from './iterated-laws.ts';
+import { jitterChords, jitterFieldLines, jitterFlame, jitterFourD, jitterLimitSet } from './iterated-laws.ts';
+import { CHORD_BASES, normaliseChords } from '../generators/chords/config.ts';
 import { fluidFeedbackOf, mutableSliders, FLUID_FEEDBACK_SLIDERS } from '../post-processors/fluid-feedback.ts';
 import { connectionsOf, CONNECTIONS_RANGES } from '../renderers/connections.ts';
 import type { MaterialConfig, MaterialPresetName, UnifiedPreset } from '../presets/types.ts';
@@ -232,7 +233,7 @@ export function randomizePreset(
   const strategy = pickStrategy(profile.categorical);
 
   switch (strategy) {
-    case 0: applyGaussianJitter(result, profile.sigma, locks, stats); break;
+    case 0: applyGaussianJitter(result, profile.sigma, locks, stats, intensity); break;
     case 1: applyWaveSwap(result, locks); break;
     case 2: applyStyleJump(result, locks); break;
     case 3: applyFreqDoubling(result, locks); break;
@@ -518,7 +519,8 @@ function jitterFluidFeedback(preset: UnifiedPreset, sigma: number): void {
   }
 }
 
-function applyGaussianJitter(preset: UnifiedPreset, sigma: number, locks: Set<CategoryLock>, stats: PresetStatistics): void {
+function applyGaussianJitter(preset: UnifiedPreset, sigma: number, locks: Set<CategoryLock>, stats: PresetStatistics,
+  intensity: MutationTier): void {
   if (!locks.has('shape')) {
     /*
      * v8 `36.15`/`36.D20` — **`generators.lsystem` DOES NOT ROLL, and the REASON is recorded here rather
@@ -558,7 +560,31 @@ function applyGaussianJitter(preset: UnifiedPreset, sigma: number, locks: Set<Ca
     if (preset.generators.fourd !== undefined) jitterFourD(preset.generators.fourd, sigma, gaussianRandom);
     // Phase 58 — the field-line figure block (`jitterFieldLines`).
     if (preset.generators.fieldLines !== undefined) jitterFieldLines(preset.generators.fieldLines, sigma, gaussianRandom);
+    // Phase 60 — the string-art figure block (`jitterChords`).
+    if (preset.generators.chords !== undefined) jitterChords(preset.generators.chords, sigma, gaussianRandom);
     if (preset.generators.flame !== undefined) jitterFlame(preset.generators.flame, sigma, gaussianRandom);
+    /*
+     * Phase 60 (`60.D23`) — **the figure-block categorical: base / arrangement re-roll ONLY at *Wild***.
+     *
+     * ⚠️ **STRICTER THAN THE TIER'S `categorical` FLAG, WHICH `medium` ALSO CARRIES** — the clause names
+     * *Wild* and the mechanism must not spread to medium. It rides the jitter strategy (strategy 0): a
+     * Wild press that drew a style or look jump leaves the figure's identity alone, exactly like every
+     * other press — "only at *Wild*" is the constraint, not "always at *Wild*".
+     *
+     * ⚠️ The re-roll picks a DIFFERENT value (a same-value roll would be a no-op press), and the block is
+     * re-normalised afterwards: the new arrangement's count bounds clamp the count (leapfrog's to an even
+     * count). A block that is not carried is NOT created (`36.2`), and the iterated-map kinds are NOT on
+     * this list — `48.7`'s "nothing categorical rolls" stands for them; `60.D23` names base / arrangement
+     * only.
+     */
+    if (intensity === 'wild') {
+      const ch = preset.generators.chords;
+      if (ch !== undefined) {
+        const others = CHORD_BASES.filter((x) => x !== ch.base);
+        ch.base = others[Math.floor(Math.random() * others.length)]!;
+        Object.assign(ch, normaliseChords(ch));
+      }
+    }
     preset.generators.particleCount = Math.max(10, Math.round(jitter(preset.generators.particleCount, 'generators.particleCount', sigma, stats)));
     for (let w = 0; w < preset.generators.waves.length; w++) {
       const wave = preset.generators.waves[w]!;

@@ -2,6 +2,14 @@
  * Phase 58 `58.I` — the field-line figure AT A TIME: the lines resampled into the particle budget, the flow along them, and
  * the GLIDE between poses. Pure; imports nothing but its siblings.
  *
+ * Phase 60 `60.D21` — the DOUBLE SLIT kind: the same runtime lays the slits' strands (`slits.ts` — they are shaped
+ * like `fields.ts`' `Line`, so `layLines` is unchanged, and the deterministic seeds keep every strand its own across
+ * poses). The kind's motions are its own: Gap / Width breathing resolves at the pose's time through the `34.4`
+ * convention (`breathAt` — the shipped form of `resolveOp`, as `reachAt`), and the growing front is a LIGHT sweep
+ * through `out.light` (`figureLight`, 60.D5) — never by moving particles. Motion (the sources' modes) has nothing to
+ * move here: `sourcesAt`/`fieldAt` never run for the kind, so the pose cycle is the breathing alone, and the
+ * Composer hides the Motion row for it (invariant 25).
+ *
  * ⚠️ **A moving field never holds or steps (`58.D22`, the limit-set rule):** a pose costs 0.2–1.6 M field evaluations (probe
  * `p107d`), so it is rebuilt every `REBUILD_S` seconds and the particles GLIDE from the last pose to the next. Each particle
  * keeps its LINE (a fixed slot in the budget) and its arc-length parameter along it, so the glide moves every particle along
@@ -15,18 +23,49 @@
  */
 import { normaliseFieldLines, type FieldLinesConfig } from './config.ts';
 import { traceLines, type Line } from './fields.ts';
+import { traceSlits, type SlitParams } from './slits.ts';
 
 export const REBUILD_S = 0.25;
 /** Frames a pose is traced over (`58.D22`). */
 export const SLICES = 6;
+/** The growing front's soft edge, as a fraction of a strand (`60.D21`): the light ramps over this much arc. */
+export const FRONT_EDGE = 0.08;
 
-interface Pose { pos: Float64Array; line: Float32Array; source: Float32Array; strength: Float32Array }
+/**
+ * The `34.4` breathing convention — the shipped form of `resolveOp` (as `connections.reachAt` and the escape-time
+ * edge breath): `base + depth·sin(2π·t/rate)` with the rate a PERIOD in seconds. ⚠️ At depth 0 (or a non-positive
+ * rate) the base is returned EXACTLY — a branch, never a weight, and no clamp on the identity; otherwise the
+ * RESOLVED value is clamped to the operator's own range, so a swing DWELLS at the bound.
+ */
+export function breathAt(base: number, depth: number, rate: number, t: number, lo: number, hi: number): number {
+  if (depth === 0 || !(rate > 0)) return base;
+  return Math.max(lo, Math.min(hi, base + depth * Math.sin((2 * Math.PI * t) / rate)));
+}
+
+/**
+ * The double-slit kind's trace parameters at time `t` (the breathing resolved at that instant), or `null` while
+ * another kind is live. The Length row maps to the module's window scale (twice its value — the default 2.5 lands
+ * on the module default 5) and the Lines row IS the strand count (4–64): the budget `60.D22` puts on the kind,
+ * measured by `familycheck` §E4. Exported: the Score pane samples the same parameters (`60.D21`).
+ */
+export function slitParamsAt(cfg: FieldLinesConfig, t: number): SlitParams | null {
+  if (cfg.kind !== 'slits') return null;
+  return {
+    slits: cfg.slits,
+    gap: breathAt(cfg.gap, cfg.gapBreath, cfg.gapBreathRate, t, 0, 50),
+    width: breathAt(cfg.width, cfg.widthBreath, cfg.widthBreathRate, t, 0.01, 10),
+    window: 2 * cfg.length,
+    strands: cfg.lines,
+  };
+}
+
+interface Pose { pos: Float64Array; line: Float32Array; source: Float32Array; strength: Float32Array; u: Float32Array }
 
 /** Lay `lines` into `n` particles, line by line, each line's share in proportion to its length; `phase` shifts every
  * particle along its line by that fraction of the line (the flow). */
 export function layLines(lines: Line[], n: number, phase: number): Pose {
-  const pos = new Float64Array(n * 3), line = new Float32Array(n), source = new Float32Array(n), strength = new Float32Array(n);
-  if (lines.length === 0 || n === 0) return { pos, line, source, strength };
+  const pos = new Float64Array(n * 3), line = new Float32Array(n), source = new Float32Array(n), strength = new Float32Array(n), arc = new Float32Array(n);
+  if (lines.length === 0 || n === 0) return { pos, line, source, strength, u: arc };
 
   let maxSrc = 0, lo = Infinity, hi = -Infinity;
   for (const l of lines) { maxSrc = Math.max(maxSrc, l.source); for (const m of l.mag) { if (m > 0) { const v = Math.log(m); lo = Math.min(lo, v); hi = Math.max(hi, v); } } }
@@ -42,6 +81,7 @@ export function layLines(lines: Line[], n: number, phase: number): Pose {
       // re-enters at its start — the particles stream along it)
       let u = (j + 0.5) / cnt + phase;
       u -= Math.floor(u);
+      arc[k] = u;   // the placement's arc parameter — the growing front lights by it (`60.D21`; the call sites pass phase 0)
       const f = u * segs, i0 = Math.min(segs - 1, Math.floor(f)), a = f - i0;
       const p0 = i0 * 3, p1 = p0 + 3;
       pos[k * 3] = l.pts[p0]! + (l.pts[p1]! - l.pts[p0]!) * a;
@@ -54,7 +94,7 @@ export function layLines(lines: Line[], n: number, phase: number): Pose {
       k++;
     }
   }
-  return { pos, line, source, strength };
+  return { pos, line, source, strength, u: arc };
 }
 
 /** The runtime: the current and next pose, the glide between them, the flow's phase. One per generator. */
@@ -68,8 +108,10 @@ export class FieldLinesFigure {
   private b: Pose | null = null;
   private tA = 0;
   private lastEvals = 0;
-  /** The blended output and its channels (views valid until the next `frame`). */
-  readonly out = { pos: new Float64Array(0), line: new Float32Array(0), source: new Float32Array(0), strength: new Float32Array(0) };
+  /** The blended output and its channels (views valid until the next `frame`). `light`: the growing front's sweep —
+   * the neutral 1 everywhere while the front is off (31.D3: "absent means 1, NEVER 0"); published as `figureLight`
+   * only while the front runs (`60.D21`, `60.D5`). */
+  readonly out = { pos: new Float64Array(0), line: new Float32Array(0), source: new Float32Array(0), strength: new Float32Array(0), light: new Float32Array(0) };
 
   configure(c: Partial<FieldLinesConfig> | null | undefined, particleCount: number): void {
     const cfg = normaliseFieldLines(c);
@@ -91,6 +133,12 @@ export class FieldLinesFigure {
   private building: { t: number; lines: Line[]; next: number; total: number } | null = null;
 
   private poseNow(t: number): Pose {
+    const p = slitParamsAt(this.cfg, t);
+    if (p) {
+      const r = traceSlits(p);
+      this.lastEvals = r.evals;
+      return layLines(r.strands, this.n, 0);
+    }
     const r = traceLines(this.cfg, t);
     this.lastEvals = r.evals;
     return layLines(r.lines, this.n, 0);
@@ -99,6 +147,17 @@ export class FieldLinesFigure {
   private buildSlice(): void {
     const b = this.building;
     if (!b) return;
+    const p = slitParamsAt(this.cfg, b.t);
+    if (p) {
+      // the slits kind: one slice of the STRANDS per frame — the same slicing rule, the same `SLICES` (`58.D22`).
+      if (b.total < 0) b.total = traceSlits(p, 0, 0).total;
+      const per = Math.max(1, Math.ceil(b.total / SLICES));
+      const r = traceSlits(p, b.next, b.next + per);
+      b.lines.push(...r.strands);
+      this.lastEvals += r.evals;
+      b.next += per;
+      return;
+    }
     if (b.total < 0) b.total = traceLines(this.cfg, b.t, 0.02, 0, 0).total;
     const per = Math.max(1, Math.ceil(b.total / SLICES));
     const r = traceLines(this.cfg, b.t, 0.02, b.next, b.next + per);
@@ -121,7 +180,10 @@ export class FieldLinesFigure {
     const step = Number.isFinite(dt) && dt > 0 ? Math.min(dt, 0.1) : 0;
     this.t += step;
     this.flowPhase = (this.flowPhase + step * this.cfg.flow) % 1;
-    const moving = this.cfg.motion !== 'still';
+    // Phase 60 (`60.D21`) — the slits kind has no sources for Motion to move (`sourcesAt`/`fieldAt` never run for
+    // it): its pose cycle IS the breathing, and the Motion row is hidden for the kind (invariant 25).
+    const slits = this.cfg.kind === 'slits';
+    const moving = slits ? this.cfg.gapBreath > 0 || this.cfg.widthBreath > 0 : this.cfg.motion !== 'still';
     if (!this.a) { this.a = this.poseNow(this.t); this.tA = this.t; this.b = null; this.building = null; }
     if (moving) {
       // trace the pose after the one being glided to (or the first target), a slice per frame
@@ -146,12 +208,28 @@ export class FieldLinesFigure {
     const n = this.n;
     if (this.out.pos.length !== n * 3) {
       this.out.pos = new Float64Array(n * 3); this.out.line = new Float32Array(n);
-      this.out.source = new Float32Array(n); this.out.strength = new Float32Array(n);
+      this.out.source = new Float32Array(n); this.out.strength = new Float32Array(n); this.out.light = new Float32Array(n);
     }
     const A = this.a!, B = this.b, w = moving && B ? Math.min(1, (this.t - this.glideStart) / REBUILD_S) : 0;
     const P = this.out.pos;
     for (let i = 0; i < n * 3; i++) P[i] = B ? A.pos[i]! + (B.pos[i]! - A.pos[i]!) * w : A.pos[i]!;
     this.out.line.set(A.line); this.out.source.set(A.source); this.out.strength.set(A.strength);
+    // Phase 60 (`60.D21`) — the growing front: a LIGHT sweep along the strands (`figureLight`, 60.D5), never by
+    // moving particles. The front phase restarts every `front` seconds; a particle lights by its arc position (its
+    // placement `u`, blended like the positions, shifted by the flow's phase the way `applyFlow` shifts it), with
+    // the soft edge `FRONT_EDGE`. Off: the neutral 1 (31.D3) — and `lissajous` publishes nothing, so the golden's
+    // bit-identity clause holds.
+    const L = this.out.light;
+    if (slits && this.cfg.front > 0) {
+      const phase = (this.t % this.cfg.front) / this.cfg.front;
+      for (let i = 0; i < n; i++) {
+        let u = A.u[i]!;
+        if (B) u += (B.u[i]! - u) * w;
+        u = (u + this.flowPhase) % 1;
+        const d = (phase - u) / FRONT_EDGE + 1;
+        L[i] = d >= 1 ? 1 : d <= 0 ? 0 : d;
+      }
+    } else L.fill(1);
     if (this.cfg.flow > 0) this.applyFlow();
   }
   private pending: Pose | null = null;

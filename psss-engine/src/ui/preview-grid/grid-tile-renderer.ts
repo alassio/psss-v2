@@ -1040,6 +1040,8 @@ export class GridTileRenderer {
    */
   private blitAccumMs = TILE_STEP_INTERVAL_MS;
   private blitPending = false;
+  // The blit pass's rotating selection cursor — the blit-side mirror of `steadyCursor`; see `blitToCanvases`.
+  private blitCursor = 0;
 
   private freePool: number[] = [];
   private activeSlots: Map<string, SlotState> = new Map();
@@ -1247,6 +1249,7 @@ export class GridTileRenderer {
         // Phase 49 (`49.6`) — the 4-D figure block too, at the tile's particle count (fewer particles per fibre).
         ...(preset.generators.fourd !== undefined ? { fourd: preset.generators.fourd } : {}),
         ...(preset.generators.fieldLines !== undefined ? { fieldLines: preset.generators.fieldLines } : {}),   // Phase 58
+        ...(preset.generators.chords !== undefined ? { chords: preset.generators.chords } : {}),   // Phase 60
         particleCount: Math.min(MAX_TILE_PARTICLES, Math.max(10, Math.round(preset.generators.particleCount / divisor))),
         waves: preset.generators.waves ?? [],
         waveSpeed: preset.generators.waveSpeed ?? 0.05,
@@ -2491,6 +2494,14 @@ export class GridTileRenderer {
    * #1 + #2 — tone-map every tile that rendered since its last blit into one ATLAS cell, then issue ONE asynchronous
    * `readPixels` into the PIXEL_PACK buffer with a fence. Returns whether tiles beyond the atlas's capacity still
    * wait (they keep `needsBlit` and go in the next pass). The canvases are painted by `pollReadback()`.
+   *
+   * ⚠️ **The selection ROTATES (`blitCursor`) — the same fairness the steady pass's `steadyCursor` carries.** Plain
+   * Map order always filled the 16 cells with the acquisition-order HEAD, and an overflowing tile keeps `needsBlit`
+   * for a next pass that re-picks the same head: under sustained overflow (measured 2026-12-18 on a 120 Hz panel at
+   * 57 visible tiles — 454 renders/s produced against ~224/s deliverable) the acquisition-order TAIL was never
+   * blitted again, and its canvas froze on its last image or stayed black: the owner-reported "tiles build up but
+   * then show a static image". Selection order is observable nowhere — `pollReadback` keys its entries by name and
+   * re-validates slot AND canvas, and atlas cells are addressed by position — so rotating the walk is safe.
    */
   private blitToCanvases(): boolean {
     const gl = this.gl;
@@ -2502,16 +2513,28 @@ export class GridTileRenderer {
     gl.activeTexture(gl.TEXTURE0);
     gl.uniform1i(this.uTonemapTex, 0);
     gl.bindVertexArray(this.tonemapVao);
-    for (const [name, slot] of this.activeSlots) {
-      if (!slot.needsBlit) continue;
-      if (entries.length >= ATLAS_CELLS) { more = true; break; }
-      const cell = entries.length;
-      slot.needsBlit = false;
-      // Tonemap blit: RGBA16F -> one RGBA8 atlas cell (Reinhard prevents white saturation).
-      gl.viewport((cell % ATLAS_COLS) * TILE_W, Math.floor(cell / ATLAS_COLS) * TILE_H, TILE_W, TILE_H);
-      gl.bindTexture(gl.TEXTURE_2D, this.slotTexA[slot.index]!);
-      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
-      entries.push({ name, slot, canvas: slot.canvas, cell });
+    // Collect the waiting tiles first: the rotated walk below needs their COUNT, and a Map has no random access.
+    // The allocation is the steady pass's `due` pattern at ~15 passes/s — negligible next to it.
+    const waiting: [string, SlotState][] = [];
+    for (const [name, slot] of this.activeSlots) if (slot.needsBlit) waiting.push([name, slot]);
+    if (waiting.length > 0) {
+      // Walk from the rotating cursor and wrap, so an overflow shares the shortfall evenly instead of always
+      // starving the acquisition-order tail (see the fairness note above and `steadyCursor` in the steady pass).
+      const start = this.blitCursor % waiting.length;
+      let taken = 0;
+      for (let i = 0; i < waiting.length && taken < ATLAS_CELLS; i++) {
+        const [name, slot] = waiting[(start + i) % waiting.length]!;
+        const cell = taken;
+        slot.needsBlit = false;
+        // Tonemap blit: RGBA16F -> one RGBA8 atlas cell (Reinhard prevents white saturation).
+        gl.viewport((cell % ATLAS_COLS) * TILE_W, Math.floor(cell / ATLAS_COLS) * TILE_H, TILE_W, TILE_H);
+        gl.bindTexture(gl.TEXTURE_2D, this.slotTexA[slot.index]!);
+        gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+        entries.push({ name, slot, canvas: slot.canvas, cell });
+        taken++;
+      }
+      this.blitCursor = (start + taken) % waiting.length;
+      more = taken < waiting.length;
     }
     gl.bindVertexArray(null);
     if (entries.length === 0) return more;

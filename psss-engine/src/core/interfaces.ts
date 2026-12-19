@@ -82,6 +82,16 @@ export interface GeneratorState {
    */
   fields?: Float32Array;
   /**
+   * Phase 60 (`60.D5`) — **the figure BRIGHTNESS output: a per-particle lightness multiplier (1 = untouched) the
+   * figure writes**, multiplied into the packed lightness channel exactly where Particle Light's multiplier is
+   * (`main.ts`, Phase 58 `58.C`). Two users: the comets' tails
+   * (`60.D17`), the double slit's growing front (`60.D21`). ⚠️ **ABSENT MEANS THE PRE-60 PATH VERBATIM** — a
+   * preset whose figure publishes nothing here is bit-identical, the same gate contract `channels` and `fields`
+   * carry. ⚠️ Only the WAVE population carries it (the figure owns wave particles); tail slots read the neutral 1.
+   * ⚠️ It reaches the point / splat pass only, like every lightness channel (rules §8 — the accepted limit).
+   */
+  figureLight?: Float32Array;
+  /**
    * v8 Phase 28 re-test (2026-11-18) — **this state is a SUBSET that consists of the spark block and nothing else**
    * (`drawSparkSubset()` in `main.ts`, the Neon Lines / Ribbon path). A subset carries no `waveCount` — that absence is
    * what keeps the figure cull and the full-figure branches off it — so the splat pass cannot find the spark range by
@@ -337,6 +347,8 @@ export interface GeneratorConfig {
   fourd?: FourDConfig;
   /** Phase 58 — the field-line figure block (dormant blocks are kept too). */
   fieldLines?: import('../generators/fieldlines/config.ts').FieldLinesConfig;
+  /** Phase 60 (`60.A`) — the string-art figure block (dormant blocks are kept too). */
+  chords?: import('../generators/chords/config.ts').ChordsConfig;
   /** Wave phase advance per unit time. Default 0.05 when absent. */
   waveSpeed?: number;
   /** Rotation SPEED per axis, degrees/second — accumulated every frame. */
@@ -416,7 +428,9 @@ export interface WaveConfig {
  */
 export type FigureType = 'lissajous' | 'attractor' | 'lsystem' | 'limitset' | 'flame' | 'fourd'
   // Phase 58 (`58.I`) — the field lines of moving poles, charges, a corona or a named formula field.
-  | 'fieldlines';
+  | 'fieldlines'
+  // Phase 60 (`60.A`) — the string art: a times table of chords on a base curve.
+  | 'chords';
 
 /**
  * Does the figure move on its own, with no modulation and no rotation?

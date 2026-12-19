@@ -1,5 +1,7 @@
 import type { UnifiedPreset, SinMagicParams, MaterialConfig, LiquidSurfaceConfig, CohesionConfig, LiquidFieldConfig, DyeFieldConfig, OverlayState } from '../presets/types.ts';
-import { mixFieldLines, mixFlame, mixFourD, mixLimitSet } from './iterated-laws.ts';
+import { mixChords, mixFieldLines, mixFlame, mixFourD, mixLimitSet } from './iterated-laws.ts';
+// Phase 60 (`60.B`) — the stir's normaliser: the config module owns the defaults and the ranges, so the mixer
+// neither duplicates them nor hands an unnormalised block to the generator.
 import type { ModulatedValue } from '../core/interfaces.ts';
 import type { CategoryLock } from './state.ts';
 import { deepCopy } from './state.ts';
@@ -270,6 +272,11 @@ export function interpolatePreset(
       if (xa !== undefined && xb !== undefined) result.generators.fieldLines = mixFieldLines(xa, xb, t);
       else if (winner.generators.fieldLines !== undefined) result.generators.fieldLines = deepCopy(winner.generators.fieldLines);
       else delete result.generators.fieldLines;
+      // Phase 60 — the string-art figure block, the same rule.
+      const ga = a.generators.chords, gb = b.generators.chords;
+      if (ga !== undefined && gb !== undefined) result.generators.chords = mixChords(ga, gb, t);
+      else if (winner.generators.chords !== undefined) result.generators.chords = deepCopy(winner.generators.chords);
+      else delete result.generators.chords;
     }
   } else {
     /*
@@ -309,6 +316,8 @@ export function interpolatePreset(
       else delete result.generators.fourd;
       if (snap.generators.fieldLines !== undefined) result.generators.fieldLines = deepCopy(snap.generators.fieldLines);
       else delete result.generators.fieldLines;
+      if (snap.generators.chords !== undefined) result.generators.chords = deepCopy(snap.generators.chords);
+      else delete result.generators.chords;
     }
   }
 
@@ -829,6 +838,7 @@ function mixCurlNoise(a: UnifiedPreset, b: UnifiedPreset, t: number, inv: number
     },
   };
 }
+
 
 /**
  * Phase 54 (`54.D15`) — Fluid Feedback. **Both decks run style 6 live** ⇒ every slider in `FLUID_FEEDBACK_SLIDERS` (the

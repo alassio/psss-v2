@@ -751,6 +751,20 @@ const ENUM_STATUS = {
   // Phase 58 — Crowding and Angle were commissioned for the phase's demos (`58.J`) and DISCHARGED by them (`Penta Spirals
   // Crowding`, `Hopf Torus Flow Angle`): both members are ordinary GATED ones now.
   'paletteMapping:wCoord':               { status: 'EXEMPT', reason: 'Phase 49: the only demo carrying it was finetuned by the owner onto Particle index (2026-12-04); a new carrier is an owner decision, and the mapping is offered on every 4-D figure.' },
+  // ⚠️ **The Phase 60 colour channels WERE COMMISSIONED `60.E` AND THE COMMISSION WAS DISCHARGED BY THE
+  // 60.E DEMOS ON 2026-12-18, AS DESIGNED.** `60.A` chordStart/chordLength and `60.C` orbitSpeed/orbitBody
+  // (60.D8 / 60.D18): the String-art and orbits demos author all four, which made the COMMISSIONED rows
+  // STALE — a FAILURE in this section — so the rows were deleted in the 60.E edit and the members are now
+  // ordinary GATED ones (the `statusOf` default), covered by the demos — exactly as `index` was on
+  // 2026-09-18. (The `60.B` ink pair went with the vortex ink figure — owner 2026-12-18 removed the feature; the
+  // `60.C` orbits figure and its two members went with their own on 2026-12-19.)
+  // **The mechanism is the point and the deletion is the receipt:** do not re-add the rows to "document" the
+  // history; the build record is the history.
+  // ⚠️ **ONE MEMBER CAME BACK OFF COVERAGE THE DAY AFTER THE DISCHARGE ABOVE (2026-12-19)** — the owner replaced the
+  // three String-art demos with finetuned exports and rotated the mappings (Heart to Lace → `index`, Times Table Tour
+  // → `chordStart`, String Sculpture → `angular`): `chordLength` lost its last carrier — the same event shape as
+  // `wCoord` above and the same treatment: EXEMPT, a new carrier being an owner decision.
+  'paletteMapping:chordLength':          { status: 'EXEMPT', reason: 'Phase 60: the String-art demos that carried it were replaced by finetuned owner exports 2026-12-19 (String Sculpture now authors `angular`); a new carrier is an owner decision, and the mapping is still offered on every string-art figure.' },
 };
 /*
  * ⚠️ **SIX ROWS CAME OFF THIS LIST AT THE FIRST RUN TOO**, for the same reason as §C's four: `liquid.tintSource`

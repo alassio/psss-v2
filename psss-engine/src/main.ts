@@ -1639,6 +1639,7 @@ async function init() {
   const currentCurl = { ...(preset?.overlay?.curlNoise ?? DEFAULT_CURL) };
   generator.setCurlNoise(currentCurl);
 
+
   // Physarum network runtime state
   const DEFAULT_PHYSARUM: PhysarumConfig = {
     blend: 0, sensorAngle: 30, sensorDistance: 20,
@@ -3697,18 +3698,23 @@ async function init() {
     const state = generator.getState();
 
     /*
-     * Phase 58 `58.C` — PARTICLE LIGHT: each particle's brightness from coupled oscillators or a view-space light pattern
-     * (`core/particle-light.ts`), multiplied into the packed LIGHTNESS channel the point / splat pass already reads (v8
-     * 31.2). ⚠️ A BRANCH: off, `state` is not touched. When the generator publishes no channels, a buffer of neutral
-     * triples covering the WHOLE count (tail blocks included — `resolveChannels` reads `state.count`) is supplied; a
-     * published `state.channels` is uploaded every frame (`hdr-particle.ts`), so a changing light needs no skip-record
-     * change. On the figure's clock: Speed slows the light with the figure (`58.D12`).
+     * Phase 58 `58.C` + Phase 60 `60.D5` — PARTICLE LIGHT and the FIGURE BRIGHTNESS OUTPUT at the ONE site: each is
+     * a per-particle lightness multiplier, multiplied into the packed LIGHTNESS channel the point / splat pass
+     * already reads (v8 31.2). ⚠️ A BRANCH: with NEITHER present, `state` is not touched — a pre-60 preset is
+     * bit-identical (the golden's own clause: `figureLight` absent ⇒ the lightness channel untouched). When the
+     * generator publishes no channels, a buffer of neutral triples covering the WHOLE count (tail blocks included
+     * — `resolveChannels` reads `state.count`) is supplied; a published `state.channels` is uploaded every frame
+     * (`hdr-particle.ts`), so a changing light needs no skip-record change. On the figure's clock: Speed slows the
+     * light with the figure (`58.D12`).
+     *
+     * ⚠️ `figureLight` covers the WAVE population only (the figure owns the wave particles): the multiply stops at
+     * its length and the tail slots keep the neutral 1 — "absent means 1, NEVER 0" (31.D3's rule). ⚠️ It reaches
+     * the point / splat pass only, like every lightness channel (rules §8 — the accepted limit).
      */
-    if (currentParticleLight) {
+    const figureLight = state.figureLight;
+    if (currentParticleLight || figureLight) {
       perfHud?.begin('light');
       const n = state.count;
-      if (plMul.length < n) plMul = new Float32Array(n);
-      particleLight.step(currentParticleLight, state.positions, state.depths, n, dt * 0.001 * speedFactor, canvas.width, canvas.height, plMul);
       let ch = state.channels;
       if (!ch || ch.length < n * 3) {
         if (plChannels.length < n * 3) plChannels = new Float32Array(n * 3);
@@ -3716,7 +3722,15 @@ async function init() {
         ch = plChannels.subarray(0, n * 3);
         state.channels = ch;
       }
-      for (let i = 0; i < n; i++) ch[i * 3 + 2] = ch[i * 3 + 2]! * plMul[i]!;
+      if (currentParticleLight) {
+        if (plMul.length < n) plMul = new Float32Array(n);
+        particleLight.step(currentParticleLight, state.positions, state.depths, n, dt * 0.001 * speedFactor, canvas.width, canvas.height, plMul);
+        for (let i = 0; i < n; i++) ch[i * 3 + 2] = ch[i * 3 + 2]! * plMul[i]!;
+      }
+      if (figureLight) {
+        const fl = Math.min(n, figureLight.length);
+        for (let i = 0; i < fl; i++) ch[i * 3 + 2] = ch[i * 3 + 2]! * figureLight[i]!;
+      }
       perfHud?.end('light');
     }
 
@@ -6730,6 +6744,13 @@ async function init() {
       if (preset) { if (copy === null) delete preset.generators.fieldLines; else preset.generators.fieldLines = copy; }
       generator.setFieldLines(copy);
     },
+    // Phase 60 (`60.A`) — the string-art figure block, the field-line bridge's shape.
+    getChords: () => (preset?.generators.chords !== undefined ? structuredClone(preset.generators.chords) : null),
+    setChords: (config) => {
+      const copy = config === null ? null : structuredClone(config);
+      if (preset) { if (copy === null) delete preset.generators.chords; else preset.generators.chords = copy; }
+      generator.setChords(copy);
+    },
     getLimitSetWordCount: () => generator.getLimitSetWordCount(),
     getLimitSetMu: () => generator.getLimitSetMu(),
     figureFieldAvailable: (ch) => generator.figureFieldAvailable(ch),
@@ -9433,6 +9454,7 @@ function initGenerator(generator: LissajousGenerator, preset: UnifiedPreset | un
       // Phase 49 — and the 4-D figure block.
       ...(preset?.generators.fourd !== undefined ? { fourd: preset.generators.fourd } : {}),
       ...(preset?.generators.fieldLines !== undefined ? { fieldLines: preset.generators.fieldLines } : {}),   // Phase 58
+      ...(preset?.generators.chords !== undefined ? { chords: preset.generators.chords } : {}),   // Phase 60
       waves: preset?.generators.waves ?? [],
       waveSpeed: preset?.generators.waveSpeed ?? 0.05,
       rotation: preset?.generators.rotation ?? [0, 0, 0],

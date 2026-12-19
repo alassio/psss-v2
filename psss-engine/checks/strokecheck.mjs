@@ -409,7 +409,7 @@ const timeBlocks = (fn, blocks, runs, warmup) => {
      pass or fail on a constructor default nobody looked at. */
   const resetFigure = (g) => {
     g.figureType = 'lissajous';
-    g.flame = null; g.lsystem = null; g.limitset = null; g.fourd = null; g.fieldLinesCfg = null;
+    g.flame = null; g.lsystem = null; g.limitset = null; g.fourd = null; g.fieldLinesCfg = null; g.chordsCfg = null;
     g.attractorBlend = 0; g.attractorState = null; g.attractorParams = null; g.strandLayout = 'cloud';
   };
   const strand = (g, type) => {
@@ -426,6 +426,8 @@ const timeBlocks = (fn, blocks, runs, warmup) => {
     ['a 4-D figure with its config', (g) => { g.figureType = 'fourd'; g.fourd = {}; }, true],
     ['field lines without their config', (g) => { g.figureType = 'fieldlines'; }, false],
     ['field lines with their config', (g) => { g.figureType = 'fieldlines'; g.fieldLinesCfg = {}; }, true],
+    ['chords without their config', (g) => { g.figureType = 'chords'; }, false],
+    ['chords with their config', (g) => { g.figureType = 'chords'; g.chordsCfg = {}; }, true],
     ['an attractor CLOUD (Lorenz)', (g) => { g.attractorBlend = 0.5; g.attractorState = {}; g.attractorParams = { type: 'lorenz' }; }, false],
     ['an attractor STRAND (Lorenz — strand-capable)', (g) => strand(g, 'lorenz'), true],
     ['an attractor strand (Clifford — a discrete map)', (g) => strand(g, 'clifford'), false],

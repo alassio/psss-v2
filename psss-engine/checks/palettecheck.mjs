@@ -606,6 +606,13 @@ const AUTHORED_INDEX_PALETTES = {
   // `Rose Cymatics` (2026-12-10, from `Rose Cymatics_20261210_145203.json`) — the owner's finetune changed the body's
   // colour waves (`colorFreq` / `colorShift`) and kept `Cycle: Solar` under `index`: an authored palette, not an adoption.
   'Rose Cymatics': 'Cycle: Solar',
+  // `Heart to Lace` (owner replacement, 2026-12-19, from `Heart to Lace_20261219_133428.json`) — the owner's finetune
+  // rotated the mapping `chordStart` → `index` and kept `Prismatic`: an authored palette, not an adoption — the body's
+  // own colour pair is the default grey, which resolves to `Cycle: Neutral` at best (the 35.7 `Warp Split Shapes`
+  // note), so the reverse lookup could not have written `Prismatic` in principle. This row REPLACES the `60.E`
+  // `Times Table Tour` row (a generated demo, `Sunset` under `index`): the SAME replacement moved Times Table Tour to
+  // `chordStart` — out of the named-`index` class — and `String Sculpture` to `angular` (it was never in this class).
+  'Heart to Lace': 'Prismatic',
   /*
    * ─── v8 `35.7`, 2026-10-30 — the ORIENTATION-ANGLE demos ──────────────────────────────────────
    *
@@ -1040,7 +1047,10 @@ chk('...and `PALETTE_MAPPING_OFF` is NEGATIVE, so it can match no shader branch'
  */
 // Phase 49 — the 4-D figure's Fibre and Fourth coordinate are field mappings too (int 6).
 // Phase 58 — Crowding and Angle around the centre are field mappings too (int 6, computed from the screen positions).
-const FIELD_MAPPINGS = ['escape', 'trapPoint', 'trapAxis', 'basin', 'branch', 'escapeAngle', 'word', 'scale', 'flameColour', 'fibre', 'wCoord', 'crowding', 'angular', 'fieldLine', 'fieldSource', 'fieldStrength'];
+// Phase 60 — the string-art figure's Chord start and Chord length are field mappings too (int 6).
+// (The `60.C` orbits figure's Orbit speed and Orbit body went with the feature — owner 2026-12-19 removed it.)
+// (The `60.B` ink pair went with the vortex ink figure — owner 2026-12-18 removed the feature.)
+const FIELD_MAPPINGS = ['escape', 'trapPoint', 'trapAxis', 'basin', 'branch', 'escapeAngle', 'word', 'scale', 'flameColour', 'fibre', 'wCoord', 'crowding', 'angular', 'fieldLine', 'fieldSource', 'fieldStrength', 'chordStart', 'chordLength'];
 const LUT_MAPPINGS = MAPPINGS.filter((m) => m !== 'index' && !FIELD_MAPPINGS.includes(m));
 chk('...and the other six mappings each keep a DISTINCT non-negative int and pass their palette through',
   LUT_MAPPINGS.length === 6

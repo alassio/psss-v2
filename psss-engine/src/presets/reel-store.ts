@@ -95,6 +95,9 @@ export const BUILT_IN_REELS: readonly Reel[] = [
   {
     name: 'Grand Tour',
     // GENERATED — the whole composed library, in library order. Regenerate; do not edit a name by hand.
+    // ⚠️ **REGENERATED 2026-12-19 at 485** (was 486) — the three orbits demos REMOVED with their feature (owner 2026-12-19); the owner's `Chuba Chubs I` and `Chuba Chubs II`, appended at the END.
+    // ⚠️ **REGENERATED 2026-12-18 at 486** (was 489) — the three vortex demos REMOVED with their features (owner 2026-12-18).
+    // ⚠️ **REGENERATED 2026-12-18 at 489** (was 478) — the eleven Phase 60 demos (string art, vortex ink, orbits, double slit), at the END.
     // ⚠️ **REGENERATED 2026-11-23 at 429** (was 421) — the eight Phase 48 demos (limit sets and flames), at the END.
     // ⚠️ **REGENERATED 2026-11-14 at 392** (was 377) — the 15 Phase 41 demos (3 Sierpinski Tetrahedron, 2 Hill Tetrahedron, 8 plants, 2 growth).
     // ⚠️ **REGENERATED 2026-11-13 at 377** (was 375) — the owner's `Jagged Glass` and `Skin of a Snake`, appended at the END.
@@ -705,13 +708,22 @@ export const BUILT_IN_REELS: readonly Reel[] = [
       'Field Lines Vortex Pair',
       'Rose Cymatics',
       'Dual Spiral Wind Cymatics',
-      'Rose Pen Line',
-      'Field Lines Etching',
       'Black Hole & Nebula',
       'Artist gone Mad',
       'Cosmic Maelstrom',
       'Moebius in Watercolors',
       'Earth flowing in Space',
+      'Rose Pen Line',
+      'Field Lines Etching',
+      'Heart to Lace',
+      'Times Table Tour',
+      'String Sculpture',
+      'Double Slit',
+      'Grating Breath',
+      'Chuba Chubs I',
+      'Chuba Chubs II',
+      'Mad Artist',
+      'Psychedelic',
     ],
     playMode: 'random',
     playSeconds: REEL_DEFAULT_SECONDS,

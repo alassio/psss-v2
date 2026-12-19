@@ -11,6 +11,10 @@
  *   §F  a pose is traced in slices — no single frame traces more than its share of the seeds (seeded: one slice)
  *   §G  a stored block is normalised (ranges clamped, the source count kept inside its kind's range)
  *
+ * Phase 60 `60.D21` — the double-slit kind (`slits.ts`) joins §C (the strands' finiteness at the edge geometries),
+ * §F (its slicing: one slice of the STRANDS per frame) and §G (its eight fields clamp); its physics — the
+ * non-crossing, the seed density, the breath glide and the front light — is familycheck §D.
+ *
  * ⚠️ **Every clause first FAILS on a seeded defect** (rules §2).
  */
 let pass = 0, fail = 0;
@@ -20,6 +24,7 @@ const seed = (n, caught, x = '') => { console.log(`  ${caught ? 'CALIB' : 'CALIB
 const C = await import('../src/generators/fieldlines/config.ts');
 const F = await import('../src/generators/fieldlines/fields.ts');
 const G = await import('../src/generators/fieldlines/figure.ts');
+const S = await import('../src/generators/fieldlines/slits.ts');
 const CFGS = [
   { kind: 'dipoles', count: 1, motion: 'precess' }, { kind: 'dipoles', count: 3, motion: 'orbit' },
   { kind: 'charges', count: 4, motion: 'orbit' }, { kind: 'corona', count: 16, lines: 8, motion: 'precess' },
@@ -89,6 +94,17 @@ console.log('\n=== C. finite everywhere ===\n');
     for (const l of F.traceLines(c, t).lines) for (const v of l.pts) { pts++; if (!Number.isFinite(v)) bad++; }
   }
   chk('§C1 no non-finite coordinate for any kind, motion or time', bad === 0 && pts > 10000, `${pts} coordinates, ${bad} non-finite`);
+  // Phase 60 (`60.D21`) — the slits' strands at the edge geometries: the coincident slits (gap 0), the packet
+  // extremes, one and six slits, the window extremes. The node floor is the guard these exercise.
+  let sbad = 0, spts = 0;
+  for (const p of [
+    { slits: 6, gap: 0, width: 0.35, window: 8, strands: 24 },
+    { slits: 2, gap: 2.5, width: 0.01, window: 1, strands: 24 },
+    { slits: 2, gap: 50, width: 10, window: 8, strands: 24 },
+    { slits: 1, gap: 2.5, width: 0.35, window: 5, strands: 24 },
+    { slits: 6, gap: 50, width: 10, window: 1, strands: 24 },
+  ]) for (const st of S.traceSlits(p).strands) for (const v of st.pts) { spts++; if (!Number.isFinite(v)) sbad++; }
+  chk('§C2 the slits strands are finite at every edge geometry', sbad === 0 && spts > 10000, `${spts} coordinates, ${sbad} non-finite`);
 }
 
 console.log('\n=== D. strand order ===\n');
@@ -137,6 +153,12 @@ console.log('\n=== F. slicing ===\n');
   const share = Math.ceil(total / G.SLICES);
   chk('§F1 a pose is traced over SLICES frames: a slice traces at most ceil(total / SLICES) seeds', G.SLICES >= 4 && share < total, `${total} seeds, ${share} per slice over ${G.SLICES}`);
   seed('§F1 sees one slice (the whole pose in one frame)', Math.ceil(total / 1) === total);
+  // Phase 60 (`60.D21`) — the slits' slicing: the same rule over the STRANDS.
+  const sp = { slits: 3, gap: 2.5, width: 0.35, window: 5, strands: 24 };
+  const sTotal = S.traceSlits(sp, 0, 0).total;
+  const sShare = Math.ceil(sTotal / G.SLICES);
+  chk('§F2 a slits pose is traced over SLICES frames: a slice traces at most ceil(total / SLICES) strands', sShare < sTotal && sShare > 0, `${sTotal} strands, ${sShare} per slice over ${G.SLICES}`);
+  seed('§F2 sees one slice (the whole pose in one frame)', Math.ceil(sTotal / 1) === sTotal);
 }
 
 console.log('\n=== G. normalisation ===\n');
@@ -144,6 +166,12 @@ console.log('\n=== G. normalisation ===\n');
   const n = C.normaliseFieldLines({ kind: 'charges', count: 99, lines: 1, length: 99, flow: -1, motion: 'bogus', motionRate: 9, formula: 'bogus' });
   chk('§G1 ranges are clamped, unknown words take the defaults', n.count === 6 && n.lines === 4 && n.length === 4 && n.flow === 0 && n.motion === 'precess' && n.motionRate === 0.5 && n.formula === 'vortexPair');
   chk('§G2 an unknown kind falls back to the default kind', C.normaliseFieldLines({ kind: 'nope' }).kind === 'dipoles');
+  // Phase 60 (`60.D21`) — the double-slit fields clamp to the module's own ranges; the kind survives.
+  const s3 = C.normaliseFieldLines({ kind: 'slits', slits: 99, gap: -5, width: 99, gapBreath: 9, gapBreathRate: 0.5, widthBreath: -1, widthBreathRate: 999, front: -3 });
+  chk('§G3 the double-slit fields clamp to their ranges and the kind survives',
+    s3.kind === 'slits' && s3.slits === 6 && s3.gap === 0 && s3.width === 10 && s3.gapBreath === 5
+    && s3.gapBreathRate === 2 && s3.widthBreath === 0 && s3.widthBreathRate === 120 && s3.front === 0,
+    JSON.stringify(s3));
 }
 
 console.log(`\n${fail ? 'FAIL' : 'PASS'}  fieldlinecheck: ${pass} passed, ${fail} failed`);

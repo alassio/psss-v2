@@ -11,7 +11,8 @@
  *   §D  the registry: the type, the overlay rule (snap / frozen), the export gate, every apply path, the tiles, BOTH panel rows,
  *       the tooltips, the read-only hook
  *   §E  the freeze (`55.D21`): every draw into the trail at Speed 0 is guarded, and the blit's flag is reset after the present
- *   §F  the demo (`55.D19`): `Earth flowing in Space` carries the switch at half its parent's Speed, and is the LAST preset
+ *   §F  the demo (`55.D19`): `Earth flowing in Space` carries the switch at half its parent's Speed. ⚠️ The old §F3
+ *       "it is the LAST preset of all" clause went with the owner's 2026-12-18 overturn — "Earth stays last" was never a decision.
  * Each section carries a seeded defect it must catch. §B–§E are source-shaped by design (a behaviour-neutral rename breaks
  * them; read the assertion before believing a failure is a regression).
  */
@@ -142,11 +143,13 @@ console.log('§F — the demo');
   chk('§F1 the demo exists and carries the switch', !!demo && demo.overlay?.effectsFollowSpeed === true);
   chk('§F2 at half its parent\'s Speed', !!demo && !!parent && near(demo.overlay.speedFactor, (parent.overlay?.speedFactor ?? 1) / 2, 1e-9),
     demo ? `${demo.overlay?.speedFactor} vs ${parent?.overlay?.speedFactor}` : 'missing');
-  chk('§F3 it is the LAST preset of all (55.D19)', names[names.length - 1] === 'Earth flowing in Space', names[names.length - 1]);
   // The declared demos — every other preset has the switch off. Each is its parent at half Speed.
   const DEMOS = { 'Black Hole & Nebula': 'Black Hole', 'Earth flowing in Space': 'Earth at Night' };
   // The owner's further presets with the switch on (not demos of the half-Speed rule): carriers, without the §F5 check.
-  const OWNER_CARRIERS = ['Artist gone Mad', 'Cosmic Maelstrom'];   // the first renamed by the owner 12-02
+  // `Chuba Chubs I` / `Chuba Chubs II` (owner exports 2026-12-19, the "Earth flowing in Space v2" pair) carry it
+  // because the export does — the bodies are verbatim and the switch rides with them.
+  // `Mad Artist` / `Psychedelic` (owner exports 2026-12-19, the "Chuba Chubs II" pair) likewise — measured on both.
+  const OWNER_CARRIERS = ['Artist gone Mad', 'Cosmic Maelstrom', 'Chuba Chubs I', 'Chuba Chubs II', 'Mad Artist', 'Psychedelic'];   // the first renamed by the owner 12-02
   const carriers = names.filter((n) => mgr.get(n).overlay?.effectsFollowSpeed === true);
   chk('§F4 only the declared demos carry the switch (it is off on every existing preset)',
     carriers.length === Object.keys(DEMOS).length + OWNER_CARRIERS.length
@@ -154,7 +157,9 @@ console.log('§F — the demo');
   const halves = Object.entries(DEMOS).filter(([d, par]) => !(mgr.get(d) && mgr.get(par)
     && near(mgr.get(d).overlay.speedFactor, (mgr.get(par).overlay?.speedFactor ?? 1) / 2, 1e-9)));
   chk('§F5 every demo runs at half its parent\'s Speed', halves.length === 0, halves.map(([d]) => d).join(', '));
-  seed('§F3 vs a list whose last entry is another preset', [...names.slice(0, -1), 'Earth at Night'].slice(-1)[0] !== 'Earth flowing in Space');
+  // §F3 (the LAST-preset clause) and its seed went with the owner's 2026-12-18 overturn — "Earth stays last" was never
+  // a decision. The §F2 seed keeps §F seeded (rules §2: a section without a seeded defect proves nothing).
+  seed('§F2 vs a demo at its parent\'s full Speed', !near(parent?.overlay?.speedFactor ?? 1, (parent?.overlay?.speedFactor ?? 1) / 2, 1e-9));
 }
 
 console.log(`\nspeedcheck: ${pass} passed, ${fail} failed${calibFail ? `, ${calibFail} CALIBRATION FAILURES` : ''}`);

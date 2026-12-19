@@ -1625,8 +1625,8 @@ bright, which suits daylight and screenshots more than a screensaver at night.
 Under **Map**, every figure also offers **Crowding** — colour by how crowded a particle's neighbourhood is on screen, so the
 dense knots and crossings take one end of the palette — and **Angle around the centre** — the palette wrapped round the
 middle of the screen in **Folds** wedges that turn once every **Turn** seconds (0 holds them still). A field-line figure
-adds **Field line**, **Field source** and **Field strength**. Like the other field mappings they act on the point and splat
-modes.
+adds **Field line**, **Field source** and **Field strength**; a string-art figure **Chord start** and **Chord length**.
+Like the other field mappings they act on the point and splat modes.
 
 #### 6.2.5 Image — the warp applied to the finished frame
 
@@ -1964,10 +1964,11 @@ Six sections, and the group is **last because it is the least used** — not bec
 
 *The **Fields** group, opened on a preset that uses none of it — all six sections in about one screen,
 which is what they cost when nothing is on. **Three of them are gated and three are not**, and the
-difference is whether the feature has a switch of its own: **Liquid Field**, **Dye Field** and
-**Curl Noise** each show only their **Enable** box, while **Cohesion** and **Fluid Advection** have no
-switch and so always show their rows (both are off at **0** instead). **Physarum Network** is the odd
-one out — no box either, but its **Blend** is its switch, so anything above zero turns it on.*
+difference is whether the feature has a switch of its own: **Liquid Field**, **Dye Field** and **Curl
+Noise** each show only their **Enable** box, while **Cohesion** and **Fluid
+Advection** have no switch and so always show their rows (both are off at **0** instead). **Physarum
+Network** is the odd one out — no box either, but its **Blend** is its switch, so anything above zero
+turns it on.*
 
 ![The same group with every field switched on](manual-images/lab-visual-fx-fields-2.png)
 
@@ -2150,9 +2151,10 @@ condenses into a branching vein network. It costs nothing until **Blend** is rai
 ##### A note on the six field systems
 
 **Curl Noise**, **Cohesion**, **Liquid Field**, **Dye Field**, **Physarum Network** and **Fluid
-Advection** are six quite different simulations, but they all reach the image in the same way: as a
-smooth nudge to where particles are. That means a little goes a long way, and that two of them at once
-will usually fight rather than combine. Add one, judge it, then decide whether you want another.
+Advection** are six quite different simulations, but they all reach the image in
+the same way: as a smooth nudge to where particles are. That means a little goes a long way, and that
+two of them at once will usually fight rather than combine. Add one, judge it, then decide whether you
+want another.
 
 ---
 
@@ -2411,7 +2413,8 @@ The row at the very top chooses which **kind** of figure the preset draws:
 | **Limit set** | A Kleinian necklace, the Apollonian gasket or 3-D sphere dust — one continuous stroke through a fractal set. |
 | **Flame** | A fractal flame: glowing filaments from a few transforms and their variations. |
 | **4-D figure** | A figure in four dimensions — a Hopf fibration of linked circles — turned in 4-D and projected. |
-| **Field lines** | The field lines of a few magnetic poles, electric charges, a corona of small poles or a formula field, moving as their sources move. |
+| **Field lines** | The field lines of a few magnetic poles, electric charges, a corona of small poles or a formula field, moving as their sources move — or the quantum paths behind two or more slits. |
+| **String art** | Straight chords joined across evenly spaced dots on a base curve — circle, ellipse, polygon, rose or a sphere figure — the classic times-table lacework, drawn by one multiplier that glides or tours. |
 
 The rest of the tab changes with this choice, because the kinds have nothing in common to edit: a
 wave slot cannot affect a curve, a turn angle cannot affect a wave, and a flame's transforms belong to it alone.
@@ -3259,7 +3262,7 @@ lines of a few sources, and they move as the sources move:
 
 | Control | What it does |
 |---|---|
-| **Field** | Magnetic poles (loops from pole to pole), electric charges (fans from the positive charges to the negative ones), a corona of small poles on a sphere (arching loops), or a formula. |
+| **Field** | Magnetic poles (loops from pole to pole), electric charges (fans from the positive charges to the negative ones), a corona of small poles on a sphere (arching loops), a formula, or the **Double slit** kind — the quantum paths behind two or more slits (below). |
 | **Formula** | With *Formula*: a saddle, a vortex pair (two whirls turning opposite ways) or a limit cycle (lines spiralling onto a ring). |
 | **Sources** | How many poles or charges (charges alternate positive and negative), or the small poles of the corona. |
 | **Lines** | How many lines leave each source. More lines draw a denser figure from the same particles. |
@@ -3268,6 +3271,48 @@ lines of a few sources, and they move as the sources move:
 | **Motion**, **Motion Rate** | Still, Precess (each pole's axis turns), Orbit (the sources circle each other) or Breathe (their spacing and strength swell and ebb); cycles per second. It follows Speed. |
 
 Colour it with the **Field line**, **Field source** or **Field strength** mapping in Visual FX → Colour.
+
+##### Double slit
+
+The **Double slit** kind trades the sources for slits: it draws the quantum paths behind an interference
+experiment. A wave leaves through two — or up to six — slits, and the paths it guides fan out into the
+fringe pattern. The paths are seeded across the slits in proportion to the wave's strength there, and
+**no two of them ever cross**; more slits make a grating, with its finer fringes.
+
+| Control | Effect |
+|---|---|
+| **Slits** | How many slits the wave leaves through: 2 (a double slit) to 6 (a grating) |
+| **Gap** | The spacing of the adjacent slits — they sit symmetrically about the centre |
+| **Width** | The width of the wave packet leaving each slit — narrower packets spread faster and show more fringes |
+| **Gap breathing**, **Width breathing** | How far the gap or the packet width swings from its value, and one full cycle in seconds — 0 is off, the value stays exact |
+| **Front** | A growing front: the paths light up outward from the slits over this many seconds, then restart (0 = off). It is light only — it never moves the particles |
+
+**Lines**, **Length** and **Flow** work as they do on the other kinds — *Lines* here counting the paths.
+The kind has no sources for **Motion** to move, so its motions are *Flow* streaming the particles along
+the paths, the two breathings — the geometry gliding to each new pose as the gap and the width rise and
+fall — and the front's light sweep. The three colour mappings above apply: *Field source* here means
+which slit a path came from, and *Field strength* the interference the wave carries along each path.
+
+#### String art
+
+When the figure type is **String art**, the wave slots are replaced by a single **String art** section.
+The figure is a **times table of straight chords**: the dots are spaced evenly along a base curve — a
+circle, an ellipse, a polygon, a rose or one of the two sphere figures — and the dot at position *i* is
+joined to the point *k·i* along the base, so one number, the multiplier **k**, draws the whole figure.
+On a circle k = 2 traces the cardioid's envelope, k = 3 the nephroid's, and between them the lacework.
+The particles are laid along the chords — more on the long ones, so every chord reads at the same
+brightness — and the strands keep their order, so trails and ribbons follow a chord from end to end.
+
+| Control | Effect |
+|---|---|
+| **Base** | The curve the dots sit on: *Circle*, *Ellipse*, *Polygon*, *Rose*, *Seam (3-D)* — a tennis-ball curve on the sphere — or *Lantern (3-D)*, latitude rings |
+| **Dots** | How many dots the chords join, 50 to 1000. More dots draw finer lacework from the same multiplier. The **number field** beside it takes any whole number you type (press Enter) — outside 50–1000 it settles back to the nearest end |
+| **Aspect**, **Sides**, **Petals**, **Lobes**, **Amplitude**, **Rings** | The base's own row, one shown at a time: how squashed the ellipse is; the polygon's sides; the rose's petals; how many latitude lobes the seam has and how deep they dip; how many rings the lantern has |
+| **Motion** | How the multiplier moves: *Glide* sweeps **k** between **k min** and **k max** and back over **Period** seconds; *Tour* stops, in order, on the integers of a **Tour list**, lingering **Dwell** seconds on each before easing to the next |
+
+The motion follows **Speed**, and the Shape diagram draws the base and a few of the chords, so the
+construction is visible on its own. Colour it with the **Chord start** and **Chord length** mappings
+(Visual FX → Colour): where along the base a chord begins, and how long it is.
 
 #### Working in the Composer
 

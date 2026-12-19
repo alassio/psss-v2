@@ -267,6 +267,9 @@ export const PALETTE_MAPPING_LABELS: Record<PaletteMapping, string> = {
   fieldLine: 'Field line',
   fieldSource: 'Field source',
   fieldStrength: 'Field strength',
+  // Phase 60 — listed only on a string-art figure.
+  chordStart: 'Chord start',
+  chordLength: 'Chord length',
 };
 
 /** Dropdown order: the six LUT mappings as they were, then `index` last — it is the odd one out. */
@@ -279,4 +282,5 @@ export const PALETTE_MAPPING_ORDER: PaletteMapping[] = [
   // Phase 58 — Crowding and Angle, after the figure-specific ones.
   'crowding', 'angular',
   'fieldLine', 'fieldSource', 'fieldStrength',
+  'chordStart', 'chordLength',
 ];
