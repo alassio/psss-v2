@@ -27,8 +27,14 @@
  * wall-clock ceiling on a shared machine is a flaky gate — the GitHub-hosted runners came in up to
  * ~1.6× off the deriving machine, and both the ≤ 2.5 ms clause (margin 1.31×) and its sort seed
  * (margin 1.35×, the OTHER direction) failed on them while the tree was green everywhere else. The
- * machine-independent properties carry the assertions: the growth window (O(N) scaling) and the
- * sort's cost RATIO to the estimator — both sides measured on the same machine, so speed cancels.
+ * ⚠️ **The sort comparison is REPORTED TOO** (owner 2026-12-20, the deflake follow-up): the first
+ * deflake made "the sort step ≥ 1.3× the whole estimator frame" an assertion — "both sides measured
+ * on the same machine, so speed cancels" — falsified across three stacks: 1.74 on node 24/Windows,
+ * 1.30 on node 22/Windows (surviving a 1.3 gate by 0.4%) and 1.04 in a node 22/Linux container
+ * (the CI failure). The V8 version moves the estimator (1.99 → 2.59 ms), the OS moves the sort
+ * (3.38 → 2.68 ms): a cost ratio between DIFFERENT algorithms is stack-dependent, not speed-invariant.
+ * The one asserted property is the growth window — the same workload class on both sides, measured
+ * 1.92/1.95/1.90 on the three stacks — and its quadratic seed (5.16/5.20/5.36) still catches.
  * The re-derivation is recorded in the phase file.
  */
 import { readFileSync } from 'node:fs';
@@ -597,11 +603,13 @@ const timeBlocks = (fn, blocks, runs, warmup) => {
 
 /* ═══════════════════════════════════════════════════════════════════════════════════════════════ */
 /* §I — THE BUDGET (re-derived, see this file's header): REPORTED, never asserted — a wall-clock  */
-/* ceiling on a shared machine is a flaky gate (owner 2026-12-20). The assertions are the         */
-/* machine-independent properties: the growth window (doubling the count doubles the time) and    */
-/* the sort's cost ratio to the estimator (an O(N log N) frame cannot hide inside the O(N) one).  */
-/* Seeds: a quadratic-shaped growth must land outside the window; a sort-cost collapse must       */
-/* break the ratio clause.                                                                        */
+/* ceiling on a shared machine is a flaky gate (owner 2026-12-20), and so is the sort comparison: */
+/* the first deflake asserted "the sort step ≥ 1.3× the estimator frame", which measured 1.74 on  */
+/* node 24/Windows, 1.30 on node 22/Windows and 1.04 in a Linux/node 22 container — a cost ratio  */
+/* between two DIFFERENT algorithms is stack-dependent (deflake follow-up, owner 2026-12-20). The */
+/* one asserted property is the machine-independent one: the growth window (doubling the count    */
+/* doubles the time) — measured 1.92/1.95/1.90 on the three stacks. Seed: a quadratic-shaped      */
+/* growth must land outside the window (5.16/5.20/5.36 on the three).                             */
 /* ═══════════════════════════════════════════════════════════════════════════════════════════════ */
 {
   const N = 50000;
@@ -619,10 +627,14 @@ const timeBlocks = (fn, blocks, runs, warmup) => {
   chk('§I the growth is linear — 50k/25k in [1.6, 2.5] (O(N): no window rescan, no hidden quadratic)',
     ratio >= 1.6 && ratio <= 2.5, `ratio ${ratio.toFixed(2)}`);
   /*
-   * The sort-based alternative's cost, as a RATIO: the O(N log N) sort step measured against the
-   * whole estimator frame, both on THIS machine — machine speed cancels, the ratio is the same
-   * everywhere (measured 1.77 on the deriving machine; the threshold leaves it 1.36× of headroom).
-   * What it guards: an estimator drifting toward sort-shaped cost collapses the ratio toward 1.
+   * The sort-based alternative's cost — MEASURED AND REPORTED, never asserted (owner 2026-12-20,
+   * the deflake follow-up). The first deflake made "the sort step ≥ 1.3× the whole estimator
+   * frame" an assertion on the grounds that both sides are measured on the same machine, so speed
+   * cancels — falsified across three stacks: 1.74 (node 24/Windows), 1.30 (node 22/Windows —
+   * surviving a 1.3 gate by 0.4%) and 1.04 (node 22/Linux container — the CI failure). The V8
+   * version moves the estimator (1.99 → 2.59 ms), the OS moves the sort (3.38 → 2.68 ms): a cost
+   * ratio between DIFFERENT algorithms is stack-dependent, a value comparison, not a gate. What it
+   * still tells a reader: on the deriving machine a sort-based frame exceeds the ceiling a fortiori.
    */
   curvatureField(pos, N, 600, out);
   const kPos = [];
@@ -637,15 +649,13 @@ const timeBlocks = (fn, blocks, runs, warmup) => {
   }
   ts.sort((a, b) => a - b);
   const sortMed = ts[10];
-  const SORT_RATIO = 1.3;   // the sort step ALONE must cost ≥ 1.3× the whole estimator frame — machine-independent
-  chk(`§I a sort-based frame cannot hide inside the estimator's cost — the sort step ALONE ≥ ${SORT_RATIO}× it`,
-    sortMed >= SORT_RATIO * t.fastest,
-    `sort ${sortMed.toFixed(2)} ms vs estimator ${t.fastest.toFixed(3)} ms — ratio ${(sortMed / t.fastest).toFixed(2)}`);
-  console.log(`        (§I absolute report: the sort step ${sortMed.toFixed(2)} ms vs the ${BUDGET} ms ceiling — on the deriving machine a sort-based frame exceeds it a fortiori)`);
-  /* Seeds (rules §2), both machine-independent:
-     1. a QUADRATIC-shaped growth — the window-rescan defect class — reconstructed at half scale
-        (the ratio predicate is scale-invariant); it must land OUTSIDE the growth window;
-     2. the estimator's cost collapsing onto the sort's — the ratio clause's own defect shape. */
+  console.log(`        (§I sort comparison, REPORTED — not a gate: the sort step ${sortMed.toFixed(2)} ms vs the estimator's`
+    + ` fastest ${t.fastest.toFixed(3)} ms, ratio ${(sortMed / t.fastest).toFixed(2)} — measured 1.74/1.30/1.04 across three stacks`
+    + ` (node 24/Win, node 22/Win, node 22/Linux): a cost ratio between DIFFERENT algorithms is stack-dependent`
+    + ` (owner 2026-12-20); on the deriving machine a sort-based frame exceeds the ${BUDGET} ms ceiling a fortiori)`);
+  /* Seed (rules §2), machine-independent: a QUADRATIC-shaped growth — the window-rescan defect
+     class — reconstructed at half scale (the ratio predicate is scale-invariant); it must land
+     OUTSIDE the growth window. Measured 5.16/5.20/5.36 on the three stacks above. */
   {
     const quadAt = (n) => {
       const a = new Float32Array(n), b = new Float32Array(n);
@@ -659,9 +669,6 @@ const timeBlocks = (fn, blocks, runs, warmup) => {
     seed(`§I the growth window rejects a quadratic-shaped growth (seed ratio ${qRatio.toFixed(2)} ∉ [1.6, 2.5])`,
       (qRatio >= 1.6 && qRatio <= 2.5) ? 0 : 1,
       'the window must see the quadratic defect — a reconstruction that lands inside it calibrates nothing');
-    seed(`§I the sort-ratio clause sees the estimator's cost collapsing onto the sort's (ratio 1.00)`,
-      (sortMed >= SORT_RATIO * sortMed) ? 0 : 1,
-      'if a sort-cost estimator still passes the ratio clause, the clause cannot see the regression it names');
   }
 }
 
