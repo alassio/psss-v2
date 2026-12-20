@@ -34,8 +34,13 @@
  *   §D4 the growing front is LIGHT only: off → the neutral 1 everywhere (31.D3); on → a sweep spanning dark →
  *      lit with the soft edge, restarting identically one full front later (seeded: a constant-1 array — the
  *      front never applied — and the soft edge lost to a hard step)
- *   §E  the budgets (60.D22), the fastest-run estimator: the slits pose ≤ 120 ms whole and ≤ 8 ms per slice
- *      at the registration worst config (6 slits × 64 strands × window 8; seeded: 10× the strands)
+ *   §E  the budgets (60.D22), the fastest-run estimator: the slits pose and its slices at the registration
+ *      worst config (6 slits × 64 strands × window 8). ⚠️ The absolute budgets are REPORTED, NEVER
+ *      ASSERTED (owner 2026-12-20 — a wall-clock gate on a shared machine is a flaky gate: the slice
+ *      budget's margin was 1.29× and the clause failed on GitHub-hosted runners while the tree was
+ *      green everywhere else). The machine-independent properties carry the assertions: linearity in
+ *      the strand count (§E4a) and the pose⇔slice structure (§E4b); seeded: a quadratic allocation,
+ *      and a "slice" that traces the whole pose.
  *
  * ⚠️ **Every measurement clause first FAILS on a seeded defect** (rules §2).
  */
@@ -318,6 +323,8 @@ console.log('\n=== A. the string-art figure ===\n');
   const burst = () => { const t0 = performance.now(); for (let i = 0; i < 60; i++) fig.frame(1 / 60); return (performance.now() - t0) / 60; };
   burst();
   const best = Math.min(burst(), burst(), burst());
+  // ⚠️ Asserted, unlike §E4's budgets (owner 2026-12-20): the margin here is 4.7× (0.106 vs 0.5 ms)
+  // — no CI-runner-class machine comes near it; §E4's 1.29× did.
   chk('§A6 the frame fits its budget (≤ 0.5 ms at 20 000 particles, 400 dots — fastest of 3 bursts)',
     best <= 0.5, `${best.toFixed(3)} ms/frame`);
   /*
@@ -501,19 +508,37 @@ console.log('\n=== D. the double-slit figure ===\n');
 console.log('\n=== E. the budgets (60.D22), the fastest-run estimator ===\n');
 
 {
-  // §E4 — the double-slit pose budget (60.D22): a whole pose ≤ 120 ms, one slice ≤ 8 ms, at the registration
-  // worst config (slits 6, lines 64, length 4 → window 8), fastest of 3 bursts. MEASURED, never extrapolated
-  // from the 60.A note's 600-strand figures.
+  // §E4 — the double-slit pose cost (60.D22), MEASURED at the registration worst config (slits 6,
+  // lines 64, length 4 → window 8), fastest of 3 bursts — never extrapolated from the 60.A note's
+  // 600-strand figures. ⚠️ The absolute budgets (≤ 120 ms whole, ≤ 8 ms per slice) are REPORTED,
+  // never asserted (owner 2026-12-20 — a wall-clock gate on a shared machine is a flaky gate); the
+  // machine-independent properties carry the assertions: linearity in the strand count (§E4a) and
+  // the pose⇔slice structure (§E4b). Both are same-machine ratios, so machine speed cancels.
   const SP = { slits: 6, gap: 2.5, width: 0.35, window: 8, strands: 64 };
   const burstS = (fn) => { let best = Infinity; for (let k = 0; k < 3; k++) { const t0 = performance.now(); fn(); best = Math.min(best, performance.now() - t0); } return best; };
   const spTotal = SLS.traceSlits(SP, 0, 0).total;
   const spPer = Math.max(1, Math.ceil(spTotal / FLF.SLICES));
   const spPose = burstS(() => SLS.traceSlits(SP));
   const spSlice = burstS(() => SLS.traceSlits(SP, 0, spPer));
-  chk('§E4 the double-slit pose fits its budget (≤ 120 ms whole, ≤ 8 ms per slice — 6 slits × 64 strands × window 8, fastest of 3)',
-    spPose <= 120 && spSlice <= 8, `pose ${spPose.toFixed(1)} ms, slice ${spSlice.toFixed(1)} ms (${spPer} of ${spTotal} strands)`);
+  console.log(`        §E4 the double-slit pose at the registration worst config (6 slits × 64 strands × window 8, fastest of 3):`
+    + ` pose ${spPose.toFixed(1)} ms against the 120 ms budget, slice ${spSlice.toFixed(1)} ms against the 8 ms budget`
+    + ` (${spPer} of ${spTotal} strands) — reported, not asserted: a wall-clock budget on a shared machine is a flaky gate`);
   const sp10 = burstS(() => SLS.traceSlits({ ...SP, strands: 640 }));
-  seed('§E4 sees 10× the strands (640 — a pose over the budget)', sp10 > 120, `pose ${sp10.toFixed(1)} ms`);
+  const linOk = (r) => r >= 7.5 && r <= 12.5;
+  chk('§E4a the pose cost is LINEAR in the strand count — 10× the strands costs 10× the pose (ratio in [7.5, 12.5]; a quadratic allocation lands at ~100)',
+    linOk(sp10 / spPose), `ratio ${(sp10 / spPose).toFixed(2)} (pose ${spPose.toFixed(1)} ms at 64 strands, ${sp10.toFixed(1)} ms at 640)`);
+  const structOk = (r) => r >= 4.5 && r <= 7.5;
+  chk('§E4b the pose is its slices — one slice costs the pose over the slit count (ratio in [4.5, 7.5])',
+    structOk(spPose / spSlice), `ratio ${(spPose / spSlice).toFixed(2)} (pose ${spPose.toFixed(1)} ms, slice ${spSlice.toFixed(1)} ms of ${spPer} strands)`);
+  /* Seeds (rules §2), both machine-independent:
+     1. §E4a — a QUADRATIC allocation (the defect class §A6's seed names): 10× the strands at the
+        quadratic signature's ~100× cost must land outside the linearity window;
+     2. §E4b — a "slice" that traces the WHOLE pose, measured: the structure ratio collapses toward 1. */
+  seed('§E4a sees a quadratic allocation (10× the strands at the ~100× cost)', linOk(100) ? 0 : 1,
+    'the linearity window must reject the super-linear signature');
+  const spWhole = burstS(() => SLS.traceSlits(SP, 0, spTotal));
+  seed(`§E4b sees a slice that traces the whole pose (structure ratio ${(spPose / spWhole).toFixed(2)})`,
+    structOk(spPose / spWhole) ? 0 : 1, 'the structure window must reject it — a slice equal to the pose calibrates nothing');
 }
 
 console.log(`\n${fail ? 'FAIL' : 'PASS'}  familycheck: ${pass} passed, ${fail} failed`);

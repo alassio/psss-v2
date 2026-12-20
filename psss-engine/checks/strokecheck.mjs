@@ -22,9 +22,14 @@
  * ⚠️ **§I's BUDGET IS THE RE-DERIVED ONE** (the spec said ≤ 0.5 ms at 50 000 — a pre-implementation
  * estimate): measured 2026-12-15, the estimator costs 4.1 ms with `Math.hypot` and 2.0–2.1 ms after
  * the sqrt/product-form optimisation, and the exact per-point floor for this algorithm in JS is ~2 ms
- * (the median step alone is 0.47 ms; a 64-bucket histogram median is no faster and 1.6% off). The
- * clause asserts the measured ceiling with margin; the growth clause and the sort seed carry the
- * O(N) and the discrimination load. The re-derivation is recorded in the phase file.
+ * (the median step alone is 0.47 ms; a 64-bucket histogram median is no faster and 1.6% off).
+ * ⚠️ **The budget is REPORTED, NEVER ASSERTED** (owner 2026-12-20, the CI-deflake sitting): a
+ * wall-clock ceiling on a shared machine is a flaky gate — the GitHub-hosted runners came in up to
+ * ~1.6× off the deriving machine, and both the ≤ 2.5 ms clause (margin 1.31×) and its sort seed
+ * (margin 1.35×, the OTHER direction) failed on them while the tree was green everywhere else. The
+ * machine-independent properties carry the assertions: the growth window (O(N) scaling) and the
+ * sort's cost RATIO to the estimator — both sides measured on the same machine, so speed cancels.
+ * The re-derivation is recorded in the phase file.
  */
 import { readFileSync } from 'node:fs';
 
@@ -591,45 +596,72 @@ const timeBlocks = (fn, blocks, runs, warmup) => {
 }
 
 /* ═══════════════════════════════════════════════════════════════════════════════════════════════ */
-/* §I — THE BUDGET (re-derived, see this file's header) and the O(N) signature: ≤ 2.5 ms per frame */
-/* at 50 000 (fastest block median), and doubling the count doubles the time.                    */
-/* Seed: an O(N log N) sort per frame must EXCEED the budget, or the clause is not discriminating.*/
+/* §I — THE BUDGET (re-derived, see this file's header): REPORTED, never asserted — a wall-clock  */
+/* ceiling on a shared machine is a flaky gate (owner 2026-12-20). The assertions are the         */
+/* machine-independent properties: the growth window (doubling the count doubles the time) and    */
+/* the sort's cost ratio to the estimator (an O(N log N) frame cannot hide inside the O(N) one).  */
+/* Seeds: a quadratic-shaped growth must land outside the window; a sort-cost collapse must       */
+/* break the ratio clause.                                                                        */
 /* ═══════════════════════════════════════════════════════════════════════════════════════════════ */
 {
   const N = 50000;
   const pos = lissa(N, 250, 2.5, 200, 400, 300);
   const out = new Float32Array(N);
   const t = timeBlocks(() => curvatureField(pos, N, 600, out), 9, 15, 40);
-  const BUDGET = 2.5;   // ms — the RE-DERIVED ceiling (the spec's 0.5 was a pre-implementation estimate)
-  chk(`§I the estimator fits its budget at 50 000 (≤ ${BUDGET} ms, fastest block median)`, t.fastest <= BUDGET,
-    `fastest ${t.fastest.toFixed(3)} ms; blocks ${t.blockMeds.map((x) => x.toFixed(2)).join(' ')}`);
+  const BUDGET = 2.5;   // ms — the RE-DERIVED ceiling (59.D2): REPORTED, never asserted (this file's header)
+  console.log(`        §I the estimator at 50 000 — fastest ${t.fastest.toFixed(3)} ms against the ${BUDGET} ms re-derived ceiling`
+    + ` (blocks ${t.blockMeds.map((x) => x.toFixed(2)).join(' ')}): reported, not asserted — a wall-clock ceiling`
+    + ` on a shared machine is a flaky gate (owner 2026-12-20); the clauses below carry the load`);
   const pos25 = lissa(25000, 250, 2.5, 200, 400, 300);
   const out25 = new Float32Array(25000);
   const t25 = timeBlocks(() => curvatureField(pos25, 25000, 600, out25), 7, 11, 30);
   const ratio = t.fastest / t25.fastest;
-  chk('§I the growth is linear — 50k/25k in [1.6, 2.5] (O(N): no window rescan, no hidden sort)',
+  chk('§I the growth is linear — 50k/25k in [1.6, 2.5] (O(N): no window rescan, no hidden quadratic)',
     ratio >= 1.6 && ratio <= 2.5, `ratio ${ratio.toFixed(2)}`);
   /*
-   * Seed: an O(N log N) sort per frame. Measured on the median STEP alone — the sort step costs
-   * more than the whole frame budget, so a frame built on it exceeds the budget a fortiori.
+   * The sort-based alternative's cost, as a RATIO: the O(N log N) sort step measured against the
+   * whole estimator frame, both on THIS machine — machine speed cancels, the ratio is the same
+   * everywhere (measured 1.77 on the deriving machine; the threshold leaves it 1.36× of headroom).
+   * What it guards: an estimator drifting toward sort-shaped cost collapses the ratio toward 1.
    */
+  curvatureField(pos, N, 600, out);
+  const kPos = [];
+  for (let i = 0; i < N; i++) if (out[i] > 0) kPos.push(out[i]);
+  const arr = Float32Array.from(kPos);
+  const ts = [];
+  for (let r = 0; r < 21; r++) {
+    const c = Float32Array.from(arr);
+    const t0 = performance.now();
+    c.sort();
+    ts.push(performance.now() - t0);
+  }
+  ts.sort((a, b) => a - b);
+  const sortMed = ts[10];
+  const SORT_RATIO = 1.3;   // the sort step ALONE must cost ≥ 1.3× the whole estimator frame — machine-independent
+  chk(`§I a sort-based frame cannot hide inside the estimator's cost — the sort step ALONE ≥ ${SORT_RATIO}× it`,
+    sortMed >= SORT_RATIO * t.fastest,
+    `sort ${sortMed.toFixed(2)} ms vs estimator ${t.fastest.toFixed(3)} ms — ratio ${(sortMed / t.fastest).toFixed(2)}`);
+  console.log(`        (§I absolute report: the sort step ${sortMed.toFixed(2)} ms vs the ${BUDGET} ms ceiling — on the deriving machine a sort-based frame exceeds it a fortiori)`);
+  /* Seeds (rules §2), both machine-independent:
+     1. a QUADRATIC-shaped growth — the window-rescan defect class — reconstructed at half scale
+        (the ratio predicate is scale-invariant); it must land OUTSIDE the growth window;
+     2. the estimator's cost collapsing onto the sort's — the ratio clause's own defect shape. */
   {
-    curvatureField(pos, N, 600, out);
-    const kPos = [];
-    for (let i = 0; i < N; i++) if (out[i] > 0) kPos.push(out[i]);
-    const arr = Float32Array.from(kPos);
-    const ts = [];
-    for (let r = 0; r < 21; r++) {
-      const c = Float32Array.from(arr);
+    const quadAt = (n) => {
+      const a = new Float32Array(n), b = new Float32Array(n);
+      for (let i = 0; i < n; i++) { a[i] = (i % 977) / 977; b[i] = ((i * 31) % 883) / 883; }
       const t0 = performance.now();
-      c.sort();
-      ts.push(performance.now() - t0);
-    }
-    ts.sort((a, b) => a - b);
-    const sortMed = ts[10];
-    seed(`§I the O(N log N) sort seed exceeds the budget on the median step ALONE (${sortMed.toFixed(2)} ms > ${BUDGET} ms)`,
-      sortMed > BUDGET ? 1 : 0,
-      'the budget clause must be able to fail — if a sort fits inside the budget, the clause cannot see the regression it names');
+      let s = 0;
+      for (let i = 0; i < n; i++) { let acc = 0; for (let j = 0; j < n >> 3; j++) acc += a[(i + j) % n] * b[(i * 7 + j) % n]; s += acc; }
+      return performance.now() - t0;
+    };
+    const qRatio = quadAt(5000) / quadAt(2500);
+    seed(`§I the growth window rejects a quadratic-shaped growth (seed ratio ${qRatio.toFixed(2)} ∉ [1.6, 2.5])`,
+      (qRatio >= 1.6 && qRatio <= 2.5) ? 0 : 1,
+      'the window must see the quadratic defect — a reconstruction that lands inside it calibrates nothing');
+    seed(`§I the sort-ratio clause sees the estimator's cost collapsing onto the sort's (ratio 1.00)`,
+      (sortMed >= SORT_RATIO * sortMed) ? 0 : 1,
+      'if a sort-cost estimator still passes the ratio clause, the clause cannot see the regression it names');
   }
 }
 

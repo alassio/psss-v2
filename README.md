@@ -1,8 +1,8 @@
 # PSSS V2 — new generation Particle Systems Screen Saver
 
-<!-- LATEST-RELEASE:BEGIN — generated from release-notes/v1.36.0.md; edit that file, never this block -->
-> **🆕 Latest release: [v1.36.0](https://github.com/alassio/psss-v2/releases/tag/v1.36.0)** — **Two new kinds of moving figure, and nine new presets at the end of the library.** *String art* draws the classic times-table lacework: straight chords joined across evenly spaced dots on a circle, an ellipse, a polygon, a rose or a sphere figure — one multiplier joins the dot at position *i* to the point *k·i*, and it glides between multipliers or tours through a list of them. The *Field lines* figure gains the *Double slit* kind: the quantum paths behind two or more slits, fanning into the fringe pattern, never crossing, with the slit gap and the packet width breathing and a front of light sweeping outward. *Heart to Lace*, *Times Table Tour*, *String Sculpture*, *Double Slit* and *Grating Breath* ship as demos of the two kinds; *Chuba Chubs I*, *Chuba Chubs II*, *Mad Artist* and *Psychedelic* join them at the end of the list.
-> [What's new, and the downloads →](https://github.com/alassio/psss-v2/releases/tag/v1.36.0)
+<!-- LATEST-RELEASE:BEGIN — generated from release-notes/v1.36.1.md; edit that file, never this block -->
+> **🆕 Latest release: [v1.36.1](https://github.com/alassio/psss-v2/releases/tag/v1.36.1)** — **The engine itself is unchanged — the release checks are now machine-independent.** Every preset, renderer and control behaves exactly as in v1.36.0. This release carries a build-system fix: the verify pipeline's two absolute timing gates were calibrated on the development machine and could fail on the slower machines the CI runners are; they now report their timings and assert machine-independent properties instead.
+> [What's new, and the downloads →](https://github.com/alassio/psss-v2/releases/tag/v1.36.1)
 <!-- LATEST-RELEASE:END -->
 
 [![A live frame from the PSSS V2 engine — click to run it in your browser](manual-images/hero.png)](https://alassio.github.io/psss-v2/)
