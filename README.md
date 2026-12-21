@@ -1,8 +1,8 @@
 # PSSS V2 — new generation Particle Systems Screen Saver
 
-<!-- LATEST-RELEASE:BEGIN — generated from release-notes/v1.36.1.md; edit that file, never this block -->
-> **🆕 Latest release: [v1.36.1](https://github.com/alassio/psss-v2/releases/tag/v1.36.1)** — **The engine itself is unchanged — the release checks are now machine-independent.** Every preset, renderer and control behaves exactly as in v1.36.0. This release carries a build-system fix: the verify pipeline's two absolute timing gates were calibrated on the development machine and could fail on the slower machines the CI runners are; they now report their timings and assert machine-independent properties instead.
-> [What's new, and the downloads →](https://github.com/alassio/psss-v2/releases/tag/v1.36.1)
+<!-- LATEST-RELEASE:BEGIN — generated from release-notes/v1.37.0.md; edit that file, never this block -->
+> **🆕 Latest release: [v1.37.0](https://github.com/alassio/psss-v2/releases/tag/v1.37.0)** — **Three new string-art bases, one new control and three new demos.** String art grows a lemniscate (the infinity curve), a superellipse — one rounded square, dialled from circle to near-rectangle by a new **Squarishness** control — and an astroid (a four-cusped star); the times table now weaves its lace on all nine base curves. This release also carries the release-check fix that was pending under v1.36.2: one of v1.36.1's machine-independent verify gates was itself machine-dependent, and now reports its measurement instead of asserting it.
+> [What's new, and the downloads →](https://github.com/alassio/psss-v2/releases/tag/v1.37.0)
 <!-- LATEST-RELEASE:END -->
 
 [![A live frame from the PSSS V2 engine — click to run it in your browser](manual-images/hero.png)](https://alassio.github.io/psss-v2/)

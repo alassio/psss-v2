@@ -24,8 +24,12 @@
  *   §A6 the frame fits its budget (`60.D22`): ≤ 0.5 ms/frame at 20 000 particles, 400 dots (seeded:
  *      the quadratic allocation this module used to carry — per-particle assignment, O(n·m) = 8M
  *      deficit-scan steps at the clause's own size)
- *   §A7 a stored block is normalised (ranges clamped, the tour filtered, kMax ≥ kMin, and the
- *      never-list: a spiral base is not a base)
+ *   §A7 a stored block is normalised (ranges clamped — including the squarishness of `61.D2` — the tour filtered,
+ *      kMax ≥ kMin, and the never-list: a spiral base is not a base)
+ *   §A8 the three new bases (`61.D1`) satisfy their implicit forms at the read points (the p189-measured gate)
+ *   §A9 the three new bases are closed, flat and inside the unit box
+ *   §A10 superellipse n = 2 reproduces the circle base (the identity of the family)
+ *   §A11 the new bases' chord steps are uniform — the arc-length table's purpose (seeded: the raw-parameter read)
  *   §D1 the double-slit paths never cross (Bohmian: the sorted transverse order of the seeds is preserved at
  *      every step; seeded: a per-strand velocity perturbation — the flow is no longer a field's, crossings appear)
  *   §D2 the seed density matches |ψ₀|² (χ² over bins of the seed range; seeded: uniform seeds)
@@ -364,6 +368,98 @@ console.log('\n=== A. the string-art figure ===\n');
     C.normaliseChords({ kMin: 10, kMax: 2 }).kMax === 10);
   chk('§A7e unknown words take the defaults',
     C.normaliseChords({ base: 'nope', motion: 'bogus' }).base === 'circle' && C.normaliseChords({ base: 'nope', motion: 'bogus' }).motion === 'glide');
+  chk('§A7f the squarishness is clamped to 2–8 and garbage takes the default (`61.D2`)',
+    C.normaliseChords({ squarish: 50 }).squarish === 8 && C.normaliseChords({ squarish: 0.5 }).squarish === 2
+    && C.normaliseChords({ squarish: NaN }).squarish === C.CHORDS_DEFAULTS.squarish);
+  seed('§A7f sees an unclamped squarishness (the raw input against the bound)', 50 > 8, 'raw 50 against the 8 bound');
+}
+
+/* ── A8–A11 — Phase 61's three flat bases (61.D1): the closed forms, the table, the identity ── */
+{
+  // The tolerances are the probe p189's MEASURED bounds (p189-chords-bases-data.json):
+  // residuals ≤ 1.75e-06 at the read points (gate 1e-4); table-vs-reference ≤ 8.8e-07; the n=2 ≡ circle
+  // deviation ≤ 2.9e-07 (gate 1e-5); chord-step sd/mean ≤ 5e-4 (gate 0.01 — the raw-parameter seed this
+  // clause exists to catch measures 0.12–2.63 there).
+  const pts = (base, over, n) => {
+    const curve = B.baseCurve(C.normaliseChords({ base, ...over }));
+    const out = [];
+    for (let i = 0; i < n; i++) { const o = { x: 0, y: 0, z: 0 }; curve.at(i / n, o); out.push([o.x, o.y, o.z]); }
+    return out;
+  };
+  const resLemn = (p) => (p[0] * p[0] + p[1] * p[1]) ** 2 - (p[0] * p[0] - p[1] * p[1]);
+  const resAst = (p) => Math.abs(p[0]) ** (2 / 3) + Math.abs(p[1]) ** (2 / 3) - 1;
+  const resSup = (n) => (p) => Math.abs(p[0]) ** n + Math.abs(p[1]) ** n - 1;
+  // The raw closed forms (61.D6), independent of the engine's — the seeds read them directly.
+  const rawLemn = (th) => { const s2 = Math.sin(th) ** 2; return [Math.cos(th) / (1 + s2), Math.sin(th) * Math.cos(th) / (1 + s2)]; };
+  const rawSup = (th, n) => { const e = 2 / n; return [Math.sign(Math.cos(th)) * Math.abs(Math.cos(th)) ** e, Math.sign(Math.sin(th)) * Math.abs(Math.sin(th)) ** e]; };
+  // The classic misreading of the exponent: |cos θ|^n instead of |cos θ|^(2/n).
+  const wrongExp = (th, n) => [Math.sign(Math.cos(th)) * Math.abs(Math.cos(th)) ** n, Math.sign(Math.sin(th)) * Math.abs(Math.sin(th)) ** n];
+
+  // §A8 — the equation residual at the read points.
+  let worst = 0;
+  for (const [base, over, res] of [['lemniscate', {}, resLemn], ['astroid', {}, resAst],
+    ['superellipse', { squarish: 3 }, resSup(3)], ['superellipse', { squarish: 8 }, resSup(8)]]) {
+    for (const p of pts(base, over, 400)) worst = Math.max(worst, Math.abs(res(p)));
+  }
+  chk('§A8 the three new bases satisfy their implicit forms at the 400 read points (≤ 1e-4; p189 measured 1.75e-06)',
+    worst <= 1e-4, `worst ${worst.toExponential(2)}`);
+  let seededA8 = 0;
+  for (let i = 0; i < 400; i++) { const p = wrongExp(2 * Math.PI * i / 400, 8); seededA8 = Math.max(seededA8, Math.abs(resSup(8)(p))); }
+  seed('§A8 sees the wrong exponent form (|cos θ|^n instead of |cos θ|^(2/n))', seededA8 > 1e-4, `worst ${seededA8.toFixed(3)}`);
+  let seededA8b = 0;
+  for (let i = 0; i < 400; i++) { const th = 2 * Math.PI * i / 400; seededA8b = Math.max(seededA8b, Math.abs(resLemn([Math.cos(th), Math.sin(th)]))); }
+  seed('§A8 sees a base falling through to the circle default', seededA8b > 1e-4, `worst ${seededA8b.toFixed(3)}`);
+
+  // §A9 — closure and planarity.
+  let open = 0, flat = 0, extent = 0;
+  for (const base of ['lemniscate', 'astroid', 'superellipse']) {
+    const curve = B.baseCurve(C.normaliseChords({ base, squarish: 3 }));
+    const a = { x: 0, y: 0, z: 0 }, b = { x: 0, y: 0, z: 0 };
+    curve.at(0, a); curve.at(1 - 1e-9, b);
+    open = Math.max(open, Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z));
+    for (const p of pts(base, { squarish: 3 }, 200)) { flat = Math.max(flat, Math.abs(p[2])); extent = Math.max(extent, Math.abs(p[0]), Math.abs(p[1])); }
+  }
+  chk('§A9 the three new bases are closed, flat and inside the unit box (closure ≤ 1e-6, z = 0, extent ≤ 1+1e-9)',
+    open <= 1e-6 && flat === 0 && extent <= 1 + 1e-9, `open ${open.toExponential(2)}, z ${flat}, extent ${extent.toFixed(6)}`);
+  const P9 = []; for (let i = 0; i < 360; i++) P9.push(rawLemn(2 * Math.PI * i / 400));
+  const seededA9 = Math.hypot(P9[0][0] - P9[359][0], P9[0][1] - P9[359][1]);
+  seed('§A9 sees a truncated parameter range (the curve stops before closing)', seededA9 > 1e-6, `gap ${seededA9.toFixed(4)}`);
+
+  // §A10 — the identity: n = 2 IS the circle.
+  const sup2 = B.baseCurve(C.normaliseChords({ base: 'superellipse', squarish: 2 }));
+  let dev = 0;
+  for (let i = 0; i < 2000; i++) {
+    const s = i / 2000; const o = { x: 0, y: 0, z: 0 }; sup2.at(s, o);
+    dev = Math.max(dev, Math.hypot(o.x - Math.cos(2 * Math.PI * s), o.y - Math.sin(2 * Math.PI * s)));
+  }
+  chk('§A10 superellipse n = 2 reproduces the circle base (≤ 1e-5; p189 measured 2.9e-07)', dev <= 1e-5, `dev ${dev.toExponential(2)}`);
+  let seededA10 = 0;
+  for (let i = 0; i < 400; i++) { const th = 2 * Math.PI * i / 400; const p = wrongExp(th, 2);
+    seededA10 = Math.max(seededA10, Math.hypot(p[0] - Math.cos(th), p[1] - Math.sin(th))); }
+  seed('§A10 sees n = 2 with the wrong exponent form', seededA10 > 1e-5, `dev ${seededA10.toFixed(4)}`);
+
+  // §A11 — uniformity: the table's whole purpose.
+  const stepSd = (P) => {
+    const n = P.length; let mean = 0; const d = [];
+    for (let i = 0; i < n; i++) {
+      const a = P[i], b = P[(i + 1) % n];
+      const L = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
+      d.push(L); mean += L;
+    }
+    mean /= n; let sd = 0; for (const L of d) sd += (L - mean) ** 2;
+    return Math.sqrt(sd / n) / mean;
+  };
+  let worstSd = 0;
+  for (const [base, over] of [['lemniscate', {}], ['astroid', {}], ['superellipse', { squarish: 3 }], ['superellipse', { squarish: 8 }]])
+    for (const n of [400, 1000]) worstSd = Math.max(worstSd, stepSd(pts(base, over, n)));
+  chk('§A11 the new bases\' chord steps are uniform (sd/mean ≤ 0.01 at 400 and 1000 dots; p189 measured ≤ 5e-4)',
+    worstSd <= 0.01, `worst sd/mean ${worstSd.toFixed(5)}`);
+  let seededA11 = 0;
+  for (const f of [(i) => rawLemn(2 * Math.PI * i / 400), (i) => rawSup(2 * Math.PI * i / 400, 8)]) {
+    const P = []; for (let i = 0; i < 400; i++) P.push([...f(i), 0]);
+    seededA11 = Math.max(seededA11, stepSd(P));
+  }
+  seed('§A11 sees the raw parameter read (uniform θ, not arc length)', seededA11 > 0.01, `seeded sd/mean ${seededA11.toFixed(4)}`);
 }
 
 console.log('\n=== D. the double-slit figure ===\n');

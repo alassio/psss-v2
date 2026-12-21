@@ -125,8 +125,9 @@ export const FIGURE_TYPES: readonly FigureTypeEntry[] = [
   {
     key: 'chords',
     label: 'String art',
-    description: 'A times table of straight chords on a circle, an ellipse, a polygon, a rose or a sphere — '
-      + 'their envelopes are the cardioid, the nephroid and the lacework; the multiplier glides or tours.',
+    description: 'A times table of straight chords on a circle, an ellipse, a polygon, a rose, a lemniscate, a '
+      + 'superellipse, an astroid or a sphere — their envelopes are the cardioid, the nephroid and the lacework; '
+      + 'the multiplier glides or tours.',
     configKey: 'chords',
     selectable: true,
     motion: 'intrinsic',

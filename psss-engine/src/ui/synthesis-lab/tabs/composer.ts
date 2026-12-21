@@ -4643,7 +4643,7 @@ export class ComposerTab implements TabModule {
     const cfg = normaliseChords(this.liveChords());
     const L = (): ChordsConfig => normaliseChords(this.liveChords());
     sec.appendChild(this.iterSelectRow('Base', TAB_TIPS['composer.chordsBase']!,
-      [['circle', 'Circle'], ['ellipse', 'Ellipse'], ['polygon', 'Polygon'], ['rose', 'Rose'], ['seam', 'Seam (3-D)'], ['lantern', 'Lantern (3-D)']],
+      [['circle', 'Circle'], ['ellipse', 'Ellipse'], ['polygon', 'Polygon'], ['rose', 'Rose'], ['lemniscate', 'Lemniscate'], ['superellipse', 'Superellipse'], ['astroid', 'Astroid'], ['seam', 'Seam (3-D)'], ['lantern', 'Lantern (3-D)']],
       cfg.base, (v) => this.patchChords((x) => { x.base = v as ChordsConfig['base']; })).row);
     const dotsRow = this.framingRow('Dots', TAB_TIPS['composer.chordsDots']!, {
       min: 50, max: 1000, step: 1, get: () => L().dots, set: (v) => this.patchChords((x) => { x.dots = Math.round(v); }),
@@ -4696,6 +4696,13 @@ export class ComposerTab implements TabModule {
       sec.appendChild(this.framingRow('Petals', TAB_TIPS['composer.chordsPetals']!, {
         min: 2, max: 7, step: 1, get: () => L().petals, set: (v) => this.patchChords((x) => { x.petals = Math.round(v); }),
         fmt: (v) => String(Math.round(v)),
+      }));
+    } else if (cfg.base === 'superellipse') {
+      // Phase 61 (`61.5`): the superellipse's own row — continuous like Aspect; lemniscate and astroid have NO row
+      // (a row for a base that is not live would be invariant 25's inert control).
+      sec.appendChild(this.framingRow('Squarishness', TAB_TIPS['composer.chordsSquarish']!, {
+        min: 2, max: 8, step: 0.05, get: () => L().squarish, set: (v) => this.patchChords((x) => { x.squarish = v; }),
+        fmt: (v) => v.toFixed(2),
       }));
     } else if (cfg.base === 'seam') {
       sec.appendChild(this.framingRow('Lobes', TAB_TIPS['composer.chordsLobes']!, {

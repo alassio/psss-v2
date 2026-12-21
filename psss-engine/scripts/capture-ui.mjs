@@ -324,6 +324,10 @@ const EXTRA_SHOTS = [
   { tab: 'composer', file: 'lab-composer-flame', preset: 'Flame Grand Julian', scrollTo: 'Depth from Colour' },
   // Phase 49 — the 4-D figure section (the Hopf fibration).
   { tab: 'composer', file: 'lab-composer-fourd', preset: 'Hopf Torus Flow', scrollTo: 'Latitude' },
+  // Phase 61 (`61.8`) — the String art section with the Base on the NEW Superellipse: the picker's new entry
+  // as the selected value, and the Squarishness row below it — invariant 25: the row exists on this base
+  // only, so the shot switches the base first (`options` runs before `scrollTo`, the runner's documented order).
+  { tab: 'composer', file: 'lab-composer-chords-super', preset: 'Heart to Lace', options: ['Superellipse'], scrollTo: 'Squarishness' },
 
   /*
    * ---- Materials ----

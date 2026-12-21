@@ -7,7 +7,7 @@
  * Probes: `p109c` (the flat bases) and `p110b` (the sphere bases).
  */
 
-export type ChordsBase = 'circle' | 'ellipse' | 'polygon' | 'rose' | 'seam' | 'lantern';
+export type ChordsBase = 'circle' | 'ellipse' | 'polygon' | 'rose' | 'lemniscate' | 'superellipse' | 'astroid' | 'seam' | 'lantern';
 export type ChordsMotion = 'glide' | 'tour';
 
 export interface ChordsConfig {
@@ -20,6 +20,9 @@ export interface ChordsConfig {
   sides: number;
   /** Rose: petals p, 2–7 (`60.D6`, r = cos(pθ)). */
   petals: number;
+  /** Superellipse: the squarishness exponent n, 2–8 — n = 2 IS the circle, n → 8 the rounded rectangle (`61.D2`;
+   *  the probe's default is 3, `p189`). Continuous, never rounded (the aspect/seamAmp pattern). */
+  squarish: number;
   /** Seam: the latitude lobes (1–6) and their amplitude (lat = seamAmp·sin(2π·s·lobes)) — the tennis-ball curve, `p110b`. */
   lobes: number;
   seamAmp: number;
@@ -38,16 +41,18 @@ export interface ChordsConfig {
 }
 
 export const CHORDS_DEFAULTS: Readonly<ChordsConfig> = {
-  base: 'circle', dots: 400, aspect: 0.6, sides: 6, petals: 5, lobes: 2, seamAmp: 0.5, rings: 9,
+  base: 'circle', dots: 400, aspect: 0.6, sides: 6, petals: 5, squarish: 3, lobes: 2, seamAmp: 0.5, rings: 9,
   motion: 'glide', kMin: 2, kMax: 12, period: 16, tour: [2, 3, 4, 5, 7, 9], dwell: 2,
 };
 
-export const CHORD_BASES: readonly ChordsBase[] = ['circle', 'ellipse', 'polygon', 'rose', 'seam', 'lantern'];
+export const CHORD_BASES: readonly ChordsBase[] = ['circle', 'ellipse', 'polygon', 'rose', 'lemniscate', 'superellipse', 'astroid', 'seam', 'lantern'];
 export const CHORD_MOTIONS: readonly ChordsMotion[] = ['glide', 'tour'];
 /**
  * ⚠️ `60.D6` (probe): the FIRST sphere attempt — dots along a Fibonacci spiral — gave a shapeless tangle: that index
- * order lacks the regular structure the envelopes come from. **Never re-propose a spiral base.** The six bases above
- * are the whole list; `normaliseChords` rejects anything else.
+ * order lacks the regular structure the envelopes come from. **Never re-propose a spiral base.** The bases above are
+ * the whole list — the six of `60.D6` plus the three flat ones of `61.D1` (owner 2026-12-21: lemniscate,
+ * superellipse, astroid; the Lissajous candidate was DROPPED at proposal — "too much equal to our normal figures");
+ * `normaliseChords` rejects anything else.
  */
 
 const num = (v: unknown, lo: number, hi: number, d: number): number =>
@@ -71,6 +76,7 @@ export function normaliseChords(c: Partial<ChordsConfig> | null | undefined): Ch
     aspect: num(c?.aspect, 0.25, 1, d.aspect),
     sides: Math.round(num(c?.sides, 3, 8, d.sides)),
     petals: Math.round(num(c?.petals, 2, 7, d.petals)),
+    squarish: num(c?.squarish, 2, 8, d.squarish),
     lobes: Math.round(num(c?.lobes, 1, 6, d.lobes)),
     seamAmp: num(c?.seamAmp, 0.1, 1, d.seamAmp),
     rings: Math.round(num(c?.rings, 3, 16, d.rings)),

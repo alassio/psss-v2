@@ -1,12 +1,14 @@
 /**
- * Phase 60 `60.A` — the six bases (`60.D6`) as closed curves b(s), s ∈ [0, 1) **by arc length**, so the dots are
- * evenly spaced whatever the base. Pure; imports nothing but its sibling (`config.ts`).
+ * Phase 60 `60.A` — the bases (`60.D6`, plus the three flat ones of Phase 61 `61.D1`) as closed curves b(s),
+ * s ∈ [0, 1) **by arc length**, so the dots are evenly spaced whatever the base. Pure; imports nothing but its
+ * sibling (`config.ts`).
  *
- * One mechanism for the five single curves: the circle and the polygon are EXACT (an angle / a perimeter walk); the
- * ellipse, the rose and the tennis-ball seam are sampled once into an arc-length table (M samples) and read by
- * interpolation — M is far finer than the dot spacing (dots ≤ 1000), so the interpolation error stays orders of
- * magnitude below the envelope checks' 1 % (`familycheck` §A). The LANTERN is not one curve: a stack of `rings`
- * latitude circles, each its own times-table with its own k offset (`60.D6`, probe `p110b`).
+ * One mechanism for the eight single curves: the circle and the polygon are EXACT (an angle / a perimeter walk); the
+ * ellipse, the rose, the tennis-ball seam and the three of `61.D6` (lemniscate, astroid, superellipse) are sampled
+ * once into an arc-length table (M samples) and read by interpolation — M is far finer than the dot spacing
+ * (dots ≤ 1000), so the interpolation error stays orders of magnitude below the envelope checks' 1 % (`familycheck`
+ * §A; the clause tolerances are the probe `p189`'s measured bounds). The LANTERN is not one curve: a stack of
+ * `rings` latitude circles, each its own times-table with its own k offset (`60.D6`, probe `p110b`).
  *
  * ⚠️ The rose is the traversal parameterisation: θ over [0, 2π) with r = cos(pθ). For odd p the curve retraces its
  * petals (a property of r = cos(pθ), not a defect) — the dots are even along the TRAVERSAL, which is what the chord
@@ -49,6 +51,26 @@ const raw = (u: number, c: ChordsConfig, o: { x: number; y: number; z: number })
       const lat = c.seamAmp * Math.sin(th * c.lobes);
       const cl = Math.cos(lat);
       o.x = cl * Math.cos(th); o.y = cl * Math.sin(th); o.z = Math.sin(lat);
+      return;
+    }
+    case 'lemniscate': {
+      // Bernoulli's ∞ (`61.D6`): x = cos θ/(1+sin²θ), y = sin θ·cos θ/(1+sin²θ) — two loops, one closed traversal.
+      const s2 = Math.sin(th) * Math.sin(th);
+      o.x = Math.cos(th) / (1 + s2); o.y = Math.sin(th) * Math.cos(th) / (1 + s2); o.z = 0;
+      return;
+    }
+    case 'astroid': {
+      // The 4-cusped hypocycloid (`61.D6`): x = cos³θ, y = sin³θ — cusps on the axes, "cusp up" like the polygon's
+      // "corner up" (owner 2026-12-21, `61.D5`; the probe's 45° alternative reads like a rounded rectangle).
+      const cs = Math.cos(th), sn = Math.sin(th);
+      o.x = cs * cs * cs; o.y = sn * sn * sn; o.z = 0;
+      return;
+    }
+    case 'superellipse': {
+      // |x|^n + |y|^n = 1 (`61.D6`): the sign-preserving power form; n = 2 IS the circle (the identity clause,
+      // `familycheck` §A10), n → 8 approaches the rounded rectangle.
+      const e = 2 / c.squarish, cs = Math.cos(th), sn = Math.sin(th);
+      o.x = Math.sign(cs) * Math.abs(cs) ** e; o.y = Math.sign(sn) * Math.abs(sn) ** e; o.z = 0;
       return;
     }
     default:

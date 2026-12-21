@@ -2066,7 +2066,7 @@ spaced points (50–1000, default 400); dot `i` is joined to the base point `k·
 — and the multiplier `k` glides or tours. On a circle the envelopes of the times table are the cardioid (k = 2), the nephroid (k = 3) and
 the lacework of the other multipliers.
 
-**The bases.** Six, each a closed curve `b(s)`, `s ∈ [0, 1)`, parameterised **by arc length** so the dots are evenly spaced whatever the
+**The bases.** Nine, each a closed curve `b(s)`, `s ∈ [0, 1)`, parameterised **by arc length** so the dots are evenly spaced whatever the
 base:
 
 | Base | The curve | Its own field |
@@ -2075,13 +2075,16 @@ base:
 | Polygon | the perimeter walked by arc length, corners exact | Sides (3–8) |
 | Ellipse | sampled once into an arc-length table, read by interpolation | Aspect (0.25–1; 1 = a circle) |
 | Rose | `r = cos(pθ)` over `θ ∈ [0, 2π)`, arc-length table | Petals (p = 2–7) |
+| Lemniscate | the Bernoulli lemniscate (∞) — `x = cos θ/(1+sin²θ)`, `y = sin θ·cos θ/(1+sin²θ)`; arc-length table | — |
+| Superellipse | `|x|^n + |y|^n = 1`, written `x = sign(cos θ)·|cos θ|^(2/n)` and the same in y; n = 2 is the circle, n → 8 the rounded rectangle; arc-length table | Squarishness (2–8) |
+| Astroid | the four-cusped hypocycloid — `x = cos³θ`, `y = sin³θ`, the cusps on the axes; arc-length table | — |
 | Seam | the tennis-ball curve on the unit sphere — longitude `2πs`, latitude `seamAmp·sin(2πs·lobes)`; the chords run through the ball, 3-D string sculptures | Lobes (1–6) and amplitude (0.1–1) |
 | Lantern | a stack of latitude rings — each ring its own times table, `k` offset by 0.25 per ring; the ring dots split from `Dots` by circumference (∝ radius), at least 3 a ring | Rings (3–16) |
 
 The rose is the traversal parameterisation: for odd `p` the curve retraces its petals — a property of `r = cos(pθ)`, not a defect — and
 the dots are even along the traversal, which is what the chord construction reads. The circle and the polygon are exact; the ellipse, the
-rose and the seam are sampled into a 4096-point arc-length table — far finer than the dot spacing, so the interpolation error is
-negligible.
+rose, the seam and the lemniscate, the superellipse and the astroid are sampled into a 4096-point arc-length table — far finer than the
+dot spacing, so the interpolation error is negligible.
 
 **The chord construction.** The chord from dot `i` runs to the base point at parameter `(k·i/Dots) mod 1` — interpolated along the base,
 **never rounded to a dot** — so a non-integer `k` flows the envelope instead of jumping it. On the unit circle the `k = 2` family is
@@ -5239,7 +5242,7 @@ read back clamped to its range, an unknown word falling back to its default.
 
 | Block | Fields |
 |---|---|
-| `generators.chords` | `base` (`circle` / `ellipse` / `polygon` / `rose` / `seam` / `lantern`), `dots` (50–1000), the base's own field — `aspect` (0.25–1) · `sides` (3–8) · `petals` (2–7) · `lobes` (1–6) + `seamAmp` (0.1–1) · `rings` (3–16), `motion` (`glide` / `tour`), `kMin` / `kMax` (1.5–24; `kMax` ≥ `kMin`), `period` (4–120 s), `tour` (integers 2–24 in author order; `k = 1` is dropped — it degenerates every chord to a point), `dwell` (0.25–10 s) |
+| `generators.chords` | `base` (`circle` / `ellipse` / `polygon` / `rose` / `lemniscate` / `superellipse` / `astroid` / `seam` / `lantern`), `dots` (50–1000), the base's own field — `aspect` (0.25–1) · `sides` (3–8) · `petals` (2–7) · `squarish` (2–8) · `lobes` (1–6) + `seamAmp` (0.1–1) · `rings` (3–16), `motion` (`glide` / `tour`), `kMin` / `kMax` (1.5–24; `kMax` ≥ `kMin`), `period` (4–120 s), `tour` (integers 2–24 in author order; `k = 1` is dropped — it degenerates every chord to a point), `dwell` (0.25–10 s) |
 The double slit's eight fields ride `generators.fieldLines` (§10.1a). In the Mixer the categorical choices snap at the halfway point —
 the base, the motion, the tour list — the whole-number fields round, and the continuous ones blend.
 The palette mappings `chordStart` and `chordLength` are values of

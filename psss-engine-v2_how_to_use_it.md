@@ -2414,7 +2414,7 @@ The row at the very top chooses which **kind** of figure the preset draws:
 | **Flame** | A fractal flame: glowing filaments from a few transforms and their variations. |
 | **4-D figure** | A figure in four dimensions — a Hopf fibration of linked circles — turned in 4-D and projected. |
 | **Field lines** | The field lines of a few magnetic poles, electric charges, a corona of small poles or a formula field, moving as their sources move — or the quantum paths behind two or more slits. |
-| **String art** | Straight chords joined across evenly spaced dots on a base curve — circle, ellipse, polygon, rose or a sphere figure — the classic times-table lacework, drawn by one multiplier that glides or tours. |
+| **String art** | Straight chords joined across evenly spaced dots on a base curve — circle, ellipse, polygon, rose, lemniscate, superellipse, astroid or a sphere figure — the classic times-table lacework, drawn by one multiplier that glides or tours. |
 
 The rest of the tab changes with this choice, because the kinds have nothing in common to edit: a
 wave slot cannot affect a curve, a turn angle cannot affect a wave, and a flame's transforms belong to it alone.
@@ -3297,22 +3297,25 @@ which slit a path came from, and *Field strength* the interference the wave carr
 
 When the figure type is **String art**, the wave slots are replaced by a single **String art** section.
 The figure is a **times table of straight chords**: the dots are spaced evenly along a base curve — a
-circle, an ellipse, a polygon, a rose or one of the two sphere figures — and the dot at position *i* is
-joined to the point *k·i* along the base, so one number, the multiplier **k**, draws the whole figure.
+circle, an ellipse, a polygon, a rose, a lemniscate, a superellipse, an astroid or one of the two sphere
+figures — and the dot at position *i* is joined to the point *k·i* along the base, so one number, the
+multiplier **k**, draws the whole figure.
 On a circle k = 2 traces the cardioid's envelope, k = 3 the nephroid's, and between them the lacework.
 The particles are laid along the chords — more on the long ones, so every chord reads at the same
 brightness — and the strands keep their order, so trails and ribbons follow a chord from end to end.
 
 | Control | Effect |
 |---|---|
-| **Base** | The curve the dots sit on: *Circle*, *Ellipse*, *Polygon*, *Rose*, *Seam (3-D)* — a tennis-ball curve on the sphere — or *Lantern (3-D)*, latitude rings |
+| **Base** | The curve the dots sit on: *Circle*, *Ellipse*, *Polygon*, *Rose*, *Lemniscate* (the ∞ curve), *Superellipse* (a rounded square), *Astroid* (a four-cusped star), *Seam (3-D)* — a tennis-ball curve on the sphere — or *Lantern (3-D)*, latitude rings |
 | **Dots** | How many dots the chords join, 50 to 1000. More dots draw finer lacework from the same multiplier. The **number field** beside it takes any whole number you type (press Enter) — outside 50–1000 it settles back to the nearest end |
-| **Aspect**, **Sides**, **Petals**, **Lobes**, **Amplitude**, **Rings** | The base's own row, one shown at a time: how squashed the ellipse is; the polygon's sides; the rose's petals; how many latitude lobes the seam has and how deep they dip; how many rings the lantern has |
+| **Aspect**, **Sides**, **Petals**, **Squarishness**, **Lobes**, **Amplitude**, **Rings** | The base's own row, one shown at a time: how squashed the ellipse is; the polygon's sides; the rose's petals; how square the superellipse is — 2 the circle, 8 nearly a rounded rectangle; how many latitude lobes the seam has and how deep they dip; how many rings the lantern has |
 | **Motion** | How the multiplier moves: *Glide* sweeps **k** between **k min** and **k max** and back over **Period** seconds; *Tour* stops, in order, on the integers of a **Tour list**, lingering **Dwell** seconds on each before easing to the next |
 
 The motion follows **Speed**, and the Shape diagram draws the base and a few of the chords, so the
 construction is visible on its own. Colour it with the **Chord start** and **Chord length** mappings
 (Visual FX → Colour): where along the base a chord begins, and how long it is.
+
+![The String art section with the Base on *Superellipse*: the Squarishness row below Dots, and the diagram drawing the base](manual-images/lab-composer-chords-super.png)
 
 #### Working in the Composer
 

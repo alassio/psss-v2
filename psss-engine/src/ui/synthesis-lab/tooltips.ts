@@ -2246,13 +2246,16 @@ export const TAB_TIPS: Record<string, string> = {
   'composer.chords': 'A times table of straight chords on a base curve: the dot at position i is joined to the point '
     + 'k·i along the base, so one number — the multiplier k — draws the whole figure. On a circle k = 2 traces the '
     + 'cardioid’s envelope, k = 3 the nephroid’s, and between them the lacework. It follows Speed.',
-  'composer.chordsBase': 'The curve the dots sit on: a circle, an ellipse, a polygon, a rose, or one of the two sphere '
-    + 'figures — the seam (a tennis-ball curve) and the lantern (latitude rings). The base’s own row appears below it.',
+  'composer.chordsBase': 'The curve the dots sit on: a circle, an ellipse, a polygon, a rose, a lemniscate (the '
+    + 'figure-eight), a superellipse, an astroid (a four-cusped star), or one of the two sphere figures — the seam '
+    + '(a tennis-ball curve) and the lantern (latitude rings). The base’s own row appears below it.',
   'composer.chordsDots': 'How many dots the chords join, from 50 to 1000. More dots draw finer lacework from the '
     + 'same multiplier.',
   'composer.chordsAspect': 'How squashed the ellipse is: 1 is a circle, lower is flatter.',
   'composer.chordsSides': 'How many sides the polygon has — its dots are spaced evenly along the perimeter.',
   'composer.chordsPetals': 'How many petals the rose curve has.',
+  'composer.chordsSquarish': 'How square the superellipse is: 2 is the circle, 8 nearly a rounded rectangle. '
+    + 'Shown only on the Superellipse base.',
   'composer.chordsLobes': 'How many latitude lobes the seam curve has — its dots still sit on the sphere.',
   'composer.chordsSeamAmp': 'How deep the seam’s lobes dip toward the pole.',
   'composer.chordsRings': 'How many latitude rings the lantern has — the dots are shared between the rings in '

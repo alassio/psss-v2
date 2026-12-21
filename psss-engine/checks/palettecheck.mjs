@@ -613,6 +613,11 @@ const AUTHORED_INDEX_PALETTES = {
   // `Times Table Tour` row (a generated demo, `Sunset` under `index`): the SAME replacement moved Times Table Tour to
   // `chordStart` — out of the named-`index` class — and `String Sculpture` to `angular` (it was never in this class).
   'Heart to Lace': 'Prismatic',
+  // Phase 61 (`61.8`) — `Cusped Star`, a new-base demo (generated from `Cylinder` + the chords block, archive
+  // phase61 make-demos.mts): it authors its OWN `Sunset` under `index`. Not an adoption — the body's colour pair
+  // is Cylinder's default grey, which resolves to `Cycle: Neutral` at best (the `Heart to Lace` note above), so
+  // the reverse lookup could not have written `Sunset` in principle.
+  'Cusped Star': 'Sunset',
   /*
    * ─── v8 `35.7`, 2026-10-30 — the ORIENTATION-ANGLE demos ──────────────────────────────────────
    *

@@ -192,8 +192,9 @@ export function jitterFieldLines(c: FieldLinesConfig, sigma: number, gauss: () =
 
 /**
  * Phase 60 (`60.A`, `60.D23`) — the string-art figure's Mixer law: the categorical keys (base, motion, the tour) switch
- * at the midpoint; the dot count and the structural counts round; the k range, the period, the dwell, the aspect and
- * the seam amplitude blend. Both sides normalised first, so a blend never writes a value the engine would not run.
+ * at the midpoint; the dot count and the structural counts round; the k range, the period, the dwell, the aspect, the
+ * squarishness and the seam amplitude blend. Both sides normalised first, so a blend never writes a value the engine
+ * would not run.
  */
 export function mixChords(a: ChordsConfig, b: ChordsConfig, t: number): ChordsConfig {
   if (t <= 0) return structuredClone(a);
@@ -208,6 +209,7 @@ export function mixChords(a: ChordsConfig, b: ChordsConfig, t: number): ChordsCo
     aspect: lerp(ra.aspect, rb.aspect),
     sides: round(ra.sides, rb.sides),
     petals: round(ra.petals, rb.petals),
+    squarish: lerp(ra.squarish, rb.squarish),
     lobes: round(ra.lobes, rb.lobes),
     seamAmp: lerp(ra.seamAmp, rb.seamAmp),
     rings: round(ra.rings, rb.rings),
@@ -220,7 +222,8 @@ export function mixChords(a: ChordsConfig, b: ChordsConfig, t: number): ChordsCo
 
 /**
  * Phase 60 — the Randomiser's and Evolution's jitter: a VARIANT of the same figure (nothing categorical rolls): the
- * dot count, the k range, the period, the dwell, the aspect and the seam amplitude move within their ranges.
+ * dot count, the k range, the period, the dwell, the aspect, the squarishness and the seam amplitude move within
+ * their ranges.
  */
 export function jitterChords(c: ChordsConfig, sigma: number, gauss: () => number): void {
   const r = normaliseChords(c);
@@ -232,6 +235,7 @@ export function jitterChords(c: ChordsConfig, sigma: number, gauss: () => number
     period: r.period * (1 + 0.5 * sigma * gauss()),
     dwell: r.dwell * (1 + 0.5 * sigma * gauss()),
     aspect: r.aspect * (1 + 0.25 * sigma * gauss()),
+    squarish: r.squarish * (1 + 0.25 * sigma * gauss()),
     seamAmp: r.seamAmp * (1 + 0.5 * sigma * gauss()),
   });
   Object.assign(c, next);

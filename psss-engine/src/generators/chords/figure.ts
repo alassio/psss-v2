@@ -43,7 +43,9 @@ export class ChordsFigure {
     const cfg = normaliseChords(c);
     const key = JSON.stringify(cfg) + '|' + particleCount;
     if (key === this.key) return;
-    const shape = JSON.stringify([cfg.base, cfg.aspect, cfg.sides, cfg.petals, cfg.lobes, cfg.seamAmp, cfg.rings, cfg.dots]);
+    // Phase 61 (`61.4`): `squarish` is a shape key like the rest — a field missing from this list is a curve that
+    // never rebuilds when its slider moves: the control would move the config and read inert (invariant 13).
+    const shape = JSON.stringify([cfg.base, cfg.aspect, cfg.sides, cfg.petals, cfg.squarish, cfg.lobes, cfg.seamAmp, cfg.rings, cfg.dots]);
     if (shape !== this.shapeKey) {
       this.shapeKey = shape;
       if (cfg.base === 'lantern') {
