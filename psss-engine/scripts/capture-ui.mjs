@@ -217,6 +217,25 @@ const EXTRA_SHOTS = [
     set: [['Translation Map', 'Shape', 'Square'], ['Translation Map', 'Shape Mix', 1.0],
           ['Translation Map', 'Zoom Shape', 'Triangle'], ['Translation Map', 'Zoom Shape Mix', 1.0]],
     scrollTo: 'Zoom Shape Mix' },
+  /*
+   * Phase 62 — the Image group with the Dispersion section open. The section's body is gated on its
+   * `Enable`, and the host preset carries it ON, so the shot photographs the two rows as live rather
+   * than as one checkbox. `scrollTo` is `Strength`, which with only the Image group open is the only
+   * visible row of that name — the same uniqueness the `Reach Breath` row above relies on.
+   */
+  { tab: 'visual-fx', file: 'lab-visual-fx-dispersion', group: 'Image',
+    /*
+     * ⚠️ **MEASURED 2026-12-21: A LABEL COLLISION, FIXED BY TICKING TRANSLATION MAP OFF.** With TransMap
+     * on (as `Hopf Torus Flow Prism` carries it), its own `Dispersion` row is a visible leaf EARLIER in
+     * document order than the section title, and every label-keyed lookup in this file reads that row
+     * first: the first run of this shot scrolled to the MANDALA `Strength` row and left the Dispersion
+     * section out of frame. TransMap off removes the collision and leaves the section title the only
+     * visible `Dispersion` leaf; the tick is restated here because every extra shot is self-sufficient,
+     * and the caption says so.
+     */
+    preset: 'Hopf Torus Flow Prism',
+    enable: [['Translation Map', 'Enable', false]],
+    scrollTo: 'Dispersion' },
   // The Fluid Feedback section (Strength, Timebase, Drive with Wake Mix / Wake Bend, Focus, Shape, the looks, More …), on a
   // preset whose Drive is Gravity, so the steady-drive rows are LIVE rather than hidden.
   { tab: 'visual-fx', file: 'lab-visual-fx-fluid-feedback', group: 'Image', preset: 'Fluid Feedback Bloom Rain',
@@ -483,6 +502,27 @@ const RECIPES = [
     steps: [
       ['set', 'visual-fx', 'Attractor', 'Preset', 'Mandelbrot Full Set'],
       ['set', 'visual-fx', 'Attractor', 'Blend', 0.9],
+    ] },
+
+  /*
+   * Phase 62 — the two feature figures, photographed THROUGH the controls that make them (the steps are
+   * the manual's own route) rather than loaded as finished demos: the interference family read on the
+   * crowding field's carrier, and the prism pass on the bare trails at a strength the panel reads back.
+   */
+  { file: 'recipe-7-interference', preset: 'Penta Spirals',
+    steps: [
+      ['set', 'visual-fx', 'Colour Palette', 'Palette', 'Interference · Soap film'],
+      ['set', 'visual-fx', 'Colour Palette', 'Map', 'Crowding'],
+    ] },
+
+  { file: 'recipe-8-dispersion', preset: 'Hopf Torus Flow',
+    steps: [
+      // ⚠️ TransMap OFF FIRST, for the collision measured on 2026-12-21 (see the shot above): with it on,
+      // the section match reads TransMap's own `Dispersion` row and both steps below miss. It also keeps
+      // the frame plain, which is the point of the picture: the split on the bare trails.
+      ['set', 'visual-fx', 'Translation Map', 'Enable', false],
+      ['set', 'visual-fx', 'Dispersion', 'Enable', true],
+      ['set', 'visual-fx', 'Dispersion', 'Strength', 0.5],
     ] },
 ];
 

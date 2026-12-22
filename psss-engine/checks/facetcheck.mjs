@@ -683,6 +683,8 @@ const FLOOR_COMMISSIONS = {
   // The `60.B` pair (figure:vortex + motion:vortexStir) went with the FEATURE — owner 2026-12-18 removed the
   // vortex ink figure and the vortex stir field; the `60.C` orbits figure went with its own on 2026-12-19. The
   // mechanism stays for future phases: a commission that cannot go stale is a TODO the checker can never collect.
+  // Phase 62's `particles:dispersion` commission WAS DISCHARGED BY THE 62.5 DEMOS, AS DESIGNED — the row was
+  // deleted in the 62.5 edit (the receipt), the same way the 60.E edit collected its own.
 };
 const floorGate = (c) => BOOLEAN_KEYS.filter((k) => (c.get(k) ?? 0) === 0 && !(k in FLOOR_COMMISSIONS));
 const staleFloor = (c) => Object.keys(FLOOR_COMMISSIONS).filter((k) => (c.get(k) ?? 0) > 0);
@@ -1069,6 +1071,8 @@ console.log('\n=== J. Phase 56 (`56.C3`) — every Visual FX FEATURE has a chip,
     'Curl Noise': ['motion:curlNoise'],
     'Render Mode': ['mode'],
     'Translation Map': ['tm:enabled', 'tmStyle', 'ffDrive', 'ffFocus', 'ffShape', 'tm:ffLevelled'],
+    // Phase 62 — the Dispersion section (its chip reads the ACTIVATION SCALAR, like every other chip).
+    'Dispersion': ['particles:dispersion'],
     'Physarum Network': ['motion:physarum'],
     'Fluid Advection': ['motion:fluidAdvection'],
     'Volume Render': ['surface:volume'],

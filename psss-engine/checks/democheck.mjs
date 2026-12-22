@@ -104,6 +104,18 @@ const PAIRS = [
   ['Pipes Taper Bend Spread', 'Pipes', 'E112/E113/E137 per-particle channels + E129b taper/bend (expected UNJUDGEABLE — see note)'],
 ];
 
+/*
+ * ⚠️ **PHASE 62 (`62.5`) — THE THREE INTERFERENCE / DISPERSION DEMOS HAVE NO ROW HERE, AND THAT IS THE
+ * INSTRUMENT'S LIMIT RATHER THAN A GAP IN THE DEMOS.** This file's fingerprint is a normalised luminance
+ * histogram, and both features are COLOUR operators: the interference family repaints the figure through
+ * a soap-film LUT and the prism pass splits the channels radially about the centre — hue moves that a
+ * histogram is structurally blind to, the same class of blindness the per-particle-channel note above
+ * records from the other side. The pictures are the evidence instead: the measured frames in
+ * the Phase 62 demo probes (probe-combos and measure-demos, mean / sd / lit % in the build record) and the owner's
+ * eye at finetune. The absence is recorded here the way 34's note records one, rather than as a row that
+ * could only ever read UNJUDGEABLE for a reason that has nothing to do with the demos.
+ */
+
 let passed = 0, failed = 0;
 const chk = (name, ok, detail) => {
   if (ok) { passed++; console.log(`  PASS  ${name}   ${detail}`); }

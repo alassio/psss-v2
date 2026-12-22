@@ -514,6 +514,15 @@ export const UNCONDITIONAL_KEYS = [
    * is gated on `!== 0`, so no exported preset gains it. `mixercheck` §C went red once presets carried the key.
    */
   'imageRotation',
+  /*
+   * v8 Phase 62 — Dispersion's single AMOUNT, re-derived for Electric Discharge's two reasons. ⚠️ **Inert at every
+   * reader, twice over:** (1) the SWITCH `dispersionEnabled` SNAPS and is not on this list, so at t = 0 the result
+   * carries deck A's absent switch, `main.ts` reads it as off and `dispersion.apply()` never runs — the strength is
+   * not read at all; (2) the value written is the IDENTITY, which `SCALAR_IDENTITIES` pins equal to
+   * `DISPERSION_DEFAULTS.strength`, i.e. the `?? default` every apply site reads. And the export is value-gated on
+   * those defaults, so no exported preset gains the keys.
+   */
+  'dispersionStrength',
 ] as const;
 
 /**
@@ -623,6 +632,18 @@ export const OVERLAY_RULES = {
   },
   dischargeBranching: { group: 'visual', law: { kind: 'lerp' }, mutate: { kind: 'frozen', why: WHY_POPULATION },
     scale: { kind: 'none', why: 'A 0..1 character control, read only while the switch is on.' },
+  },
+  /*
+   * ── v8 Phase 62 — Dispersion. The switch SNAPS (invariant 16: a half-on effect is meaningless); the strength
+   * LERPs, so a crossfade between two dispersing presets blends the split rather than jumping. ⚠️ None
+   * rolls: like Electric Discharge it is a look a preset is authored around, and a re-roll would add it to
+   * presets with no figure to split.
+   */
+  dispersionEnabled: { group: 'visual', law: { kind: 'snap' }, mutate: { kind: 'frozen', why: WHY_POPULATION },
+    scale: { kind: 'categorical' },
+  },
+  dispersionStrength: { group: 'visual', law: { kind: 'lerp' }, mutate: { kind: 'frozen', why: WHY_POPULATION },
+    scale: { kind: 'none', why: 'An effect strength read only while the switch is on; no scaler owns it.' },
   },
   /*
    * v8 Phase 50 — **Connections**. The switch, the colour choice, the node count and the cap SNAP (invariant 16: the

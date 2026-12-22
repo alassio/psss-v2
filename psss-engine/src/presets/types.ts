@@ -1227,6 +1227,14 @@ export interface OverlayState {
   dischargeCrackle?:     number;
   dischargeBranching?:   number;
   /**
+   * Phase 62 (`62.D7`) — **Dispersion**, two FLAT optional scalars (invariant 14: no nested block, so no
+   * migration). Absent reads as off / `DISPERSION_DEFAULTS` (`post-processors/dispersion.ts`, the one reader
+   * `readDispersion`); exported only when a key differs from its default. Independent of Neon Lines and
+   * Electric Discharge — the ABSENCE of coupling is the decision (`62.2`).
+   */
+  dispersionEnabled?:    boolean;
+  dispersionStrength?:   number;
+  /**
    * v8 Phase 50 — **Connections**, thirteen FLAT optional keys (invariant 14: no nested block, so no migration). Absent
    * reads as off / `CONNECTIONS_DEFAULTS` (`renderers/connections.ts`, the one reader `connectionsOf`); exported only when
    * a key differs from its default. Independent of Neon Lines and Electric Discharge.

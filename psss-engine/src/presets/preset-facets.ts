@@ -111,19 +111,22 @@ import { STRAND_CAPABLE } from '../generators/attractor-strand.ts';
 // ════════════════════════════════════════════════════════════════════════════════════════════════════
 
 /**
- * The 21 boolean facets, as a CLOSED union so `tsc` names every site when one is added.
+ * The 22 boolean facets, as a CLOSED union so `tsc` names every site when one is added.
  *
- * ⚠️ **21, and the plan's basis table says "the 22 boolean feature facets" — that is a DIFFERENT SET, not a
- * missing row.** The basis histogram counted `Ribbon Rendering ≠ off` as one boolean; `22.0`'s catalogue makes
- * ribbon an ENUMERATION with four values, `off` included, because "which ribbon mode" is the useful query and
- * "any ribbon at all" is its union. **Two measurements wearing the same words** — `facetcheck` §G prints the
- * coverage histogram over the 21 and says so, rather than reproducing a figure at the other basis.
+ * ⚠️ **22, and the plan's basis table says "the 22 boolean feature facets" — that is a DIFFERENT SET, not a
+ * missing row, and the matching number is a coincidence.** The basis histogram counted `Ribbon Rendering ≠ off` as
+ * one boolean and had no Dispersion; `22.0`'s catalogue makes ribbon an ENUMERATION with four values, `off`
+ * included, because "which ribbon mode" is the useful query and "any ribbon at all" is its union. **Two
+ * measurements wearing the same words** — `facetcheck` §G prints the coverage histogram over the 22 and says so,
+ * rather than reproducing a figure at the other basis.
  */
 export type BooleanFacetKey =
   // 2. POPULATIONS
   | 'pop:sparks' | 'pop:crystals' | 'pop:buoyancy'
   // 3. PARTICLES & TRAILS
   | 'particles:neonLines' | 'particles:electricDischarge' | 'particles:connections' | 'particles:symmetryFold' | 'particles:symmetry3d'
+  // Phase 62 — Dispersion: the prism read of the image; the predicate reads its ACTIVATION SCALAR, not the strength.
+  | 'particles:dispersion'
   // v8 Phase 30 — ONE key for all three model-space deformation operators (30.D18).
   | 'particles:deformed'
   // Phase 58 (`58.A`, `58.B`) — the long exposure, and its density colour.
@@ -682,6 +685,9 @@ const PARTICLES_GROUP: FacetGroup = {
     bool('particles:connections', 'Connections',
       'Presets with a web of faint lines spanning the strands of the figure. Reads `connectionsEnabled`.',
       (r) => r.ov.connectionsEnabled === true),
+    bool('particles:dispersion', 'Dispersion',
+      'Presets whose whole figure is split by wavelength — a prism read of the image. Reads `dispersionEnabled`.',
+      (r) => r.ov.dispersionEnabled === true),
     {
       kind: 'enum', id: 'trailDecay', label: 'Trail Decay',
       tip: 'How long the trail persists, as four bands over the decay factor. The band boundaries come from the library\'s own measured distribution.',

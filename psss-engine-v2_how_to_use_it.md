@@ -676,8 +676,8 @@ doing anything on this preset.*
 |---|---|---|
 | **Figure** | the shape itself, before anything draws it | Framing & Timing · Curve Basis · Deformation · Attractor |
 | **Particles** | how each particle is drawn | Render Mode · Volume Render · Liquid Surface · Per-Particle · Splat Shear · Ribbon Rendering · Neon Lines · Electric Discharge · Connections |
-| **Colour** | grading and palette — the photography | Film Look · Colour Palette |
-| **Image** | the warp applied to the finished frame | Translation Map |
+| **Colour** | grading and palette — the photography | Film Look · Colour Palette · Particle Light · Paper & Ink |
+| **Image** | the warp applied to the finished frame | Translation Map · Mandala · Dispersion |
 | **Fields** | forces and dyes that move the particles around | Cohesion · Liquid Field · Dye Field · Fluid Advection · Curl Noise · Physarum Network |
 
 **The order is the pipeline's order**, so working down the tab works with the engine rather than against
@@ -1535,7 +1535,7 @@ The last two of that group give the figure a surface rather than leaving it as e
 
 | Control | Effect |
 |---|---|
-| **Palette** | The gradient in force, whatever supplied it. It replaces per-particle colour. There are over forty, in four families — *Cosine*, *Cycle*, *Classic* and *Material* — plus **None**, which means no palette at all, and **From the flame** while an artist or imported flame brings its own gradient |
+| **Palette** | The gradient in force, whatever supplied it. It replaces per-particle colour. There are over forty, in five families — *Cosine*, *Cycle*, *Classic*, *Material* and *Interference* — plus **None**, which means no palette at all, and **From the flame** while an artist or imported flame brings its own gradient |
 | **Map** | Which per-particle quantity is looked up in the gradient: *Depth*, *Phase*, *Velocity*, *Position*, *Age*, *Temperature* or *Particle index* — and, on a fractal attractor, *Escape time*, *Escape angle*, *Orbit trap (point)*, *Orbit trap (axis)*, *Basin (which root)* and *Branch*; on a limit set *Word (first map)* and *Scale (nesting depth)*; on a flame *Flame colour* |
 | **Trap Re**, **Trap Im** | The orbit trap's point (shown under *Orbit trap (point)*) |
 | **Trap Axis** | *Horizontal* or *Vertical* — the line the trap measures to (shown under *Orbit trap (axis)*) |
@@ -1628,15 +1628,27 @@ middle of the screen in **Folds** wedges that turn once every **Turn** seconds (
 adds **Field line**, **Field source** and **Field strength**; a string-art figure **Chord start** and **Chord length**.
 Like the other field mappings they act on the point and splat modes.
 
+> **The *Interference* palettes read the crowd as film thickness.** *Soap film* and *Newton scale* are soap-film
+> colours computed from physics and baked at two thickness ranges; with **Map ▸ Crowding** the dense knots and
+> crossings take the film's thickest, most-ordered colours and the sparse arms its thin ones. Entry 0 of the
+> gradient is black because a zero-thickness film reflects nothing — that is physics, not a missing colour.
+
+![The interference family read on the crowding field](manual-images/recipe-7-interference-after.png)
+
+*`Penta Spirals` with **Palette ▸ Interference · Soap film** and **Map ▸ Crowding**: the arcs cycle the first
+two film orders where the particles cluster, and stay pale where they do not.*
+
 #### 6.2.5 Image — the warp applied to the finished frame
 
-One section. Everything above has produced a finished frame; this re-samples it through a displacement field. The field itself is shaped on the **Transmap** tab.
+Three sections, in the order the frame passes through them: **Translation Map**, **Mandala** and
+**Dispersion**. Everything above has produced a finished frame; this is where it is re-sampled, layered
+over and split before the grade. The warp field itself is shaped on the **Transmap** tab.
 
 ![The Image group open, with Translation Map enabled](manual-images/lab-visual-fx-image.png)
 
-*The **Image** group holds one section, **Translation Map**, and this is it with **Enable** ticked. With
-the box clear the group is one line — which is the normal state, since most presets do not warp the
-frame at all.*
+*The **Image** group with **Translation Map** ticked — the first of its three sections. With the box
+clear the group is one line — which is the normal state, since most presets do not warp the frame at
+all.*
 
 *⚠️ **The one layer in the list is shut.** Its row carries a **▸**, and everything that belongs to the
 layer rather than to the chain — **Pattern**, **Shape**, **Shape Mix**, **Angle**, **Strength**,
@@ -1955,6 +1967,24 @@ A **Translation Map** layer style (add it in the Transmap tab or the layer list)
 a vibrating plate, the pattern melting slowly into the next: **Strength**, **Modes** (low: a few large cells; high: many fine
 ones) and **Period** (seconds per change). It shows only with a long trail (Trail Decay near 0.99) — on a short trail the
 pull has no time to gather anything.
+
+##### Dispersion — the prism read of the finished frame
+
+![The Image group with the Dispersion section open](manual-images/lab-visual-fx-dispersion.png)
+
+*The **Image** group with **Dispersion** ticked (and **Translation Map** clear, as in the shot). The
+section's body is behind **Enable**, like every gated section.*
+
+The last section of the group: the finished picture read the way a prism splits light. **Enable**
+switches the pass on; **Strength** (0–1) says how far the colours separate — low keeps a faint fringe
+at the bright edges, high is a pronounced split, red pulled outward and blue inward about the centre
+of the frame. Seven wavelengths are resampled, each tinted with its own spectral colour, so the whole
+image is split — not just the figure's edges.
+
+![The prism read on the bare trails](manual-images/recipe-8-dispersion-after.png)
+
+*`Hopf Torus Flow` with **Dispersion** at 0.5 and the warp off: the split on the bare trails. At
+**Strength 0** — or with **Enable** off — the frame is exactly what it was without the pass.*
 
 #### 6.2.6 Fields — forces and dyes that move the particles
 

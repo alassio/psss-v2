@@ -348,6 +348,13 @@ export const CONTROL_TIPS: Record<string, string> = {
   dischargeBranching: 'Makes the filaments fork and wander along a slowly drifting field instead of hugging the '
     + 'figure\'s edges — from 0 (none) to lightning-like branches.',
 
+  // ---- Dispersion (v8 Phase 62) ----
+  dispersionEnabled: 'Reads the picture like a prism splits light: every colour is pulled a different distance '
+    + 'from the centre, so a bright edge splits into a fringe — red pulled outward, blue inward. It acts on '
+    + 'the finished image, so any figure can be dispersive.',
+  dispersionStrength: 'How far the colours separate. Low keeps a faint fringe at the bright edges; high is a '
+    + 'pronounced split, with the red copies pulled far out and the blue copies pulled in toward the centre.',
+
   // ---- Connections (v8 Phase 50) ----
   connectionsEnabled: 'Draws faint lines between particles that are close in space but lie on different parts of the '
     + 'figure, so a web spans its strands. Unlike Neon Lines (each particle\'s own trail) and Ribbon (neighbours along '
@@ -968,6 +975,9 @@ export const HEADER_TIPS: Record<string, string> = {
     + 'web spanning its strands, which grows and dissolves as the figure moves.',
   'Electric Discharge': 'Crackling, forking filaments of light around the figure, like an electric discharge. '
     + 'Needs Neon Lines: turning it on turns them on (ending Ribbons), and turning them off turns it off.',
+  'Dispersion': 'Reads the picture like a prism: every colour is pulled a different distance from the centre, '
+    + 'so bright edges split into red-and-blue fringes. It acts on the finished image, so any figure can be '
+    + 'dispersive; Strength sets how far the colours separate.',
   'Film Look': 'The whole grading chain — bloom, tone curve, exposure, colour, vignette — as named bundles. '
     + 'Pick Customize to edit the individual values.',
   // ⚠️ Since 21.4g this is the ONE palette header — the Customize sub-panel's `Palette` sub-header and its

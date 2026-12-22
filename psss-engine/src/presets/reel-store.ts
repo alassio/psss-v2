@@ -95,6 +95,7 @@ export const BUILT_IN_REELS: readonly Reel[] = [
   {
     name: 'Grand Tour',
     // GENERATED — the whole composed library, in library order. Regenerate; do not edit a name by hand.
+    // ⚠️ **REGENERATED 2026-12-22 at 493** (was 493) — the demo-3 SWAP (owner order 2026-12-21): `Penta Spirals Soap Film Prism` out, the owner's `Fractal Star Prism` export in verbatim except the name. One name out, one name in — a net figure conceals the swap.**
     // ⚠️ **REGENERATED 2026-12-19 at 485** (was 486) — the three orbits demos REMOVED with their feature (owner 2026-12-19); the owner's `Chuba Chubs I` and `Chuba Chubs II`, appended at the END.
     // ⚠️ **REGENERATED 2026-12-18 at 486** (was 489) — the three vortex demos REMOVED with their features (owner 2026-12-18).
     // ⚠️ **REGENERATED 2026-12-18 at 489** (was 478) — the eleven Phase 60 demos (string art, vortex ink, orbits, double slit), at the END.
@@ -727,6 +728,9 @@ export const BUILT_IN_REELS: readonly Reel[] = [
       'Infinity Weave',
       'Squarish Weave',
       'Cusped Star',
+      'Penta Spirals Soap Film',
+      'Hopf Torus Flow Prism',
+      'Fractal Star Prism',
     ],
     playMode: 'random',
     playSeconds: REEL_DEFAULT_SECONDS,

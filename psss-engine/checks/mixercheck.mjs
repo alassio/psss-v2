@@ -408,6 +408,14 @@ const UNCONDITIONAL_LEAVES = {
   // 2D Image Rotation — admitted at 0 on the STRONG claim: `main.ts` reads 0 exactly as absent (rate 0 ⇒ the enlarged
   // layout and the CSS rotation never run) and the export gate drops it. It went red once presets carried the key.
   'overlay.imageRotation': 0,
+  /*
+   * v8 Phase 62 — Dispersion's single AMOUNT, admitted AT `DISPERSION_DEFAULTS.strength` (0.5, not 0). The GATED
+   * shape again: the snapped switch `dispersionEnabled` is not on the list, so an endpoint over a deck with no
+   * Dispersion carries it absent, read as off, and `dispersion.apply()` does not run — the strength is not read.
+   * ⚠️ No new justification SHAPE: the Electric Discharge entry's GATED shape covers this exactly — derived, not
+   * by analogy.
+   */
+  'overlay.dispersionStrength': 0.5,
 };
 chk('every UNCONDITIONAL_LEAVES path belongs to a key on UNCONDITIONAL_KEYS',
   Object.keys(UNCONDITIONAL_LEAVES).every((p) => UNCONDITIONAL_KEYS.includes(p.split('.')[1])),

@@ -267,7 +267,10 @@ console.log('§J — identity and the copied constants');
   loadLibrary(mgr, JSON.parse(legacy.slice(legacy.indexOf('{')).replace(/;\s*$/, '')));
   const DEMOS = ['Hopf Torus Flow', 'Hopf Nested Turn', 'Hopf Spiral Breathing', 'Hopf Linked Rings', 'Hopf Unfolding Tori', 'Hopf Woven Net',
     // Phase 58 (`58.J`) — the Particle Light Waves and Angle demos, built on Hopf Torus Flow
-    'Hopf Torus Flow Waves', 'Hopf Torus Flow Angle'];
+    'Hopf Torus Flow Waves', 'Hopf Torus Flow Angle',
+    // Phase 62 (`62.5`) — the dispersion demo, built on Hopf Torus Flow (archive phase62 make-demos.mts):
+    // it inherits the parent's fourd type; the demo's own change is the dispersion pair.
+    'Hopf Torus Flow Prism'];
   const carriers = mgr.list().filter((n) => mgr.get(n).generators?.type === 'fourd' || mgr.get(n).generators?.fourd !== undefined);
   chk('§J3 only the declared demos carry the 4-D type or block', carriers.every((n) => DEMOS.includes(n)), carriers.filter((n) => !DEMOS.includes(n)).join(', '));
   chk('§J4 every declared demo exists and is a 4-D figure', DEMOS.every((d) => mgr.get(d)?.generators?.type === 'fourd'),

@@ -1,5 +1,6 @@
 import { getColourRampData } from '../generators/colour-ramps.ts';
 import type { ColourRampName } from './types.ts';
+import { INTERFERENCE_PALETTE_PREFIX, INTERFERENCE_PALETTES, getInterferenceLUT } from './interference-palette.ts';
 export interface CosinePalette {
   name: string;
   a: [number, number, number];
@@ -286,6 +287,13 @@ export function getPaletteLUT(name: string): Uint8Array | null {
   const cyclePal = CYCLE_PALETTES.find(p => p.name === name);
   if (cyclePal) return generateCosinePaletteLUT(cyclePal);
 
+  // Phase 62 — the `Interference:` family (soap-film thin-film colours, computed physics — see
+  // `interference-palette.ts`). Tested before the cosine lookup for the same reason the three prefixes
+  // above are: the cosine lookup is case-insensitive and runs later. A stored `Interference: ` name can
+  // never collide with a cosine palette, and an unrecognised bare name returns null — the existing
+  // degrade path, never black.
+  if (name.startsWith(INTERFERENCE_PALETTE_PREFIX)) return getInterferenceLUT(name);
+
   // Check cosine palettes first
   const cosine = COSINE_PALETTES.find(p => p.name.toLowerCase() === name.toLowerCase());
   if (cosine) return generateCosinePaletteLUT(cosine);
@@ -323,6 +331,10 @@ export function getAllPaletteNames(): [string, string][] {
       return [value, `Classic · ${p.name}`] as [string, string];
     }),
     ...MATERIAL_RAMP_NAMES.map(n => [`${MATERIAL_RAMP_PREFIX}${n}`, `Material · ${n}`] as [string, string]),
+    // Phase 62 — the Interference family: the stored value carries the prefix, the label drops it and
+    // re-adds the family word, exactly as the four families above do (a LABEL may never be what gets
+    // stored). Both entries are probed (`62.D8`): the 0–650 nm figure mapping and the 0–1400 nm full scale.
+    ...INTERFERENCE_PALETTES.map(p => [`${INTERFERENCE_PALETTE_PREFIX}${p.name}`, `Interference · ${p.name}`] as [string, string]),
   ];
 }
 

@@ -1359,13 +1359,20 @@ console.log('\n=== H. dispersion is chain-level, and self-limits instead of bein
     /transMapDispersion\s*\?\?[\s\S]{0,80}fluidFeedback\?\.dispersion\s*\?\?\s*0/.test(tile),
     'a tile must preview what a click would apply');
 
-  // 5. Exactly ONE dispersion slider in the UI, and it writes the chain-level control. The old
+  // 5. The CHAIN-LEVEL dispersion control: exactly ONE row, keyed to the chain-level field. The old
   //    `fluidFeedback.dispersion` row had to be deleted, not left in place: `setFluidFeedback({dispersion})`
   //    still updates a field that nothing uploads, so the row would move and do nothing.
+  //    ⚠️ Phase 62 (`62.D7`) adds a second, unrelated Dispersion — a post-process on the finished frame, the
+  //    `dispersionEnabled` / `dispersionStrength` pair in the Image group — so "exactly one dispersion key in
+  //    the tab" is no longer the assertion. What is asserted instead is a CLOSED SET: the chain-level row is
+  //    still `transMapDispersion`, the bare `dispersion` spelling has not appeared, and the only other
+  //    dispersion-ish keys are the Phase 62 pair. A third one — a returning fluidFeedback row, a rename — is
+  //    still caught.
   const dispKeys = [...vfx2.matchAll(/key:\s*'([^']*[Dd]ispersion[^']*)'/g)].map(m => m[1]);
-  chk('exactly one Dispersion slider remains, keyed to the chain-level field',
-    dispKeys.length === 1 && dispKeys[0] === 'transMapDispersion',
-    `slider keys found: ${JSON.stringify(dispKeys)}`);
+  chk('the chain-level Dispersion row is keyed to transMapDispersion, and the only other dispersion keys are the Phase 62 pair',
+    dispKeys.filter((k) => k === 'transMapDispersion').length === 1 && !dispKeys.includes('dispersion')
+      && dispKeys.length === 3 && dispKeys.every((k) => ['transMapDispersion', 'dispersionEnabled', 'dispersionStrength'].includes(k)),
+    `dispersion keys found: ${JSON.stringify(dispKeys)}`);
 
   // 6. It is a FLAT overlay scalar, not a nested block (invariant 14): a nested block needs a MigrationLayer
   //    backfill, because `Object.assign` copies only present keys and an old export would inherit live

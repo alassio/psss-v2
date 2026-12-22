@@ -42,9 +42,14 @@
  * **`trackcheck` §J/§K**, not here: that file owns the `sanitize`/`stops` model of what a real
  * `<input type="range">` does to a value, and a second copy of it would be a second instrument measuring the
  * same quantity.
+ *
+ * **Phase 62 extended this checker** (§J): the Interference family's LUT is the same kind of claim — the
+ * bytes ARE the picture — so the family's physics, purity, pins and label rule are held here, through the
+ * real resolver and a fresh process, not in a second file.
  */
 import { readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
+import { createHash } from 'node:crypto';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { dirname, join } from 'node:path';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -64,6 +69,10 @@ const {
   CYCLE_PALETTES, CYCLE_PALETTE_PREFIX, COSINE_PALETTES, LEGACY_PALETTES,
   getIndexPaletteAB, cyclePaletteForPair, getPaletteLUT, getAllPaletteNames,
 } = await import('../src/presets/palettes.ts');
+const {
+  INTERFERENCE_PALETTE_PREFIX, INTERFERENCE_PALETTES, buildInterferenceLUT, getInterferenceLUT,
+  interferenceFilmRGB, spectralRGB,
+} = await import('../src/presets/interference-palette.ts');
 const {
   resolvePaletteSelection, lookPaletteForAdoption, PALETTE_UNSET, INDEX_SWATCH_POS,
   PALETTE_MAPPING_LABELS, PALETTE_MAPPING_ORDER,
@@ -618,6 +627,13 @@ const AUTHORED_INDEX_PALETTES = {
   // is Cylinder's default grey, which resolves to `Cycle: Neutral` at best (the `Heart to Lace` note above), so
   // the reverse lookup could not have written `Sunset` in principle.
   'Cusped Star': 'Sunset',
+  // Phase 62 (`62.5`) — `Hopf Torus Flow Prism`, the dispersion demo (generated from `Hopf Torus Flow` + the
+  // dispersion block, archive phase62 make-demos.mts): it WAS here, inheriting its parent's authored
+  // `Prismatic` under `index` — the 58.J case, not adoption; `Hopf Torus Flow Waves` above is the same parent.
+  // ⚠️ 2026-12-22: the owner's finetuned export `Hopf Torus Flow Prism_20261222_090107.json` rotated the
+  // mapping `index` → `crowding` with the
+  // `Interference: Newton scale` LUT, so it LEAVES this `index` list — the `Thicket Globe` / `Tilt Octahedron`
+  // case above: an owner finetune moving a body out of the class, the list following the library.
   /*
    * ─── v8 `35.7`, 2026-10-30 — the ORIENTATION-ANGLE demos ──────────────────────────────────────
    *
@@ -1965,6 +1981,212 @@ seed('...and the half-write: abstaining on the palette but still adopting the ma
   + 'a depth LUT sample instead of disappearing. ⚠️ **A different plausible picture, which this file\'s header '
   + 'calls the worst kind of defect** — the two fields are adopted together or not at all, which is why the '
   + 'early return in `adoptLookPalette()` sits ABOVE both writes rather than between them');
+
+// ═══════════════════════════════════════════════════════════════════════════════════════════════════
+console.log('\n=== J. Phase 62 — the Interference family: the LUT is physics, byte-stable, and labelled ===\n');
+// ═══════════════════════════════════════════════════════════════════════════════════════════════════
+/*
+ * The family's whole claim is `62.D3`: the film parameters are BAKED into the LUT, and the LUT is the
+ * probe's arithmetic (`p109b-optics.py` lines 55–66) — nothing else. Every failure
+ * here is silent in the UI: a mistyped CIE constant, a gain that is not 1.8, a range that is not the
+ * probed one, a label that stores what it displays. The bytes are the claim, so the bytes are measured —
+ * through the REAL resolver (`getPaletteLUT`), against pins taken from `lut-inspect.mts`
+ * at build time, and re-derived in a FRESH PROCESS (a pure function must not depend on this process).
+ *
+ * The cross-check in clause 9 is this file's §C pattern applied to physics: an INDEPENDENT transcription
+ * of the probe's arithmetic lives here, and it must agree with the module at the spot points. Either side
+ * being wrong fails the agreement — which is what makes the lobe-swap seed below a real calibration and
+ * not a story about one implementation.
+ */
+const IF_PINS = {
+  // Measured 2026-12-21 (lut-inspect.mts) — entries 0, 64, 128, 192, 255, r,g,b,a.
+  'Soap film': ['[0,0,0,255]', '[255,151,0,255]', '[255,255,8,255]', '[0,255,78,255]', '[63,183,163,255]'],
+  'Newton scale': ['[0,0,0,255]', '[255,242,21,255]', '[4,255,134,255]', '[255,171,210,255]', '[241,224,212,255]'],
+};
+const IF_PIN_IDX = [0, 64, 128, 192, 255];
+const entryStr = (lut, i) => `[${lut[i * 4]},${lut[i * 4 + 1]},${lut[i * 4 + 2]},${lut[i * 4 + 3]}]`;
+
+// 1. The REAL path: both stored names resolve through `getPaletteLUT` — 1024 bytes, α = 255 everywhere.
+{
+  let bad = 0;
+  for (const p of INTERFERENCE_PALETTES) {
+    const lut = getPaletteLUT(`${INTERFERENCE_PALETTE_PREFIX}${p.name}`);
+    if (!lut || lut.length !== 1024) { bad++; continue; }
+    for (let i = 0; i < 256; i++) if (lut[i * 4 + 3] !== 255) { bad++; break; }
+  }
+  chk('both Interference palettes resolve through `getPaletteLUT` (1024 bytes, α = 255 everywhere)',
+    bad === 0, bad ? `${bad} bad` : `${INTERFERENCE_PALETTES.length} palettes, the real resolver`);
+}
+
+// 2. Entry 0 is EXACTLY black in both — physics, not a choice (d = 0 ⇒ R(λ) = 0 ⇒ XYZ = 0 ⇒ RGB = 0).
+{
+  let ok = true;
+  for (const p of INTERFERENCE_PALETTES) {
+    const lut = getPaletteLUT(`${INTERFERENCE_PALETTE_PREFIX}${p.name}`);
+    if (!lut || entryStr(lut, 0) !== '[0,0,0,255]') ok = false;
+  }
+  chk('entry 0 is exactly [0,0,0,255] in both (d = 0 reflects nothing — the tooltip says so, nothing hides it)', ok);
+}
+
+// 3. Purity: the builder is a function of its parameters — two builds byte-identical, resolver identical.
+{
+  let bad = 0;
+  for (const p of INTERFERENCE_PALETTES) {
+    const a = buildInterferenceLUT(p.rangeNm), b = buildInterferenceLUT(p.rangeNm);
+    if (Buffer.compare(Buffer.from(a), Buffer.from(b)) !== 0) bad++;
+    const r = getInterferenceLUT(`${INTERFERENCE_PALETTE_PREFIX}${p.name}`);
+    if (!r || Buffer.compare(Buffer.from(r), Buffer.from(a)) !== 0) bad++;
+  }
+  chk('the builder is pure: two builds byte-identical, the resolver returns the same bytes',
+    bad === 0, bad ? `${bad} mismatches` : 'no Date, no randomness, no state');
+}
+
+// 4. Cross-process determinism: a FRESH node process recomputes and hashes; the hashes must match.
+{
+  const { spawnSync } = await import('node:child_process');
+  const url = pathToFileURL(join(ROOT, 'src/presets/interference-palette.ts')).href;
+  const script = 'const m = await import(' + JSON.stringify(url) + ');'
+    + 'const { createHash } = await import(\'node:crypto\');'
+    + 'for (const p of m.INTERFERENCE_PALETTES) {'
+    + 'console.log(p.name + \':\' + createHash(\'sha256\').update(m.buildInterferenceLUT(p.rangeNm)).digest(\'hex\'));}';
+  const res = spawnSync(process.execPath, ['--input-type=module', '-e', script], { encoding: 'utf8' });
+  const fresh = new Map(String(res.stdout || '').trim().split('\n').filter(Boolean)
+    .map((l) => [l.slice(0, l.indexOf(':')), l.slice(l.indexOf(':') + 1)]));
+  let bad = 0;
+  for (const p of INTERFERENCE_PALETTES) {
+    const want = createHash('sha256').update(buildInterferenceLUT(p.rangeNm)).digest('hex');
+    if (fresh.get(p.name) !== want) bad++;
+  }
+  chk('a fresh process recomputes the SAME bytes (the LUT depends on no process state)',
+    bad === 0, bad ? `${bad} hash mismatches` : 'in-process sha256 == child-process sha256');
+}
+
+// 5. The golden pins (measured 2026-12-21): entries 0/64/128/192/255 of BOTH LUTs.
+{
+  let bad = 0; const shown = [];
+  for (const p of INTERFERENCE_PALETTES) {
+    const lut = buildInterferenceLUT(p.rangeNm);
+    IF_PIN_IDX.forEach((i, k) => {
+      const got = entryStr(lut, i);
+      if (got !== IF_PINS[p.name][k]) { bad++; shown.push(`${p.name}@${i}: ${got} ≠ ${IF_PINS[p.name][k]}`); }
+    });
+  }
+  chk('the five pinned entries of BOTH LUTs match the build-time measurement',
+    bad === 0, bad ? shown.join('; ') : '10 entries pinned');
+}
+
+// 6. The degrade path: an unrecognised bare name is null (the existing degrade, never black); the match is exact.
+{
+  const probes = ['Interference: Unknown', 'Interference:', 'Interference: soap film', 'Interference:  Soap film', 'soap film'];
+  const bad = probes.filter((n) => getInterferenceLUT(n) !== null).length;
+  chk('an unrecognised or mis-cased `Interference: ` name resolves to null (the degrade path, exact match)',
+    bad === 0, bad ? `${bad} leaked` : '5 probes null');
+}
+
+// 7. The dropdown contract: stored value carries the prefix, the label drops it and re-adds the family word.
+{
+  const all = getAllPaletteNames();
+  let bad = 0;
+  for (const p of INTERFERENCE_PALETTES) {
+    const stored = `${INTERFERENCE_PALETTE_PREFIX}${p.name}`;
+    const hits = all.filter(([v]) => v === stored);
+    if (hits.length !== 1) { bad++; continue; }
+    const label = hits[0][1];
+    if (label !== `Interference · ${p.name}`) bad++;
+    if (label === stored) bad++;   // a LABEL may never be what gets stored
+  }
+  chk('both stored values appear exactly once; the labels are `Interference · <name>` and never the stored value',
+    bad === 0, bad ? `${bad} breaches` : 'stored ≠ label, the prefix dropped in the label');
+}
+
+// 8. The mapping the family rides on exists — `62.D2`'s zero-new-mapping-code, kept visible.
+{
+  const hasOrder = PALETTE_MAPPING_ORDER.includes('crowding');
+  const label = PALETTE_MAPPING_LABELS['crowding'];
+  chk('the Crowding mapping the family rides on exists (62.D2: zero new mapping code)',
+    hasOrder && label === 'Crowding', `label: ${label}`);
+}
+
+// 9. The independent transcription (the §C pattern applied to physics): this file's own copy of the
+// probe's arithmetic must agree with the module at the spot points — either side wrong fails it.
+const refG = (x, mu, s1, s2) => Math.exp(-0.5 * ((x - mu) / (x < mu ? s1 : s2)) ** 2);
+const refXB = (x) => 1.056 * refG(x, 599.8, 37.9, 31.0) + 0.362 * refG(x, 442.0, 16.0, 26.7) - 0.065 * refG(x, 501.1, 20.4, 26.2);
+const refYB = (x) => 0.821 * refG(x, 568.8, 46.9, 40.5) + 0.286 * refG(x, 530.9, 16.3, 31.1);
+const refZB = (x) => 1.217 * refG(x, 437.0, 11.8, 36.0) + 0.681 * refG(x, 459.0, 26.0, 13.8);
+const refM = [[3.2406, -1.5372, -0.4986], [-0.9689, 1.8758, 0.0415], [0.0557, -0.2040, 1.0570]];
+const refLam = []; for (let l = 380; l <= 780; l += 5) refLam.push(l);
+const refFilm = (d, n, xb = refXB, yb = refYB, zb = refZB) => {
+  let sx = 0, sy = 0, sz = 0, ysum = 0;
+  for (const l of refLam) {
+    const r = Math.sin((2 * Math.PI * n * d) / l) ** 2;
+    sx += r * xb(l); sy += r * yb(l); sz += r * zb(l); ysum += yb(l);
+  }
+  const X = sx / ysum, Y = sy / ysum, Z = sz / ysum;
+  return [0, 1, 2].map((ch) => Math.max(0, refM[ch][0] * X + refM[ch][1] * Y + refM[ch][2] * Z));
+};
+const refSpec = (lw) => {
+  const c = [refXB(lw), refYB(lw), refZB(lw)];
+  const rgb = [0, 1, 2].map((ch) => Math.max(0, refM[ch][0] * c[0] + refM[ch][1] * c[1] + refM[ch][2] * c[2]));
+  const m = Math.max(rgb[0], rgb[1], rgb[2], 1e-6);
+  return rgb.map((v) => v / m);
+};
+{
+  let worst = 0;
+  for (const d of [0, 100, 325, 650, 1000, 1400]) {
+    const a = interferenceFilmRGB(d), b = refFilm(d, 1.33);
+    for (let ch = 0; ch < 3; ch++) worst = Math.max(worst, Math.abs(a[ch] - b[ch]));
+  }
+  for (let i = 0; i < 7; i++) {
+    const lw = 420 + i * (260 / 6);
+    const a = spectralRGB(lw), b = refSpec(lw);
+    for (let ch = 0; ch < 3; ch++) worst = Math.max(worst, Math.abs(a[ch] - b[ch]));
+  }
+  chk('the independent transcription agrees with the module (film + spectral, ≤ 1e-12)',
+    worst <= 1e-12, `worst Δ ${worst.toExponential(2)}`);
+}
+
+// 10. Calibration — the seeded defects the pins and the cross-check exist to catch.
+{
+  // (a) n 1.33 → 1.5: the fringe orders shift; the pins must move.
+  let v = 0;
+  const lutN = buildInterferenceLUT(650, 1.5);
+  IF_PIN_IDX.forEach((i, k) => { if (entryStr(lutN, i) !== IF_PINS['Soap film'][k]) v++; });
+  seed('n = 1.33 → 1.5 (the fringe orders shift under the same pins)', v,
+    'the refractive index sets the optical path 2nd — a wrong n repaints every band; the pins catch it because they are MEASURED bytes, not a tolerance');
+  // (b) gain 1.8 → 1.0: the baked gain is the probe's (line 77); dropping it changes the clipped entries.
+  v = 0;
+  const lutG = buildInterferenceLUT(650, 1.33, 1.0);
+  IF_PIN_IDX.forEach((i, k) => { if (entryStr(lutG, i) !== IF_PINS['Soap film'][k]) v++; });
+  seed('gain 1.8 → 1.0 (the baked gain is the probe\'s)', v,
+    'the gain rides into the clip — entries that clipped at 1.8 fall back below it at 1.0; the pins move');
+  // (c) one Gaussian lobe's s1/s2 swapped: the asymmetric fit becomes symmetric — the cross-check must see it.
+  {
+    const swap = (x, mu, s1, s2) => refG(x, mu, s2, s1);
+    const badXB = (x) => 1.056 * swap(x, 599.8, 37.9, 31.0) + 0.362 * refG(x, 442.0, 16.0, 26.7) - 0.065 * refG(x, 501.1, 20.4, 26.2);
+    let v2 = 0;
+    for (const d of [100, 325, 650]) {
+      const a = interferenceFilmRGB(d), b = refFilm(d, 1.33, badXB);
+      for (let ch = 0; ch < 3; ch++) if (Math.abs(a[ch] - b[ch]) > 1e-12) v2++;
+    }
+    seed('one CIE lobe\'s s1/s2 swapped (the asymmetric fit becomes symmetric)', v2,
+      'the lobes are asymmetric on purpose (the fit\'s own constants); a swap is a one-character edit tsc cannot see and the eye reads as "slightly different colours" — the cross-check is what fails');
+  }
+  // (d) the range: the Newton-scale LUT under the Soap-film pins.
+  v = 0;
+  const lutR = buildInterferenceLUT(1400);
+  IF_PIN_IDX.forEach((i, k) => { if (entryStr(lutR, i) !== IF_PINS['Soap film'][k]) v++; });
+  seed('the Newton-scale range under the Soap-film pins', v,
+    'the two entries differ ONLY by range (62.D8); swapping the ranges swaps the pictures');
+  // (e) label = stored value: the tempting "simplification" of the label rule.
+  const defective = getAllPaletteNames().map(([v2, l]) =>
+    (v2.startsWith(INTERFERENCE_PALETTE_PREFIX) ? [v2, v2] : [v2, l]));
+  v = INTERFERENCE_PALETTES.filter((p) => {
+    const hit = defective.find(([vv]) => vv === `${INTERFERENCE_PALETTE_PREFIX}${p.name}`);
+    return !hit || hit[1] !== `Interference · ${p.name}`;
+  }).length;
+  seed('...the label storing what it displays (a LABEL may never be what gets stored)', v,
+    'the dropdown would show `Interference: Soap film` and a preset could store the label — the family rule the other four families follow (palettes.ts)');
+}
 
 // ---------------------------------------------------------------------------------------------------
 console.log(`\n${fail === 0 ? 'PASS' : 'FAIL'}  palettecheck: ${pass} passed, ${fail} failed, `

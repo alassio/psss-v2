@@ -19,6 +19,7 @@ import { HDRParticleRenderer } from './renderers/hdr-particle.ts';
 import { RibbonRenderer, type RibbonMode } from './renderers/ribbon-renderer.ts';
 import { NeonLineRenderer } from './renderers/neon-line-renderer.ts';
 import { ElectricDischarge, DISCHARGE_DEFAULTS } from './post-processors/electric-discharge.ts';
+import { Dispersion, DISPERSION_DEFAULTS, DISPERSION_RANGES } from './post-processors/dispersion.ts';
 import { ConnectionWeb, connectionsOf, connectionsExport, type ConnectionsConfig } from './renderers/connections.ts';
 import { ConnectionRenderer } from './renderers/connection-renderer.ts';
 import { SYM3D_DEFAULTS, type Sym3dConfig } from './core/symmetry-groups.ts';
@@ -939,6 +940,15 @@ async function init() {
    */
   const electricDischarge = new ElectricDischarge();
   electricDischarge.init(gl);
+  /*
+   * Phase 62 (`62.D4`) — **Dispersion**: the finished figure split by wavelength, applied to
+   * `presentSource` after Electric Discharge and before bloom / the tone map. OUTPUT-ONLY: no feedback,
+   * and NOT coupled to Neon Lines (unlike Electric Discharge — the absence of coupling is the decision).
+   * ⚠️ The strength-0 bit-identity lives in the present chain's branch (the pass is skipped entirely),
+   * not in the shader — see `post-processors/dispersion.ts`'s header.
+   */
+  const dispersion = new Dispersion();
+  dispersion.init(gl);
   /** Phase 58 `58.A` — the long exposure's buffers, statistics and look pass (`long-exposure.ts`). */
   const longExposure = new LongExposure();
   longExposure.init(gl);
@@ -957,6 +967,19 @@ async function init() {
     branching: ov?.dischargeBranching ?? DISCHARGE_DEFAULTS.branching,
   });
   let discharge: DischargeState = readDischarge(undefined);
+  /*
+   * Phase 62 — ONE reader of the preset (`readDispersion`) for both apply paths, exactly as
+   * `readDischarge` above: `applyPresetChange` and `resetOverlays` cannot drift apart on a default.
+   * The strength is clamped INTO the range on read, so a hand-edited preset cannot produce an unbounded
+   * split (the spec `62.2`'s reader clamp — a recorded deviation).
+   */
+  type DispersionState = { enabled: boolean; strength: number };
+  const readDispersion = (ov: OverlayState | undefined): DispersionState => ({
+    enabled: ov?.dispersionEnabled ?? false,
+    strength: Math.min(DISPERSION_RANGES.strength[1], Math.max(DISPERSION_RANGES.strength[0],
+      ov?.dispersionStrength ?? DISPERSION_DEFAULTS.strength)),
+  });
+  let dispersionState = readDispersion(undefined);
   /*
    * v8 Phase 50 — **Connections**: links between the strands of a figure (`renderers/connections.ts` chooses them in MODEL
    * space, `connection-renderer.ts` draws them into the trail). ⚠️ ONE reader of the preset (`connectionsOf`) for both
@@ -4411,6 +4434,18 @@ async function init() {
       presentSource = electricDischarge.apply(presentSource, canvas.width, canvas.height, discharge, elapsedTime);
       perfHud?.end('discharge');
     }
+    /*
+     * Phase 62 (`62.D4`) — Dispersion: the figure split by wavelength, after the trail has accumulated
+     * and before bloom / the tone map. OUTPUT-ONLY: it reads `presentSource` (the cross-fade's reason
+     * above) and never writes the trail; it is not coupled to Neon Lines. ⚠️ The off / strength-0 skip
+     * lives HERE — the pass is not called at all, so the frame is bit-identical to a preset without the
+     * feature (an FBO round trip alone changes bytes; a shader-level zero-guard would not be either).
+     */
+    if (dispersionState.enabled && dispersionState.strength !== 0) {
+      perfHud?.begin('dispersion');
+      presentSource = dispersion.apply(presentSource, canvas.width, canvas.height, dispersionState);
+      perfHud?.end('dispersion');
+    }
 
     // Phase 58 `58.H` — with paper and ink on, every present branch below renders into the paper's target instead of the
     // screen, and the paper pass presents it (after the branches). ⚠️ A BRANCH: off, `finalFbo` is null — the screen.
@@ -5910,6 +5945,10 @@ async function init() {
     discharge = readDischarge(ov);
     coupleDischargeToLines();
     electricDischarge.reset();
+    // Phase 62 — a new preset's dispersion starts from the preset's own keys. ⚠️ No `.reset()`: the pass
+    // keeps no state between frames (unlike the discharge's filaments, which accumulate) — the spec's
+    // recorded deviation (`62.2`).
+    dispersionState = readDispersion(ov);
     // v8 Phase 50 — a new preset's web grows in from nothing, never from the last one's links.
     connections = connectionsOf(ov);
     connectionWeb.reset();
@@ -6178,6 +6217,12 @@ async function init() {
       if (discharge.enabled && !linesEnabled) { linesEnabled = true; ribbonState = 'off'; }
       // Switched ON: start from an empty buffer, so stale filaments from the last time it was on do not flash.
       if (!wasOn && discharge.enabled) electricDischarge.reset();
+    },
+    // Phase 62 — Dispersion, read and patched as one record (the discharge's shape, minus its coupling:
+    // the ABSENCE of coupling to Neon Lines is the decision — `62.2`).
+    getDispersion: () => ({ ...dispersionState }),
+    setDispersion: (patch) => {
+      dispersionState = { ...dispersionState, ...patch };
     },
     getLineWidth: () => neonLineWidth,
     setLineWidth: (w) => { neonLineWidth = w; neonLineRenderer.setLineWidth(w); },
@@ -7122,6 +7167,15 @@ async function init() {
             dischargeCrackle: discharge.crackle,
             dischargeBranching: discharge.branching,
           } : {}),
+        /*
+         * Phase 62 — VALUE-GATED like the discharge block: written only while the effect is on or the
+         * strength was moved off its default, so a preset that never used it exports exactly the bytes
+         * it always did.
+         */
+        ...(dispersionState.enabled || dispersionState.strength !== DISPERSION_DEFAULTS.strength ? {
+          dispersionEnabled: dispersionState.enabled,
+          dispersionStrength: dispersionState.strength,
+        } : {}),
         // v8 Phase 50 — VALUE-GATED per key (`connectionsExport`): a preset that never used Connections exports exactly
         // the bytes it always did.
         ...connectionsExport(connections),
@@ -7787,6 +7841,7 @@ async function init() {
       discharge = readDischarge(ov);
       coupleDischargeToLines();
       electricDischarge.reset();
+      dispersionState = readDispersion(ov);
       connections = connectionsOf(ov);
       connectionWeb.reset();
       // Film look
@@ -8670,6 +8725,7 @@ async function init() {
       postFBO = createPostFBO(gl, w, h);
       bloom.resize(w, h);
       toneMap.resize(w, h);
+      dispersion.resize(w, h);
       // Synthetic preset, not `preset` — TransMap's enabled/style/ifsParams are LIVE overlay state owned by
       // the Visual FX tab, so re-initialising from the preset's stored block would discard whatever the user
       // currently has selected. That override is the whole reason `reinitTransMap` exists (triage I8): this

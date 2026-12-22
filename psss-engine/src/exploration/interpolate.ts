@@ -17,6 +17,7 @@ import { STATIC_FIELD_DEFAULTS } from '../post-processors/static-field.ts';
 import { BAND_SPLIT_DEFAULTS, PARALLAX_DEFAULTS, REFRACTION_DEFAULTS, TIME_WARP_DEFAULTS, VORTEX_DEFAULTS } from '../post-processors/trans-map-chain.ts';
 import { chainFromOverlay, isStyleActive } from '../post-processors/trans-map-chain.ts';
 import { FLUID_FEEDBACK_SLIDERS } from '../post-processors/fluid-feedback.ts';
+import { DISPERSION_DEFAULTS } from '../post-processors/dispersion.ts';
 
 /**
  * Crossfade two presets.
@@ -676,6 +677,8 @@ const SCALAR_IDENTITIES: Record<KeysWithLaw<'lerp' | 'geometric'>, number> = {
   wYW: 0.0,
   wZW: 0.0,
   imageRotation: 0,   // 2D Image Rotation: still
+  // Phase 62 — Dispersion: the identity IS `DISPERSION_DEFAULTS.strength` (the `?? default` every reader uses).
+  dispersionStrength: DISPERSION_DEFAULTS.strength,
 };
 
 /**

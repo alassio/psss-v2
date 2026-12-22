@@ -1011,6 +1011,9 @@ export interface VisualFxControls {
   getDischarge(): { enabled: boolean; intensity: number; filament: number; crackle: number; branching: number };
   setDischarge(patch: Partial<{ enabled: boolean; intensity: number; filament: number; crackle: number;
     branching: number }>): void;
+  /** v8 Phase 62 — Dispersion: the switch and its strength, read and patched as one record. */
+  getDispersion(): { enabled: boolean; strength: number };
+  setDispersion(patch: Partial<{ enabled: boolean; strength: number }>): void;
   getLineWidth(): number;
   setLineWidth(w: number): void;
   /** v8 Phase 50 — Connections: the switch and its settings, read and patched as one record. */
@@ -2049,6 +2052,7 @@ export class VisualFxTab implements TabModule {
   private neonBody: HTMLElement = document.createElement('div');
   /** v8 Phase 40 — Electric Discharge's body, shown only while its switch is on (31.U's gate). */
   private dischargeBody: HTMLElement = document.createElement('div');
+  private dispersionBody: HTMLElement = document.createElement('div');
   /** v8 Phase 50 — the Connections rows below Enable, and the Line Colour row shown only under Single colour. */
   private connectionsBody: HTMLElement = document.createElement('div');
   private connectionsRgbRow: HTMLElement | null = null;
@@ -3071,7 +3075,7 @@ export class VisualFxTab implements TabModule {
       m.gColour.setCount(on(!!pal && pal.name !== 'none')
         + on(this.controls.getFilmLook() !== 'Legacy'));
 
-      m.gImage.setCount(on(this.controls.getTransMapEnabled()));
+      m.gImage.setCount(on(this.controls.getTransMapEnabled()) + on(this.controls.getDispersion().enabled));
 
       m.gFields.setCount(on((this.controls.getCohesionConfig()?.strength ?? 0) > 0)
         + on(this.controls.getLiquidFieldConfig().enabled)
@@ -3084,6 +3088,7 @@ export class VisualFxTab implements TabModule {
     show(this.dyeBody, this.controls.getDyeConfig().enabled);
     show(this.neonBody, this.controls.getLinesEnabled());
     show(this.dischargeBody, this.controls.getDischarge().enabled);
+    show(this.dispersionBody, this.controls.getDispersion().enabled);
     show(this.connectionsBody, this.controls.getConnections().enabled);
     if (this.connectionsRgbRow) show(this.connectionsRgbRow, this.controls.getConnections().colour === 'single');
     show(this.curlBody, this.controls.getCurlEnabled());
@@ -3196,7 +3201,7 @@ export class VisualFxTab implements TabModule {
     const secRenderMode = mk(), secVolume = mk(), secLiquidSurface = mk(), secPerParticle = mk();
     const secSplat = mk(), secRibbon = mk(), secNeon = mk(), secDischarge = mk(), secConnections = mk();
     const secFilm = mk(), secPalette = mk(), secDye = mk(), secLight = mk(), secPaper = mk();
-    const secTransMap = mk(), secMandala = mk();
+    const secTransMap = mk(), secMandala = mk(), secDispersion = mk();
     const secCohesion = mk(), secLiquidField = mk(), secFluid = mk(), secCurl = mk(), secPhysarum = mk();
     let tgt: HTMLElement = secFraming;
 
@@ -4852,6 +4857,28 @@ export class VisualFxTab implements TabModule {
     this.forceFieldSection = this.buildForceFieldSection();
     tgt.appendChild(this.forceFieldSection);
 
+    /*
+     * --- Dispersion section (v8 Phase 62), last in the Image group: the prism read of the finished frame,
+     * after every other stage. ⚠️ NOT coupled to Neon Lines or Electric Discharge (`62.2`): it acts on the
+     * image, not on their glow, so any of the three may be on. ⚠️ Each step is a negative power of two and
+     * the range a whole number of steps (the Slider-tracks rule: a browser refuses an overshooting stop
+     * rather than clamping).
+     */
+    tgt = secDispersion;
+    tgt.appendChild(this.sectionTitle('Dispersion'));
+    tgt.appendChild(this.makeRow('Enable', this.check({
+      key: 'dispersionEnabled',
+      get: () => this.controls.getDispersion().enabled,
+      set: on => { this.controls.setDispersion({ enabled: on }); this.syncVisibility(); },
+    }), 'Enable Dispersion'));
+    secDispersion.appendChild(this.dispersionBody);
+    tgt = this.dispersionBody;
+    tgt.appendChild(this.makeRow('Strength', this.slider({
+      key: 'dispersionStrength', min: 0, max: 1, step: 1 / 64, decimals: 2,
+      get: () => this.controls.getDispersion().strength,
+      set: v => this.controls.setDispersion({ strength: v }),
+    }), 'Dispersion Strength'));
+
     // --- Physarum Network section ---
     tgt = secPhysarum;
     tgt.appendChild(this.sectionTitle('Physarum Network'));
@@ -4996,7 +5023,7 @@ export class VisualFxTab implements TabModule {
       secSplat, secRibbon, secNeon, secDischarge, secConnections);
     gColour.body.append(secFilm, secPalette, secLight, secPaper);
     secPaper.appendChild(this.buildPaperInkSection());   // Phase 58 `58.H`
-    gImage.body.append(secTransMap, secMandala);
+    gImage.body.append(secTransMap, secMandala, secDispersion);
     secMandala.appendChild(this.buildMandalaSection());   // Phase 58 `58.F`
     gFields.body.append(secCohesion, secLiquidField, secDye, secFluid, secCurl, secPhysarum);
     el.append(gFigure.wrap, gParticles.wrap, gColour.wrap, gImage.wrap, gFields.wrap);

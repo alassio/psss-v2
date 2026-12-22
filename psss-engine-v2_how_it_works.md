@@ -149,10 +149,11 @@ substantially the original mathematics. The full account is
     - [8.1.2 What the controls really do](#812-what-the-controls-really-do)
   - [8.2 Tone mapping](#82-tone-mapping)
   - [8.3 Lift, gamma, gain, saturation, vignette](#83-lift-gamma-gain-saturation-vignette)
-  - [8.4 Film looks](#84-film-looks)
-    - [8.4.1 Which looks bind a palette, and which leave it alone](#841-which-looks-bind-a-palette-and-which-leave-it-alone)
-    - [8.4.2 The fifteen bundles' grading values](#842-the-fifteen-bundles-grading-values)
-    - [8.4.3 How a look is applied](#843-how-a-look-is-applied)
+ - [8.4 Film looks](#84-film-looks)
+   - [8.4.1 Which looks bind a palette, and which leave it alone](#841-which-looks-bind-a-palette-and-which-leave-it-alone)
+   - [8.4.2 The fifteen bundles' grading values](#842-the-fifteen-bundles-grading-values)
+   - [8.4.3 How a look is applied](#843-how-a-look-is-applied)
+  - [8.5 Dispersion — the prism read of the finished frame](#85-dispersion--the-prism-read-of-the-finished-frame)
 - [9. Stage 9 — Composition and Reliability](#9-stage-9--composition-and-reliability)
   - [9.1 Frame order](#91-frame-order)
   - [9.2 The performance guard](#92-the-performance-guard)
@@ -2427,7 +2428,7 @@ sweep parameter the figure uses:
 ### 3.2 Palettes
 
 A **palette** replaces the per-particle oscillator with a lookup into a gradient. Over forty are
-shipped, in four families:
+shipped, in five families:
 
 | Family | Construction |
 |---|---|
@@ -2435,6 +2436,7 @@ shipped, in four families:
 | **Cycle** | an `(a, b)` pair authored as exact `/255` values, evaluated as a cycling oscillator. Nine of these, and they are the family an `index` mapping adopts |
 | **Classic** | the legacy engine's named ramps, carried across verbatim |
 | **Material** | the ramps the material system uses, exposed as palettes so a figure can borrow a material's colour without using the material |
+| **Interference** | soap-film thin-film colours COMPUTED from physics, not authored: a film of thickness *d* and refractive index *n* reflects `R(λ) ∝ sin²(2πnd/λ)` under white light at normal incidence. Two baked entries — **Soap film** (0–650 nm, the first two orders, the clearest colours) and **Newton scale** (0–1400 nm) — both n = 1.33 at a ×1.8 gain. The thickness is read from **Crowding** ([§3.5](#35-screen-space-colour-sources-and-particle-light)), so Map ▸ Crowding is the pairing: dense regions carry the film's thickest, most-ordered colours |
 | **From the flame** | a flame's own 256-colour gradient, carried inside the preset as its palette value (`Gradient: ` and 1 536 hex digits) — set by an artist flame or an imported one, and shown in the Palette list only while the preset carries one |
 
 **`Map`** chooses *what quantity* is looked up:
@@ -2478,6 +2480,17 @@ shipped, in four families:
 The palette is sampled through a LUT texture with `CLAMP_TO_EDGE`. ⚠️ That clamp is why every hue-shift
 site tests for a zero shift explicitly: `fract(1.0)` is `0.0`, so a wrapping offset of exactly one turn
 would move the LUT's top edge rather than leaving it alone.
+
+> **The Interference family is computed, not authored.** `R(λ) = sin²(2πnd/λ)` is integrated over the
+> 380–780 nm step-5 grid against the CIE 1931 colour-matching functions — the multi-lobe fit of Wyman,
+> Sloan & Shirley (JCGT 2013) — and XYZ is converted to sRGB by the published matrix; the result is
+> clipped at 0, multiplied by the ×1.8 gain and rounded to 8 bits per entry. LUT entry *i* is the film at
+> thickness `(i/255)·range`, so **entry 0 is black by physics, not by choice**: `d = 0` reflects nothing
+> at every wavelength. The two ranges are the probe's: 0–650 nm for the first two orders, 0–1400 nm for
+> the full Newton strip. The field the thickness reads is Crowding's own — particles per 12 px cell
+> summed over the 3 × 3 neighbourhood, normalised by the occupied cells' 95th percentile, smoothed with
+> a 0.3 s time constant ([§3.5](#35-screen-space-colour-sources-and-particle-light)) — and the family
+> writes no mapping code of its own.
 
 ### 3.3 Material ramps and temperature
 
@@ -4650,6 +4663,36 @@ never reached anyway.
 > the same material can produce two different images depending on what preceded it — and only a test
 > that varies the starting state can see that.
 
+### 8.5 Dispersion — the prism read of the finished frame
+
+One pass between the trail and the grade: the finished frame split by wavelength — seven radial
+resamples about the canvas centre, each tinted with one wavelength's spectral colour — so red sits
+slightly larger and blue slightly smaller, a prism / chromatic-aberration read of the whole image. It
+is **output-only**: it runs after the trail has accumulated (right after Electric Discharge in the
+frame order, [§9.1](#91-frame-order)) and before bloom and the tone map, writes no feedback, and is
+coupled to no other feature — the absence of a coupling is the decision, not an omission.
+
+The pass resamples the source at `0.5 + (uv − 0.5)/kᵢ` for seven wavelengths
+`λᵢ = linspace(420, 680, 7)` with `kᵢ = 1 + amt·(λᵢ − 550)/130` and `amt = 0.04 · Strength` — the
+probe's scale, its slight picture at 0.3 and its strong at 1. A source feature at radius R therefore
+lands at radius R·kᵢ: red (k > 1) further out, blue (k < 1) closer in. Each resample is weighted by
+that wavelength's spectral colour — the SAME CIE 1931 fit as the Interference palettes
+([§3.2](#32-palettes)), one physics source — normalised PER CHANNEL so every channel's seven weights
+sum to 1: the composite is neutral at amt = 0 and keeps the spectral shape at amt > 0. The weights are
+computed once and passed as a uniform array; the pass keeps no state between frames and preserves the
+HDR range (a weighted sum with Σw = 1 clips nothing inside the pass).
+
+⚠️ **Off and Strength 0 are bit-identical, and the identity lives at the CALL SITE, not in the shader:**
+`main.ts` skips the pass entirely when the switch is off or the strength is 0 — no FBO round trip, no
+rebind of the presented texture. A shader that "handled" zero by summing seven identical samples would
+not be bit-identical (float summation of `Σ w·t ≠ t`, and an 8-bit quantisation can move a channel by
+one). Near the corners the resample reaches up to ~1.18× the centre offset; CLAMP_TO_EDGE stretches
+edge pixels slightly at high strength — accepted, the probe had no edges.
+
+⚠️ **Not to be confused with the Translation Map's own `Dispersion` control ([§7.10](#710-dispersion)),**
+which is chromatic fringing INSIDE the warp chain, sampled per channel tap. This pass is a separate,
+later, whole-image effect with its own two overlay keys.
+
 ---
 
 ### 8.6 Paper and ink, and the Mandala layer
@@ -5533,6 +5576,16 @@ motion, the route, the fibre count and the torus count snap at the halfway point
 written **only when it differs from its default**, and read back clamped to its range. In the Mixer the switch,
 the colour choice, the node count, the cap and the colour snap at the halfway point; the eight amounts blend
 exactly to their endpoints. They belong to Visual FX.
+
+#### The dispersion keys
+
+`dispersionEnabled` (`false`) and `dispersionStrength` (0.5) are the prism pass's two keys
+([§8.5](#85-dispersion--the-prism-read-of-the-finished-frame)), and their export gate is a VALUE gate:
+both are written only when the switch is on OR the strength differs from its default — the default
+strength IS the identity (0.5), and a strength for an effect that is not on is not a state anyone can
+see. In the Mixer the switch snaps at the halfway point and the strength blends exactly to its
+endpoints; the switch is not admitted unconditionally, so a deck that carries no switch keeps it
+absent and the pass never runs on that side of the blend. They belong to Visual FX ▸ Image.
 
 ### 10.6 Absence is meaningful
 

@@ -203,6 +203,7 @@ technical manual.
 | `dye-field.ts` | The dye field: colour carried by the fluid. | §2.4 |
 | `depth-field.ts` | The depth pass and its percentile band, for depth cues. | §5.7 |
 | `electric-discharge.ts` | Electric Discharge: branching filaments of light around the figure. | §5.6a |
+| `dispersion.ts` | Dispersion: the prism read of the finished frame — each colour resampled a different distance from the centre. | |
 | `bloom.ts` | Bloom. | §8.1 |
 | `tone-map.ts` | Tone mapping, then lift, gamma, gain, saturation and vignette. | §8.2, §8.3 |
 | `reel-crossfade.ts` | The Reel's fade transition: the outgoing frame composited over the incoming preset. | §9.3 |
@@ -218,6 +219,7 @@ technical manual.
 | `deployment-format.ts` | The format rule of the two deployment files (`g_psss_presets=` / `g_psss_reels=`), so they load from `file://`. | §10.11 |
 | `reel-store.ts` | The reel library: built-in, deployment and saved reels merged into one view, and their persistence. | §9.3, §10.10 |
 | `palettes.ts` | The cosine palettes and the cycle palettes. | §3.2 |
+| `interference-palette.ts` | The interference-film palettes: soap-film and Newton-scale LUTs from thin-film physics — pure, no imports. | |
 | `preset-facets.ts` | What each preset's frame actually does, as predicates — the facets the preview grid's filter offers. | |
 | `refined-presets.ts` | Refined counterparts of the original presets. | *How to use it* §7 |
 | `variant-presets.ts` | Variants derived from library presets. | *How to use it* §7 |
